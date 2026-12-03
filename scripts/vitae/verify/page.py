@@ -10,6 +10,7 @@ holds no module state beyond constants and the sRGB lookup table.
 """
 from __future__ import annotations
 
+import bisect
 import re
 from collections import Counter
 from collections.abc import Sequence
@@ -219,6 +220,121 @@ def inline_rule_bands(png: str, boxes: Sequence[Box] | None, ink: list[Band], wh
         top = int(min(bx[1] for bx in left) * sc) - off
         if near_boundary((top, top), white, med):
             out.append((a, b))
+    return out
+
+
+# A HEADING MARKER is a compact non-text mark (a solid bar in the gutter, a filled numbered pastille, a square) typeset
+# immediately LEFT of a section heading's first glyph, on the heading's own line. No row scan can see it: it is far
+# narrower than RULE_FLOOR and FURNITURE_FLOOR (a 3.5pt bar is ~0.6% of the page width), yet repeated at every section
+# it IS ink at every boundary. It is found from the heading: a word box whose line top is at a boundary (the same
+# `near_boundary` test the inline rule uses, no language word list), an ink blob in the window to its left that no word
+# box accounts for (a glyph or a bullet is covered by its own box; a pastille's digit is smaller than the pastille),
+# overlapping the line vertically, within MARKER_GAP line heights of the first glyph, and of consistent size
+# (MARKER_SIZE_TOL) at MARKER_MIN_REPEAT headings or more: one mark is the flourish under the name, not a system.
+MARKER_GAP = 2.0          # line heights between the mark and the heading's first glyph, at most
+MARKER_MAX_W = 0.04       # share of page width: wider than this is a rule or a block, not a marker
+MARKER_MAX_H = 2.5        # line heights: taller than this is a column rule, not a marker
+MARKER_MIN = 0.1          # line heights: both sides at least this long; a hairline is a glyph's edge, not a marker
+MARKER_COVER = 0.7        # share of the blob inside one word box above which it is a glyph of that word
+MARKER_SIZE_TOL = 0.2     # sizes of the marks of one system agree within this share (and 1 px)
+MARKER_MIN_REPEAT = 2     # headings carrying a mark of the same size
+# SECTION level: a line whose top follows a boundary gap is a section heading only when that gap is in the top tier of
+# the page (MARKER_TIER x the tallest such gap): the first line of an entry after extra entry spacing is near a
+# boundary too, and a dot or a square before each entry is list decoration. A marker system must mark at least
+# MARKER_COVERAGE of the top-tier lines, and a geometry that ALSO repeats at lower-tier lines is decoration, not a
+# boundary system.
+MARKER_TIER = 0.8
+MARKER_COVERAGE = 2 / 3
+MARKER_CAP = 120          # more unaccounted marks than this on a page is a pattern or a figure, not a heading system
+MARKER_ROW = 32           # px rows of the word-box index
+
+
+def _boundary_gap(band: Band, white: list[Band], ends: list[int], med: float) -> int:
+    """Height of the tallest boundary-tall white run that ENDS at the top of `band` (from one median gap above it to its
+    end): the gap a heading follows. `near_boundary` also accepts a run BELOW the band, which would make the last line
+    of a section a candidate heading. `ends` is the ascending run ends of `white`: a bisection, not a scan."""
+    a, b = band
+    i = bisect.bisect_left(ends, a - med)
+    out = 0
+    while i < len(ends) and ends[i] <= b + med:
+        out = max(out, ends[i] - white[i][0]) if ends[i] - white[i][0] >= BOUNDARY_ADJACENT * med else out
+        i += 1
+    return out
+
+
+def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band], med: float) -> list[Band]:
+    """Bands (crop frame, as `fill.bands` reports them) of the marks sitting left of a section heading, repeated."""
+    if not boxes:
+        return []
+    im = Image.open(png).convert("L")
+    w, h = im.size
+    off = int(h * 0.02)
+    paper = max(range(256), key=im.crop((int(w * .06), off, int(w * .94), int(h * .97))).histogram().__getitem__)
+    sc = FURNITURE_SCALE
+    lut = threshold_lut(paper - 20)
+    index: dict[int, list[Box]] = {}
+    for bx in boxes:
+        for row in range(int((bx[1] - FURNITURE_PAD) * sc) // MARKER_ROW, int((bx[3] + FURNITURE_PAD) * sc) // MARKER_ROW + 1):
+            index.setdefault(row, []).append(bx)
+    ends = [y for _, y in sorted(white)]
+    white = sorted(white)
+    gaps: dict[int, int] = {}                          # line key -> its boundary gap, for the lines that follow one
+    found: list[tuple[int, int, int, int, int]] = []   # (x0, y0, x1, y1, line key) px, page frame
+    line_tops: list[int] = []                          # tops of the lines already keyed, ascending (boxes arrive in reading order)
+    for bx in boxes:
+        y0, y1 = int(bx[1] * sc), int(bx[3] * sc)
+        lh = y1 - y0
+        gap = _boundary_gap((y0 - off, y0 - off + lh // 2), white, ends, med) if lh > 0 else 0   # a word box starts above its ink
+        if not gap:
+            continue
+        i = bisect.bisect_left(line_tops, y0 - lh // 2)
+        if i < len(line_tops) and line_tops[i] <= y0 + lh // 2:
+            key = line_tops[i]                         # the same line: its words' boxes differ by a few px
+        else:
+            key = y0
+            line_tops.insert(i, y0)
+        gaps[key] = max(gaps.get(key, 0), gap)
+        fx = int(bx[0] * sc)
+        wx0 = max(0, fx - int((MARKER_GAP + 1) * lh))      # one line height of margin: a mark touching the window edge is cut
+        if wx0 >= fx - 1:
+            continue
+        win = im.crop((wx0, y0, fx, y1 + 1)).point(lut)
+        for cx0, cy0, cx1, cy1 in _components(win):
+            if cx0 == 0 and wx0 > 0:
+                continue                                  # cut by the window: not a whole mark
+            mx0, my0, mx1, my1 = wx0 + cx0, y0 + cy0, wx0 + cx1 + 1, y0 + cy1 + 1
+            if fx - mx1 > MARKER_GAP * lh or mx1 - mx0 > MARKER_MAX_W * w or my1 - my0 > MARKER_MAX_H * lh \
+                    or min(mx1 - mx0, my1 - my0) < max(2.0, MARKER_MIN * lh):
+                continue
+            area = (mx1 - mx0) * (my1 - my0)
+            covered = False
+            near = {id(o): o for row in range(my0 // MARKER_ROW, (my1 - 1) // MARKER_ROW + 1) for o in index.get(row, [])}
+            for ox0, oy0, ox1, oy1 in near.values():
+                ix = min(mx1, (ox1 + FURNITURE_PAD) * sc) - max(mx0, (ox0 - FURNITURE_PAD) * sc)
+                iy = min(my1, (oy1 + FURNITURE_PAD) * sc) - max(my0, (oy0 - FURNITURE_PAD) * sc)
+                if ix > 0 and iy > 0 and ix * iy >= MARKER_COVER * area:
+                    covered = True
+                    break
+            if not covered:
+                found.append((mx0, my0, mx1, my1, key))
+    if not found or len(found) > MARKER_CAP:
+        return []
+    top = max(gaps.values())
+    tier = {k for k, g in gaps.items() if g >= MARKER_TIER * top}
+
+    def same(m: tuple[int, int, int, int, int], n: tuple[int, int, int, int, int]) -> bool:
+        return (abs((n[2] - n[0]) - (m[2] - m[0])) <= max(1.0, MARKER_SIZE_TOL * (m[2] - m[0]))
+                and abs((n[3] - n[1]) - (m[3] - m[1])) <= max(1.0, MARKER_SIZE_TOL * (m[3] - m[1]))
+                and abs(n[0] - m[0]) <= max(2.0, 0.02 * w))
+
+    out: list[Band] = []
+    for m in found:
+        like = [n for n in found if same(m, n)]
+        if any(n[4] not in tier for n in like):
+            continue                   # the mark (or its twin) is below section level: list decoration
+        marked = {n[4] for n in like}
+        if len(marked) >= MARKER_MIN_REPEAT and len(marked) >= MARKER_COVERAGE * len(tier):
+            out.append((m[1] - off, m[3] - off))
     return out
 
 

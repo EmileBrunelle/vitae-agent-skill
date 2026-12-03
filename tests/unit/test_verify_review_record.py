@@ -1045,8 +1045,11 @@ def test_gallery_unknown_value_fails(tmp_path, bad):
     assert "`gallery:`" in msg and f"(got {bad!r})" in msg
 
 
+_THIRD = "keyline-corporate"
+
+
 @pytest.mark.parametrize("value", [f"user: {OTHER}", "user: none", "USER: NONE", f"subagent haiku: {OTHER}, none, {BASE}",
-                                   f"Subagent Haiku: {OTHER.upper()},NONE ,  {OTHER}", "subagent opus-5: none, none, none"])
+                                   f"Subagent Haiku: {OTHER.upper()},NONE ,  {_THIRD}", "subagent opus-5: none, none, none"])
 def test_gallery_result_forms_pass_without_warning(tmp_path, value):
     out = _gallery(tmp_path, value)
     _passes(out)
@@ -1082,22 +1085,29 @@ def test_gallery_colon_in_comma_free_model_still_parses_three_draws(tmp_path):
     assert gallery_report_line(str(_cv(tmp_path))) == "Gallery test: subagent a:b: none, none, none"
 
 
-_THIRD = "keyline-corporate"
-
-
-@pytest.mark.parametrize("draws", [f"{BASE}, {BASE}, {OTHER}", f"{OTHER}, {BASE}, {BASE}", f"{BASE}, {OTHER}, {BASE.upper()}",
-                                   f"{BASE},{BASE},{BASE}", f"{BASE}, {BASE}, none"])
-def test_gallery_two_of_three_draws_on_the_base_fail(tmp_path, draws):
+@pytest.mark.parametrize("draws", [f"{BASE}, {BASE}, {BASE}", f"{BASE},{BASE.upper()},{BASE}"])
+def test_gallery_three_of_three_draws_on_the_base_fail(tmp_path, draws):
     (msg,) = _fails(_gallery(tmp_path, f"subagent haiku: {draws}"))
     assert "draws" in msg and f"recognised the base family {BASE}" in msg
 
 
 @pytest.mark.parametrize("draws", [f"{BASE}, {OTHER}, {_THIRD}", f"{OTHER}, {BASE}, none", f"none, none, {BASE}",
-                                   f"{OTHER}, {_THIRD}, none", f"{BASE}, {OTHER}, {OTHER}"])
+                                   f"{OTHER}, {_THIRD}, none", f"{BASE}, {OTHER}, {_THIRD}"])
 def test_gallery_at_most_one_draw_on_the_base_passes(tmp_path, draws):
     out = _gallery(tmp_path, f"subagent haiku: {draws}")
     _passes(out)
     assert _warns(out) == []
+
+
+@pytest.mark.parametrize("draws", [f"{BASE}, {BASE}, {OTHER}", f"{OTHER}, {BASE}, {BASE}", f"{BASE}, {OTHER}, {BASE.upper()}",
+                                   f"{BASE}, {BASE}, none", f"{OTHER}, {OTHER}, none", f"{BASE}, {OTHER}, {OTHER}",
+                                   f"none, {OTHER}, {OTHER.upper()}"])
+def test_gallery_two_of_three_draws_on_one_family_warn_borderline_without_failing(tmp_path, draws):
+    out = _gallery(tmp_path, f"subagent haiku: {draws}")
+    _passes(out)
+    (msg,) = _warns(out)
+    assert msg.startswith("review record: borderline: 2 of 3 draws read it as ")
+    assert f"(draws: subagent haiku: {draws}" in msg and "consider personalising further" in msg
 
 
 def test_gallery_all_none_passes(tmp_path):
@@ -1258,3 +1268,118 @@ def test_in_family_tree_only_for_this_skills_families_dir(tmp_path):
     assert pdf.in_family_tree(str(outside / BASE / "resume.typ"))
     (tmp_path / "evil.typ").write_text("x", encoding="utf-8")
     assert not pdf.in_family_tree(str(tmp_path / "evil.typ"))
+
+
+# ------------------------------------------------------------------ gallery: any-family majority and gallery-override:
+@pytest.mark.parametrize("draws", [f"{OTHER}, {OTHER}, {OTHER}", f"{OTHER.upper()}, {OTHER}, {OTHER}"])
+def test_gallery_unanimity_on_another_family_fails(tmp_path, draws):
+    (msg,) = _fails(_gallery(tmp_path, f"subagent haiku: {draws}"))
+    assert f"read this CV as {OTHER}" in msg and "not personalisation" in msg and "recognised the base" not in msg
+    assert draws.split(", ")[0].lower() in msg
+
+
+def test_gallery_two_other_families_and_none_pass(tmp_path):
+    out = _gallery(tmp_path, f"subagent haiku: {OTHER}, {_THIRD}, none")
+    _passes(out)
+    assert _warns(out) == []
+
+
+def test_gallery_unanimity_on_another_family_fails_for_a_bespoke_base(tmp_path):
+    (msg,) = _fails(_gallery(tmp_path, f"subagent haiku: {OTHER}, {OTHER}, {OTHER}", banner="bespoke"))
+    assert f"read this CV as {OTHER}" in msg
+
+
+def test_gallery_single_draw_on_another_family_warns_not_fails(tmp_path):
+    out = _gallery(tmp_path, f"subagent haiku: {OTHER}")
+    _passes(out)
+    (msg,) = _warns(out)
+    assert "single draw" in msg and OTHER in msg
+
+
+OVR = 'gallery-override: user: "keep it, this is my brand" (draws: {d})\n'
+
+
+def _override(tmp_path, draws, line=OVR, banner: str | None = BASE):
+    text = GOOD.replace(DEFAULT + "\n", f"gallery: subagent haiku: {draws}\n" + line.replace("{d}", draws))
+    _record(tmp_path, text)
+    return check_review_record(str(_banner_cv(tmp_path, banner)), (), "industry")
+
+
+@pytest.mark.parametrize("draws", [f"{OTHER}, {OTHER}, {OTHER}", f"{BASE}, {BASE}, {BASE}"])
+def test_gallery_override_downgrades_a_fail_to_a_warn_with_the_words(tmp_path, draws):
+    out = _override(tmp_path, draws)
+    _passes(out)
+    (msg,) = _warns(out)
+    assert msg.startswith("review record: gallery FAIL overridden by the user: keep it, this is my brand (draws: ")
+    assert draws in msg
+
+
+def test_gallery_override_when_passing_warns_not_needed(tmp_path):
+    out = _override(tmp_path, "none, none, none")
+    _passes(out)
+    (msg,) = _warns(out)
+    assert "override not needed" in msg
+
+
+@pytest.mark.parametrize("line", ['gallery-override: user: keep it (draws: {d})\n', 'gallery-override: user: "keep it"\n',
+                                  'gallery-override: user: "\x07" (draws: {d})\n', 'gallery-override: user: "\x1b[31m" (draws: {d})\n',
+                                  'gallery-override: user: "a" (draws: {d})\ngallery-override: user: "b" (draws: {d})\n',
+                                  'gallery-override: user: "keep it" (draws: )\n', 'gallery-override: user: ""\n', 'gallery-override: user: "  "\n',
+                                  'gallery-override: self: "x"\n', 'gallery-override: "x"\n', 'gallery-override:\n',
+                                  'gallery-override: user: "unclosed\n'])
+def test_gallery_override_malformed_fails(tmp_path, line):
+    fails = _fails(_override(tmp_path, f"{OTHER}, {OTHER}, {OTHER}", line))
+    assert any("malformed `gallery-override:`" in m for m in fails)
+
+
+def test_gallery_override_does_not_excuse_other_gallery_fails(tmp_path):
+    out = _override(tmp_path, "none, none, none", banner=None)
+    assert any("banner" in m for m in _fails(out))
+    text = GOOD.replace(DEFAULT, "gallery: nope") + OVR
+    _record(tmp_path, text.replace("## Findings\n", OVR + "## Findings\n", 1))
+    assert any("`gallery:` must be one of" in m for m in _fails(check_review_record(str(_banner_cv(tmp_path)), (), "industry")))
+
+
+def test_gallery_override_for_other_draws_fails_and_does_not_downgrade(tmp_path):
+    line = f'gallery-override: user: "keep it" (draws: {OTHER}, none, none)\n'
+    fails = _fails(_override(tmp_path, f"{OTHER}, {OTHER}, {OTHER}", line))
+    assert any("override was given for other draws — show the user the new draws" in m for m in fails)
+    assert any("read this CV as" in m for m in fails)
+
+
+def test_gallery_override_draws_are_normalised_but_ordered(tmp_path):
+    ok = f'gallery-override: user: "keep it" (draws:  {OTHER.upper()},{OTHER} ,{OTHER})\n'
+    _passes(_override(tmp_path, f"{OTHER}, {OTHER}, {OTHER}", ok))
+    bad = f'gallery-override: user: "keep it" (draws: {OTHER}, {OTHER}, none)\n'
+    assert _fails(_override(tmp_path, f"{OTHER}, none, {OTHER}", bad))
+
+
+def test_gallery_override_on_a_single_banner_draw_gives_one_consistent_warn(tmp_path):
+    text = GOOD.replace(DEFAULT, f"gallery: subagent haiku: {BASE}") .replace("## Findings\n", f'gallery-override: user: "mine" (draws: {BASE})\n## Findings\n', 1)
+    _record(tmp_path, text)
+    out = check_review_record(str(_banner_cv(tmp_path)), (), "industry")
+    _passes(out)
+    msgs = _warns(out)
+    assert any("overridden by the user: mine" in m for m in msgs)
+    assert not any("a second draw like it would be" in m for m in msgs)
+
+
+def test_gallery_override_in_academic_mode_warns_ignored(tmp_path):
+    text = ACADEMIC.replace("## Findings\n", 'gallery-override: user: "x" (draws: none)\n## Findings\n', 1)
+    out = _check_ac(tmp_path, text)
+    _passes(out)
+    assert any("ignored: no gallery test in academic mode" in m for m in _warns(out))
+
+
+def test_gallery_report_line_carries_the_override(tmp_path):
+    _override(tmp_path, f"{OTHER}, {OTHER}, {OTHER}")
+    assert gallery_report_line(str(_cv(tmp_path))) == (
+        f'Gallery test: subagent haiku: {OTHER}, {OTHER}, {OTHER} — overridden by the user: "keep it, this is my brand"')
+    _override(tmp_path, f"{OTHER}, {OTHER}, {OTHER}", 'gallery-override: user: "x" (draws: none, none, none)\n')
+    assert "overridden" not in (gallery_report_line(str(_cv(tmp_path))) or "")
+
+
+def test_gallery_override_on_a_borderline_two_of_three_is_not_needed(tmp_path):
+    out = _override(tmp_path, f"{OTHER}, {OTHER}, none")
+    _passes(out)
+    assert any("override not needed" in m for m in _warns(out)) and any("borderline" in m for m in _warns(out))

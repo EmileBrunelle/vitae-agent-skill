@@ -2,6 +2,14 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## Unreleased
+
+### Changed
+
+- Workday copy: clause-index (both files) draws no section or skills sub-number (it came out as a lone "2" line before the heading in the text layer); `references/workday.md` rule 10 says CV-specific helpers draw a number only `if not workday`.
+- Verify: the blind gallery test FAILs when all 3 draws name the same gallery family, not only the banner family (exactly 2 of 3 WARNs as borderline: a known-good CV drew a foreign family on about half its draws, while every true recognition measured was 3 of 3) (a design converging on another gallery look is the same non-personalisation); a single draw still FAILs only on the banner family and WARNs when it names another. New optional record line `gallery-override: user: "<words>" (draws: a, b, c)` downgrades a gallery FAIL to a WARN, only on the user's verbatim words after seeing the render and the draws; the listed draws must equal the `gallery:` draws (else FAIL), malformed or duplicate lines FAIL, academic mode WARNs it as ignored, the `Gallery test:` report line carries the words; no other gate is affected. `reviews.md` and steps 7 and 8 document the rule and what to move after a FAIL (structural axes, not the heading marker).
+- Verify: the boundary-ink gate counts a repeated heading marker (a compact bar or numbered pastille left of each section heading's first glyph, same size at 2+ headings) as a device, one per heading (`page.heading_marker_bands`); no rule under the heading is required. Only section-level headings count (top tier of the page's heading gaps, mark on at least 2/3 of them, same mark absent from entry-level lines); a single mark, a mark mid-section, a list dot before entries or a glyph covered by a word box still does not. `mono-technical` leaves `DEVICELESS` (measured on its family page).
+
 ## 0.17.2 - 2026-12-03
 
 ### Fixed

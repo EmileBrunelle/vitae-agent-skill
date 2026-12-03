@@ -8,12 +8,12 @@ import shutil
 import pytest
 import typst
 from _paths import ROOT
-from vitae.core.base import BulletLine, Extent, Pos
+from vitae.core.base import BulletLine, Extent, Mark, Pos
 from vitae.core.context import VerifyContext
 from vitae.core.level import Level
 from vitae.verify import pdf
 from vitae.verify.gates import LAYOUT_GATES, _spacing_rhythm, make_context
-from vitae.verify.rhythm import check_rhythm, measure_columns
+from vitae.verify.rhythm import _not_measured, check_rhythm, measure_columns
 
 LATIN = ("Reduced the nightly billing report time after profiling slow queries and adding indexes so the "
          "whole report now finishes well inside the maintenance window each night.")
@@ -205,3 +205,25 @@ def test_bullets_on_different_pages_are_not_paired():
     (col,) = measure_columns([], placed)
     assert col.pairs == 0
     assert col.bullet is None
+
+
+def test_not_measured_info_names_the_counts_that_decided_it(tmp_path):
+    """One-line bullets: the INFO says no column wraps (and how many columns); a wrapped list of two bullets says
+    how many bullet pairs it has against how many are needed, and how many neighbouring pairs were left out."""
+    one_line = _spacing_rhythm(_ctx(tmp_path, _list(1.0, 0.4, text="One short line.")))[0][1]
+    assert "none of the 1 list column(s)" in one_line and "wraps" in one_line
+    two = _spacing_rhythm(_ctx(tmp_path, _list(1.0, 0.4, n=2), name="two"))[0][1]
+    assert "1 of 1 list column(s)" in two and "has 1 comparable bullet pair(s)" in two and "2 are needed" in two
+    far = _spacing_rhythm(_ctx(tmp_path, _list(0.5, 5.0), name="far2"))[0][1]
+    assert "0 comparable bullet pair(s)" in far and "3 neighbouring bullet pair(s) were left out" in far
+
+
+def test_not_measured_without_a_located_bullet_says_so():
+    assert "no bullet of the document could be located" in _not_measured([])
+
+
+def test_warn_causes_are_stated():
+    assert "typst query" in check_rhythm(None, None, fail=lambda m: (Level.FAIL, m))[0][1]
+    marks: list[Mark] = [{"text": "", "kind": "bullet", "page": 1, "x": 10.0, "y": 20.0}]
+    out = check_rhythm(marks, None, fail=lambda m: (Level.FAIL, m))
+    assert [lvl for lvl, _ in out] == [Level.WARN] and "word positions unavailable" in out[0][1] and "bounding boxes" in out[0][1]

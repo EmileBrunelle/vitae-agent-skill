@@ -64,8 +64,9 @@
   above: if airy { 27pt * rhythm } else { 22pt * rhythm }, below: 0pt)[
   #clause.step()
   #sub.update(1)   // display() reads the value BEFORE this row’s step, so 1-based
-  #let num = text(size: 12.5pt, weight: "bold", fill: accent, number-type: "lining",
-    number-width: "tabular")[#context clause.display()]
+  // Workday copy (references/workday.md): the parser copy prints no section number (it came out as a lone "2" line)
+  #let num = if workday { none } else { text(size: 12.5pt, weight: "bold", fill: accent, number-type: "lining",
+    number-width: "tabular")[#context clause.display()] }
   #let ttl = text(font: dispf, size: 12.5pt, weight: "bold", fill: dark)[#t]
   #if section-rule == "inline" [
     #grid(columns: (20pt, auto, 1fr), column-gutter: 0pt, align: (left + bottom, left + bottom, left + horizon),
@@ -99,9 +100,8 @@
 // the items. Nobody else numbers its skills rows, and the numbering is the same
 // device as the section boundary rather than a second invention.
 #let skill(cat, items) = srow(
-  [#text(size: 8.5pt, weight: "bold", fill: accent, number-width: "tabular")[#context {
-      sub.step(); clause.display(); [.]; sub.display() }]
-   #text(weight: "bold")[#cat]], items)
+  [#if not workday [#text(size: 8.5pt, weight: "bold", fill: accent, number-width: "tabular")[#context {
+      sub.step(); clause.display(); [.]; sub.display() }] ]#text(weight: "bold")[#cat]], items)
 
 #set list(marker: list-marker("dash", accent, bold: true), indent: 10pt,
   spacing: 0.685em, body-indent: 6pt)

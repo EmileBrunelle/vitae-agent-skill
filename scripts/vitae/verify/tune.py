@@ -10,7 +10,7 @@ import shlex
 import signal
 import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import FrameType
 
 import vitae.fill as measure_fill
@@ -155,6 +155,21 @@ def _probe_text(typ: str, candidate: str, expected: int,
         return True, (int(m.group(1)) if m else None)
 
 
+def _measure_text(typ: str, candidate: str, backend: PdfBackend) -> tuple[int | None, int | None]:
+    """(page count, last page's fill pct) of `candidate`, None for what could not be measured: the diagnosis
+    of a failed search, never a probe of it. Rewrites `typ` in place: the caller restores the original text."""
+    _write(typ, candidate)
+    with tempfile.TemporaryDirectory() as tmp:
+        pdf = os.path.join(tmp, "t.pdf")
+        if not compile_pdf(typ, pdf)[0]:
+            return None, None
+        counted = count_pages(pdf, backend)
+        pages = int(counted) if counted is not None and counted.isdigit() else None
+        pngs = render_pngs(typ, tmp)
+        m = re.search(r"to (\d+)%", measure_fill.measure(pngs[-1])) if pngs else None
+        return pages, (int(m.group(1)) if m else None)
+
+
 def _original_compile_failure(typ: str) -> list[str]:
     """The messages (printed after `FAIL  `) when the CV as it stands does not compile, [] when it does: every probe of the
     tuner would fail the same way, which reads as "page count off" and hides the real cause."""
@@ -277,11 +292,44 @@ def _under_lines(typ: str, target: FillTarget, best_fill: int, tried: float | No
 RHYTHM_LO, RHYTHM_HI, RHYTHM_STEP = 0.91, 1.30, 0.005
 
 
+def _outcome(pages: int | None, fill: int | None) -> str:
+    return ("not measured" if pages is None else f"{pages} page(s)") + ("" if fill is None else f", fill {fill}%")
+
+
+@dataclass
+class RhythmLog:
+    """What the rhythm search probed, kept so that a failed tune can report it without measuring it again."""
+    ends: tuple[float, float] = (0.0, 0.0)
+    held: dict[float, int | None] = field(default_factory=dict[float, int | None])      # rhythm -> fill, for the probes that held the page count
+    jump: tuple[float, float] | None = None                          # (last holding, first failing) rhythm of the final bracket
+
+
+def _rhythm_report(typ: str, text: str, expected: int, log: RhythmLog, backend: PdfBackend) -> list[str]:
+    """What the rhythm search measured, for a tune that ended without reaching the target: pages and fill at both
+    ends of the range (a probe that held the page count is reused, the others are measured once), and, when the
+    page count changes between two adjacent rhythms, the pair and the page count on the far side. Only measured
+    values are stated; the cause of a jump is offered, not asserted."""
+    def at(r: float) -> str:
+        if r in log.held:
+            return _outcome(expected, log.held[r])
+        return _outcome(*_measure_text(typ, _with_gap_scale(text, r), backend))
+
+    lines = ["  measured at the two ends of the rhythm range: " + "; ".join(f"rhythm {r:.3f} -> {at(r)}" for r in log.ends)]
+    if log.jump is not None:
+        pages, _ = _measure_text(typ, _with_gap_scale(text, log.jump[1]), backend)
+        if pages is not None and pages != expected:
+            lines.append(f"  page count jumps from {expected} to {pages} between rhythm {log.jump[0]:.3f} and "
+                         f"{log.jump[1]:.3f} (content moves as a whole); if a block cannot split, shorten it or "
+                         "allow it to split")
+    return lines
+
+
 def _rhythm_phase(typ: str, original: str, expected: int, fmax: int,
-                  backend: PdfBackend) -> tuple[float, int | None]:
+                  backend: PdfBackend, log: RhythmLog | None = None) -> tuple[float, int | None]:
     """Bisect the rhythm r in [RHYTHM_LO, RHYTHM_HI] (upper bound cut where the par spacing would pass
     SPACING_CAP, never below the current rhythm) for the largest r that holds `expected` pages with fill <= fmax.
-    Returns (r, its fill); the fill is None when the floor itself fails the page count or is unmeasured."""
+    Returns (r, its fill); the fill is None when the floor itself fails the page count or is unmeasured. With
+    `log`, what was probed is recorded in it (for _rhythm_report)."""
     par, cur = read_par(original), read_rhythm(original)
     if par is None or not cur or cur <= 0:
         raise ValueError("_rhythm_phase needs a par rule and a rhythm line")
@@ -289,6 +337,8 @@ def _rhythm_phase(typ: str, original: str, expected: int, fmax: int,
     hi = max(min(RHYTHM_HI, max(SPACING_CAP, par[1]) / unit), cur)    # never below the current rhythm
     lo = min(RHYTHM_LO, cur, hi)                                      # nor the floor above it
     print(f"rhythm phase: searching [{lo:.3f}, {hi:.3f}] with leading fixed at {par[0]:.3f}em")
+    log = log if log is not None else RhythmLog()
+    log.ends = (lo, hi)
     ok, fill = _probe_text(typ, _with_gap_scale(original, lo), expected, backend)
     if not ok:
         if lo >= cur - 1e-9:
@@ -300,16 +350,23 @@ def _rhythm_phase(typ: str, original: str, expected: int, fmax: int,
             return cur, None
         lo = cur
     best, best_fill = lo, fill
+    log.held[lo] = fill
+    jump: float | None = None                 # the smallest probed rhythm whose page count differs, while it is the upper bound
     while hi - lo > RHYTHM_STEP:
         mid = round((lo + hi) / 2, 3)
         ok, fill = _probe_text(typ, _with_gap_scale(original, mid), expected, backend)
         print("  rhythm {:.3f} -> {}".format(mid, (f"fill {fill}%") if ok else "page count off"))
         if ok and (fill is None or fill <= fmax):
             lo = mid
+            log.held[mid] = fill
             if fill is not None:
                 best, best_fill = mid, fill
         else:
             hi = mid
+            jump = None if ok else mid
+            if ok:
+                log.held[mid] = fill
+    log.jump = None if jump is None else (lo, jump)
     return best, best_fill
 
 
@@ -384,8 +441,9 @@ def _tune(typ: str, target: FillTarget, bounds: LeadingBounds, *,
             cur = read_par(work) or cur
         r_text = work                         # the text the leading bisection starts from
         best_r: float | None = None
+        rlog = RhythmLog()
         if read_rhythm(work) is not None:
-            best_r, r_fill = _rhythm_phase(typ, work, expected, fmax, backend)
+            best_r, r_fill = _rhythm_phase(typ, work, expected, fmax, backend, rlog)
             if r_fill is not None and fmin <= r_fill <= fmax:
                 _write(typ, _with_gap_scale(work, best_r))
                 print(f"OK    wrote rhythm {best_r:.3f} (leading {orig_l0:.3f}em unchanged){_size_note(size)} -> fill {r_fill}% (target {fmin}-{fmax}%)")
@@ -422,12 +480,15 @@ def _tune(typ: str, target: FillTarget, bounds: LeadingBounds, *,
         ok_lo, fill_lo = _probe(typ, r_text, lo, lo + delta, expected,
                                 backend)
         if not ok_lo:
+            diag = _rhythm_report(typ, work, expected, rlog, backend) if best_r is not None else []
             _write(typ, original)   # undo the probe
             # the floor failed, so no larger leading can hold the page count either
             print(f"FAIL  even the floor leading {lo:.3f}em does not give {expected} page(s) "
                   f"— either the content is too long for {expected} page(s), or the search range starts "
                   f"too high: try an explicit lower range, e.g. `--tune {typ} {expected} {fmin} {fmax} 0.45 1.0` "
                   "(FILL_MIN FILL_MAX LEAD_LO LEAD_HI)")
+            for line in diag:
+                print(line)
             return 1, footer
         best, best_fill = lo, fill_lo
         # Fill grows with leading while the page count holds, so the target band is a window
@@ -451,10 +512,13 @@ def _tune(typ: str, target: FillTarget, bounds: LeadingBounds, *,
         if not won:
             # A losing value is worse than no value: it silently replaces a rhythm the family was
             # designed with. Put the original back and let the caller decide.
+            diag = _rhythm_report(typ, work, expected, rlog, backend) if best_r is not None else []
             _write(typ, original)
             under = best_fill is not None and best_fill < fmin
             print(f"FAIL  best leading {best:.3f}em / spacing {best + delta:.3f}em -> fill {best_fill}% "
                   f"(target {fmin}-{fmax}%); restored the original {orig_l0:.3f}em/{orig_s0:.3f}em")
+            for line in diag:
+                print(line)
             if under and best_fill is not None:
                 footer = FOOTER_TUNE_UNDER
                 print(_under_lines(typ, target, best_fill, grown.tried, cap, allow))

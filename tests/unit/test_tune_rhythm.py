@@ -1,6 +1,7 @@
 """--tune with a `#let rhythm` line (phase 1: scale every gap together, leading fixed; phase 2: leading at the
 rhythm bound), without one (old path), and with two `#set par` rules (the tuned line is the gate's, the last).
 The compile/measure probe and preflight are injected; the fake page is `50 * rhythm + 50 * leading` tall."""
+import re
 from pathlib import Path
 
 import pytest
@@ -315,3 +316,101 @@ class TestTwoParRules:
         lead = _doc_leading(out) or 0
         assert "#set list(spacing: 0.400em)" in out
         assert doc_par_list(out)[1] == pytest.approx(lead - 0.1, abs=2e-3)   # under-floor gap kept
+
+
+class TestRhythmFailureReport:
+    """A tune that ends without reaching the target prints what the rhythm search measured at both ends of the range
+    and the page-count jump between two adjacent rhythms; a tune that wins (the leading phase included) prints
+    nothing of it and measures nothing more. The compile is injected: pages hold while the rhythm is below
+    `jump_at`, fill = round(50 * rhythm + 50 * leading)."""
+
+    def _install(self, monkeypatch, *, jump_at, pages_after=2, always_hold=False, min_lead=0.0):
+        install(monkeypatch)
+        measured: list[float] = []
+
+        def fake(cand):
+            r = read_rhythm(cand) or 1.0
+            par = read_par(cand)
+            assert par is not None
+            return r, round(50 * r + 50 * par[0])
+
+        def probe(typ, cand, expected, backend):
+            Path(typ).write_text(cand, encoding="utf-8")
+            r, fill = fake(cand)
+            par = read_par(cand)
+            assert par is not None
+            return (True, fill) if (always_hold or r < jump_at) and par[0] >= min_lead else (False, None)
+
+        def measure(typ, cand, backend):
+            r, fill = fake(cand)
+            measured.append(r)
+            return (1, fill) if (always_hold or r < jump_at) else (pages_after, 20)
+        monkeypatch.setattr(T, "_probe_text", probe)
+        monkeypatch.setattr(T, "_measure_text", measure)
+        return measured
+
+    def _run(self, tmp_path, fmin, fmax):
+        p = write(tmp_path, RHYTHM_FILE)
+        return T.tune(str(p), T.FillTarget(1, fmin, fmax))[0]
+
+    def test_a_page_count_flip_is_reported_with_both_rhythms_and_both_ends(self, tmp_path, monkeypatch, capsys):
+        self._install(monkeypatch, jump_at=1.07)
+        assert self._run(tmp_path, 120, 130) == 1
+        out = capsys.readouterr().out
+        assert "rhythm 0.910 -> 1 page(s), fill 86%" in out and "rhythm 1.300 -> 2 page(s), fill 20%" in out
+        m = re.search(r"page count jumps from 1 to 2 between rhythm (\d\.\d{3}) and (\d\.\d{3})", out)
+        assert m and float(m.group(1)) < 1.07 <= float(m.group(2))
+
+    def test_the_held_floor_probe_is_not_measured_again(self, tmp_path, monkeypatch):
+        measured = self._install(monkeypatch, jump_at=1.07)
+        self._run(tmp_path, 120, 130)
+        assert 0.91 not in measured and len(measured) == 2             # the far end and the far side of the jump
+
+    def test_the_claim_is_worded_as_a_measurement_with_the_cause_offered(self, tmp_path, monkeypatch, capsys):
+        self._install(monkeypatch, jump_at=1.07)
+        self._run(tmp_path, 120, 130)
+        line = next(ln for ln in capsys.readouterr().out.splitlines() if "jumps" in ln)
+        assert "(content moves as a whole)" in line and "if a block cannot split" in line
+
+    def test_no_jump_is_claimed_when_the_fill_not_the_page_count_stopped_the_search(self, tmp_path, monkeypatch, capsys):
+        self._install(monkeypatch, jump_at=9.0, always_hold=True)
+        assert self._run(tmp_path, 130, 140) == 1
+        out = capsys.readouterr().out
+        assert "measured at the two ends" in out and "jumps" not in out
+
+    def test_nothing_is_claimed_for_an_unmeasured_far_side(self, tmp_path, monkeypatch, capsys):
+        self._install(monkeypatch, jump_at=1.07)
+        monkeypatch.setattr(T, "_measure_text", lambda typ, cand, backend: (None, None))
+        self._run(tmp_path, 120, 130)
+        out = capsys.readouterr().out
+        assert "not measured" in out and "jumps" not in out
+
+    def test_no_jump_is_claimed_when_the_far_side_measures_the_expected_page_count(self, tmp_path, monkeypatch, capsys):
+        self._install(monkeypatch, jump_at=1.07, pages_after=1)
+        self._run(tmp_path, 120, 130)
+        assert "jumps" not in capsys.readouterr().out
+
+    def test_the_search_bracket_set_by_fill_is_not_a_page_jump(self, tmp_path, monkeypatch):
+        self._install(monkeypatch, jump_at=9.0, always_hold=True)
+        monkeypatch.setattr(T, "_measure_text", lambda typ, cand, backend: (2, 20))   # the diagnosis alone sees 2
+        p = write(tmp_path, RHYTHM_FILE)
+        log = T.RhythmLog()
+        T._rhythm_phase(str(p), RHYTHM_FILE, 1, 90, None, log)          # the fill, never the page count, stops it
+        assert log.jump is None
+        assert not any("jumps" in ln for ln in T._rhythm_report(str(p), RHYTHM_FILE, 1, log, None))
+
+    def test_the_report_also_follows_a_floor_leading_that_misses_the_page_count(self, tmp_path, monkeypatch, capsys):
+        self._install(monkeypatch, jump_at=1.07, min_lead=0.7)          # the leading floor (0.64em) cannot hold the page
+        assert self._run(tmp_path, 96, 98) == 1
+        out = capsys.readouterr().out
+        assert "even the floor leading" in out and "measured at the two ends" in out
+
+    def test_a_win_by_the_leading_phase_prints_no_report_and_measures_nothing(self, tmp_path, monkeypatch, capsys):
+        measured = self._install(monkeypatch, jump_at=1.07)
+        assert self._run(tmp_path, 96, 98) == 0                         # the rhythm phase alone tops out at 93: the leading finishes it
+        assert measured == [] and "measured at the two ends" not in capsys.readouterr().out
+
+    def test_a_win_by_the_rhythm_phase_prints_no_report_and_measures_nothing(self, tmp_path, monkeypatch, capsys):
+        measured = self._install(monkeypatch, jump_at=1.07)
+        assert self._run(tmp_path, 90, 94) == 0
+        assert measured == [] and "measured at the two ends" not in capsys.readouterr().out

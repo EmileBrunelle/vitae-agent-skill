@@ -108,6 +108,7 @@ Source: the CV author's test log (lots 2-3, variants L1/L6b/L11/L12 and the fina
    ```
 8. (V) LinkedIn URL: filled from the PDF, empty from a DOCX even with a real hyperlink: one more reason the PDF parse copy is the default (PDF value DOM-verified, L18/L19).
 9. (V, T; L18/L19, a financial-sector tenant, PDF) Month names: French « févr. » is not recognised and falls back to January; the full « février » is read as 2 (workday mode rewrites it). « janv. », « mars », « avr. », « juin », « sept. » are read correctly; « déc. » is untested. An ENGLISH month in a French copy (« Feb 2014 – Present ») breaks the whole date line: dates empty, line pushed into the description — keep months in the copy's language (only « Present » is the exception, rule 6).
+10. (T, 2026-12-03) No printed section number in the parse copy. A number drawn beside a heading (clause-index's « 2 », a numbered pastille, « 2.1 » on skills rows) came out of pdftotext as a standalone line (« 2 » then « Experience »). A family or a CV's own `section`/`skill` helper draws it only `if not workday` (`workday` is exported by `lib.typ`); a number carried inside the title string (« 2 Expérience ») is for the helper to strip when it draws, wd-section matches it either way.
 
 Also: one language per parse copy (T_J), and the two-file strategy above.
 

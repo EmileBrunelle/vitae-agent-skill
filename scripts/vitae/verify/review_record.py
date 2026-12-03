@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections import Counter
 from pathlib import Path
 
 from vitae.core.level import Finding, Level
@@ -29,6 +30,8 @@ _PLACEHOLDER_MODEL = re.compile(r"(?:skipped|none|n/a|na|not run|no|-)", re.IGNO
 # the model may hold spaces, dots, dashes and colons: the result is split off the LAST colon
 _GALLERY_SUBAGENT = re.compile(r"subagent\s+(.+):\s*([^:]*)", re.IGNORECASE)
 _GALLERY_USER = re.compile(r"user\s*:\s*(\S+)", re.IGNORECASE)
+_GALLERY_OVERRIDE = re.compile(r'user:\s*"([^"]*)"\s*\(draws:\s*([^()]*)\)', re.IGNORECASE)
+OVERRIDE_FORM = 'gallery-override: user: "<the user\'s own words, verbatim>" (draws: <a>, <b>, <c>)'
 _SUBAGENT_MODEL = re.compile(r"subagent\s+(\S+)", re.IGNORECASE)
 ASKED_FORM = "asked: <entry role> — <question put to the candidate>"
 # core persona -> (stem a normalized name must start with, as whole words; words allowed after it, None = any).
@@ -109,12 +112,25 @@ def _gallery_parse(value: str) -> tuple[str, tuple[str, ...]] | None:
     return None
 
 
-def _gallery_fails(raw: str, typ: str, runtime: str = "", visual: str = "") -> list[str]:
+def _override_parse(value: str) -> tuple[str, tuple[str, ...]] | None:
+    """The user's words (control characters dropped, non-empty) and the normalised draws of a well-formed
+    `gallery-override:` value (`user: "<words>" (draws: a, b, c)`), None when malformed."""
+    m = _GALLERY_OVERRIDE.fullmatch(value.strip())
+    if not m:
+        return None
+    words = _clean(m[1])
+    draws = tuple(" ".join(d.split()).lower() for d in m[2].split(","))
+    return (words, draws) if words and all(draws) else None
+
+
+def _gallery_fails(raw: str, typ: str, runtime: str = "", visual: str = "") -> tuple[list[str], list[str]]:
     """CV mode: `gallery:` is the blind test's record (reviews.md § Blind gallery test), the form is GALLERY_FORMS.
     FAILs: a value outside the forms; a `// FAMILY:` banner missing (the base the test compares against); a value that
-    contradicts `runtime:` or `visual:`; the CV's own base family recognised."""
+    contradicts `runtime:` or `visual:` (the first list); the verdict FAILs (the second, the only ones a `gallery-override:` can
+    downgrade): all 3 draws on one same family, the base or any other; a single draw on the base."""
     from vitae.design.tables import FAMILIES
     out: list[str] = []
+    verdict: list[str] = []
     banner = banner_from_path(typ)
     base = banner or (family_from_path(typ) if in_family_tree(typ) else None)
     if banner is None and not in_family_tree(typ):
@@ -128,7 +144,7 @@ def _gallery_fails(raw: str, typ: str, runtime: str = "", visual: str = "") -> l
     if parsed is None:
         out.append(f"review record: `gallery:` must be one of {GALLERY_FORMS}, <family-id> being one of the gallery "
                    f"families ({', '.join(FAMILIES)}) (got {raw or 'nothing'!r})")
-        return out
+        return out, verdict
     kind, answers = parsed
     if kind == "subagent" and runtime == "none":
         out.append(f"review record: `gallery: {raw}` names a sub-agent but `runtime: none` says none is available — "
@@ -144,15 +160,22 @@ def _gallery_fails(raw: str, typ: str, runtime: str = "", visual: str = "") -> l
                    "were seen — run the blind test or write `not run`/a result")
     hits = sum(a == base.lower() for a in answers) if base else 0
     if kind == "subagent" and len(answers) == GALLERY_DRAWS:
-        if hits >= 2:
-            out.append(f"review record: blind gallery test: {hits} of {GALLERY_DRAWS} draws ({', '.join(answers)}) recognised "
-                       f"the base family {base}: personalise the design further, then run 3 new independent draws")
+        named = Counter(a for a in answers if a != GALLERY_NONE).most_common(1)
+        top, n = named[0] if named else ("", 0)
+        if n == GALLERY_DRAWS and top == (base or "").lower():
+            verdict.append(f"review record: blind gallery test: {hits} of {GALLERY_DRAWS} draws ({', '.join(answers)}) recognised "
+                           f"the base family {base}: personalise the design further, then run 3 new independent draws")
+        elif n == GALLERY_DRAWS:
+            verdict.append(f"review record: blind gallery test: {n} of {GALLERY_DRAWS} draws ({', '.join(answers)}) read this CV as "
+                           f"{top}, a gallery family other than its base: switching to another gallery look is not "
+                           f"personalisation — move the structural axes (type pairing, header structure, grid/date placement, "
+                           f"accent role), then run 3 new independent draws")
     elif hits:
         again = ("record 3 independent draws next time" if kind == "subagent"
                  else "then re-run the test with a fresh reviewer")
-        out.append(f"review record: blind gallery test recognised the base family {answers[0]}: personalise the design further, "
-                   f"{again}")
-    return out
+        verdict.append(f"review record: blind gallery test recognised the base family {answers[0]}: personalise the design further, "
+                       f"{again}")
+    return out, verdict
 
 
 def _read_record(typ: str) -> list[str] | None:
@@ -277,8 +300,25 @@ def check_review_record(typ: str, sources: tuple[str, ...] | list[str] = (), pan
         fails.append("review record: `visual:` must be one of subagent <model> | self | user | "
                      f"none (no image input) (got {visual or 'nothing'!r})")
     gallery = _field(lines, "gallery") or ""
+    overrides = _fields(lines, "gallery-override")
+    override_words: str | None = None
+    verdict_fails: list[str] = []
     if not academic:
-        fails.extend(_gallery_fails(gallery, typ, runtime, visual))
+        structural, verdict_fails = _gallery_fails(gallery, typ, runtime, visual)
+        fails.extend(structural)
+        parsed_ovr = _override_parse(overrides[0]) if len(overrides) == 1 else None
+        if overrides and parsed_ovr is None:
+            fails.append(f"review record: malformed `gallery-override:` (got {overrides!r}; one line only) — the form is "
+                         f"`{OVERRIDE_FORM}`")
+        elif parsed_ovr is not None:
+            parsed_gallery = _gallery_parse(gallery)
+            if parsed_gallery is None or parsed_ovr[1] != parsed_gallery[1]:
+                fails.append("review record: override was given for other draws — show the user the new draws "
+                             f"(`gallery-override:` lists {', '.join(parsed_ovr[1])}, `gallery:` records {_clean(gallery)})")
+            else:
+                override_words = parsed_ovr[0]
+        if override_words is None:
+            fails.extend(verdict_fails)
     _asked, malformed = _parse_asked(lines)
     fails.extend(f"review record: malformed `asked:` line (got {value!r}) — the form is `{ASKED_FORM}`, "
                  "with a space, an em dash and a space between the two parts" for value in malformed)
@@ -307,14 +347,31 @@ def check_review_record(typ: str, sources: tuple[str, ...] | list[str] = (), pan
         out.append((Level.WARN, f"review record: `visual: {visual}` and `layout: {layout}` name different sub-agent models — "
                                 "step 6 runs the sub-agent on your own model, so both should name the same one"))
     gallery_kind = _gallery_parse(gallery) if not academic else None
+    if overrides and academic:
+        out.append((Level.WARN, "review record: `gallery-override:` ignored: no gallery test in academic mode"))
+    if override_words is not None and not academic:
+        if verdict_fails:
+            out.append((Level.WARN, f"review record: gallery FAIL overridden by the user: {_clean(override_words)} "
+                                    f"(draws: {_clean(gallery)})"))
+        else:
+            out.append((Level.WARN, "review record: `gallery-override:` present but the gallery verdict is not a FAIL — "
+                                    "override not needed"))
+    if gallery_kind and gallery_kind[0] == "subagent" and len(gallery_kind[1]) == GALLERY_DRAWS:
+        named = Counter(a for a in gallery_kind[1] if a != GALLERY_NONE).most_common(1)
+        if named and named[0][1] == GALLERY_DRAWS - 1:
+            out.append((Level.WARN, f"review record: borderline: {named[0][1]} of {GALLERY_DRAWS} draws read it as {named[0][0]} "
+                                    f"(draws: {_clean(gallery)}) — consider personalising further"))
     if gallery_kind and gallery_kind[0] in ("not run", "no image"):
         why = ("the runtime cannot spawn a blind reviewer and the main agent knows the base, so it cannot test itself"
                if gallery_kind[0] == "not run" else "no one in the run can see images")
         out.append((Level.WARN, f"review record: `gallery: {_clean(gallery)}` — the blind gallery test was not run ({why}), "
                                 "so nothing checked that the design departs from its base family"))
     if gallery_kind and gallery_kind[0] == "subagent" and len(gallery_kind[1]) == 1:
+        other = gallery_kind[1][0]
+        note = (f"; it names {other}, a gallery family — not a FAIL on one draw, but a second draw like it would be"
+                if other not in (GALLERY_NONE, (banner_from_path(typ) or '').lower()) else "")
         out.append((Level.WARN, f"review record: `gallery: {_clean(gallery)}` — single draw — run "
-                                f"{GALLERY_DRAWS} independent draws: one draw is noisy"))
+                                f"{GALLERY_DRAWS} independent draws: one draw is noisy{note}"))
     if layout_none:
         out.append((Level.WARN, "review record: `layout: none (no image input)` on a sub-agent runtime is self-declared: no one "
                                 "in the run can see images, so the layout review was not run — check the render yourself before "
@@ -372,11 +429,14 @@ def gallery_report_line(typ: str) -> str | None:
         return f"Gallery test: {GALLERY_NOT_RUN}"
     if kind == "no image":
         return f"Gallery test: {GALLERY_NO_IMAGE}"
+    ovr = _fields(lines, "gallery-override")
+    parsed_ovr = _override_parse(ovr[0]) if len(ovr) == 1 else None
+    note = f' — overridden by the user: "{parsed_ovr[0]}"' if parsed_ovr and parsed_ovr[1] == answers else ""
     if kind == "user":
-        return f"Gallery test: user: {result}"
+        return f"Gallery test: user: {result}{note}"
     m = _GALLERY_SUBAGENT.fullmatch(_clean(_field(lines, "gallery") or ""))
     model = m[1].strip() if m else ""
-    return f"Gallery test: subagent {model}: {result}"
+    return f"Gallery test: subagent {model}: {result}{note}"
 
 
 def _clean(raw: str) -> str:

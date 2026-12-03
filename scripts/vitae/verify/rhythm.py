@@ -38,6 +38,7 @@ class Column:
     bullet: float | None       # median bullet pitch, None when fewer than _MIN_PAIRS pairs
     pairs: int
     page: int                  # the first page the column's bullets are on
+    skipped: int = 0           # consecutive bullet pairs left out (page break, entry head between, gap over _MAX_GAP line heights)
 
 
 class _HeadIndex:
@@ -93,19 +94,40 @@ def measure_columns(marks: list[Mark], located: list[tuple[Pos, list[BulletLine]
         cl.sort(key=lambda b: (b[0].page, b[0].y))
         wrapped = [b.y1 - a.y1 for _, ls in cl for a, b in itertools.pairwise(ls) if a.page == b.page]
         gaps: list[float] = []
+        skipped = 0
         for (pa, la), (pb, lb) in itertools.pairwise(cl):
             if pa.page != pb.page:
+                skipped += 1
                 continue    # no pitch across a page break, whatever the two y values say
             # a bullet that runs on to the next page gives a gap <= 0 here
             gap = lb[0].y1 - la[-1].y1
             lo = min(ln.extent.x0 for ln in la)
             hi = max(ln.extent.x1 for ln in la)
             if gap <= 0 or gap > _MAX_GAP * la[-1].height or heads.separated(pa, pb, lo, hi):
+                skipped += 1
                 continue
             gaps.append(gap)
         cols.append(Column(cl[0][0].x, median(wrapped) if wrapped else None,
-                           median(gaps) if len(gaps) >= _MIN_PAIRS else None, len(gaps), cl[0][0].page))
+                           median(gaps) if len(gaps) >= _MIN_PAIRS else None, len(gaps), cl[0][0].page, skipped))
     return cols
+
+
+def _not_measured(cols: list[Column]) -> str:
+    """The INFO text when no column has both a wrapped pitch and a bullet pitch: the counts that decided it."""
+    head = "spacing rhythm not measured: "
+    if not cols:
+        return head + "no bullet of the document could be located in the PDF text, so no list has a pitch to compare"
+    wrapping = [c for c in cols if c.wrapped is not None]
+    skipped = sum(c.skipped for c in cols)
+    left = (f" ({skipped} neighbouring bullet pair(s) were left out: a page break, an entry head between the two, "
+            f"or a gap over {_MAX_GAP:g} line heights)") if skipped else ""
+    if not wrapping:
+        return (head + f"none of the {len(cols)} list column(s) has a bullet that wraps to a second line, so there is "
+                       "no wrapped pitch to compare with the bullet pitch; this is expected when every bullet fits one line")
+    best = max(c.pairs for c in wrapping)
+    return (head + f"{len(wrapping)} of {len(cols)} list column(s) have a wrapped bullet, but the best of them has "
+                   f"{best} comparable bullet pair(s) and {_MIN_PAIRS} are needed{left}; "
+                   f"a list of at least {_MIN_PAIRS + 1} bullets under one entry head, all on one page, is measurable")
 
 
 def check_rhythm(marks: list[Mark] | None, layout: BulletLayout | None, *, fail: Callable[[str], Finding],
@@ -114,12 +136,14 @@ def check_rhythm(marks: list[Mark] | None, layout: BulletLayout | None, *, fail:
     when no column could be measured (no wrapped bullet, or fewer than two bullet pairs); a WARN when the
     bullets cannot be located at all."""
     if marks is None:
-        return [(Level.WARN, "spacing rhythm not measured: typst query unavailable")]
+        return [(Level.WARN, "spacing rhythm not measured: `typst query` for the lib marks "
+                                  "gave nothing (typst unavailable, or the query failed): run `verify.py --doctor`")]
     if not any(m.get("kind") == "bullet" for m in marks):
-        return [(Level.WARN, "spacing rhythm not measured: no lib bullet marks "
-                             "(draw the list through lib list-marker or bullet-marked)")]
+        return [(Level.WARN, "spacing rhythm not measured: the document has no <vitae-bullet> mark "
+                             "(0 bullets queried): draw the list through lib list-marker or bullet-marked")]
     if layout is None:
-        return [(Level.WARN, "spacing rhythm not measured: word positions unavailable")]
+        return [(Level.WARN, "spacing rhythm not measured: word positions unavailable "
+                                  "(the PDF's bounding boxes could not be read, so the bullets' lines cannot be placed): run `verify.py --doctor`")]
     if (dense := density_guard("spacing rhythm", layout.pages, marks, fail)) is not None:
         return dense
     cols = measure_columns(marks, layout.located)
@@ -135,5 +159,5 @@ def check_rhythm(marks: list[Mark] | None, layout: BulletLayout | None, *, fail:
                             f"is {c.wrapped:.1f}pt from the one above and the next bullet {c.bullet:.1f}pt: "
                             f"{state}, so a wrapped line reads as farther from its bullet than the next bullet is — {_FIX}"))
     if not measured:
-        out.append((Level.INFO, "spacing rhythm not measured: no list with a wrapped bullet and two bullet pairs"))
+        out.append((Level.INFO, _not_measured(cols)))
     return out

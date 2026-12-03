@@ -20,6 +20,7 @@ from vitae.verify.page import (
     FURNITURE_SCALE,
     boundary_ink,
     furniture_ink,
+    heading_marker_bands,
     inline_rule_bands,
     near_boundary,
 )
@@ -58,7 +59,9 @@ DEVICE_QUORUM = 2
 CANYON = 0.035          # a hole this tall (fraction of page height) is a defect
 BOUNDARY_CEILING = 0.05  # …unless it is a section boundary, which may run this tall
 
-# Families whose boundary device is real but of a KIND no row scan can see: they are exempt from the DEVICE_QUORUM
+# Families whose boundary device is real but of a KIND neither the row scans nor the heading-marker finder see
+# (page.heading_marker_bands finds a mark LEFT of each heading, so mono-technical's squares are measured and no longer
+# listed): they are exempt from the DEVICE_QUORUM
 # FAIL only, and only for the gallery's own pages under templates/families/ (check_whitespace gets the family from the
 # caller, which passes it for those files alone; a CV built from one of these bases must carry a boundary device). Measured 2026-09-13; each is a device
 # nature, not a tuning miss:
@@ -66,9 +69,9 @@ DEVICELESS = {
     "humanist-quiet",   # no ink at all, by doctrine (core.md: pure gap)
     "clause-index",     # the device is a numeral — text, not furniture; stays exempt although the default
                         # section-rule="inline" now draws a hairline, because section-rule="none" is still valid
-    "gutter-rail",      # the bar is VERTICAL: never forms a row band
-    "mono-technical",   # 6pt inline squares, ~1% of width, under any floor
-    # Same instrument limit as mono-technical, NOT a missing device. Its
+    "gutter-rail",      # the bar is VERTICAL and runs beside every line, not at the headings: never a row band, and
+                        # the marker finder rejects a mark that repeats at entry level (measured 2026-12-03)
+    # Same instrument limit, NOT a missing device. Its
     # `section()` emits a 4.4pt accent lozenge above every title, so every
     # boundary carries one. Measured 2026-09-13 on the render: six marks of
     # 13x13px, 1.0% of a 1275px page, dead centre, at y=263 466 617 976 1148
@@ -215,6 +218,11 @@ def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str 
     # An inline heading rule (heading text, then a rule to the right margin on the same line) is a boundary device
     # no white-run or proximity test can place: found from the heading line (page.inline_rule_bands).
     for band in inline_rule_bands(path, boxes, all_ink, white, med):
+        if not any(_overlap(band, u) for u in union):
+            union.append(band)
+    # A compact mark left of each heading (a gutter bar, a numbered pastille) is under every row floor and is ink at
+    # every boundary all the same: found from the heading line, counted once per heading, repeated or not at all.
+    for band in heading_marker_bands(path, boxes, white, med):
         if not any(_overlap(band, u) for u in union):
             union.append(band)
 
