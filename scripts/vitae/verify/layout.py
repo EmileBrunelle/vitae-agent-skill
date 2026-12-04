@@ -210,7 +210,7 @@ def _column_spans(boxes: Sequence[Box], w: int) -> list[tuple[int, int]]:
     return list(itertools.pairwise(edges))
 
 
-def _column_union(path: str, boxes: Sequence[Box] | None, page_union: list[Band]) -> list[Band]:
+def _column_union(path: str, boxes: Sequence[Box] | None, page_union: list[Band], first_page: bool = False) -> list[Band]:
     """The devices found column by column when the page has several (summed over columns), else `page_union`."""
     if not boxes:
         return page_union
@@ -239,16 +239,16 @@ def _column_union(path: str, boxes: Sequence[Box] | None, page_union: list[Band]
             med = statistics.median(runs)
             if med <= 0:
                 continue
-            out.extend(_boundary_union(png, mine, scan, med, column=True))
+            out.extend(_boundary_union(png, mine, scan, med, column=True, first_page=first_page))
     return out if len(out) > len(page_union) else page_union
 
 
 def _boundary_union(path: str, boxes: Sequence[Box] | None, scan: tuple[int, list[Band], list[Band]], med: float,
-                    column: bool = False) -> list[Band]:
+                    column: bool = False, first_page: bool = False) -> list[Band]:
     """The ink bands at a section boundary of one raster (`column`: it is one column of a multi-column page): the row scan plus every device found from word boxes.
     `scan` is what `measure_fill.bands` reports for it: (page height, white runs, ink bands)."""
     h, white, all_ink = scan
-    ink = boundary_ink(white, all_ink, med)
+    ink = boundary_ink(white, all_ink, med, credit_top=not first_page)
     furniture = furniture_ink(path, boxes)
     # furniture_ink scans the whole PNG; measure_fill.bands reports rows of
     # its CROP, which cuts 2% off the top. EVERY use of a furniture band has
@@ -288,7 +288,7 @@ def _boundary_union(path: str, boxes: Sequence[Box] | None, scan: tuple[int, lis
 
 
 def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str | None = None,
-                     degraded: bool = False, declared_none: bool = False) -> Iterator[tuple[bool, str]]:
+                     degraded: bool = False, declared_none: bool = False, first_page: bool = False) -> Iterator[tuple[bool, str]]:
     """Yield (is_fail, message) for one rendered page: the whitespace structure between sections.
 
     Catches a page whose section boundaries carry no ink (whitespace alone is the separator), a
@@ -312,9 +312,9 @@ def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str 
     if med <= 0:
         return
     ratio = top / med
-    union = _boundary_union(path, boxes, (h, white, all_ink), med)
+    union = _boundary_union(path, boxes, (h, white, all_ink), med, first_page=first_page)
     if len(union) < DEVICE_QUORUM:
-        union = _column_union(path, boxes, union)
+        union = _column_union(path, boxes, union, first_page)
 
     if ratio < BOUNDARY_RATIO:
         yield False, (f"section separation: biggest internal gap {top}px is "

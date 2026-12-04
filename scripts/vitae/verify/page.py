@@ -107,7 +107,7 @@ def furniture_ink(png: str, boxes: Sequence[Box] | None) -> list[Band]:
     return bands
 
 
-def boundary_ink(white: list[Band], ink: list[Band], med: float) -> list[Band]:
+def boundary_ink(white: list[Band], ink: list[Band], med: float, credit_top: bool = True) -> list[Band]:
     """The ink bands that sit AT a section boundary, not just anywhere.
 
     "Longest dark run on the page" cannot tell a rule from an underline: a
@@ -133,11 +133,12 @@ def boundary_ink(white: list[Band], ink: list[Band], med: float) -> list[Band]:
     span was only its own thickness plus the gap below -- a page-2 bar read as
     no boundary. When no white run starts at or before the band and no other ink
     band lies above, the margin above it is the white above it. The quorum is
-    unchanged: a page without ink bands still yields none.
+    unchanged: a page without ink bands still yields none. `credit_top` False (page 1) withholds that credit: the
+    topmost ink of page 1 is the header, and a decorative rule right above the name is not a section boundary.
     """
     def span(a: int, b: int) -> int:
         up = next((a - x for x, y in white if x <= a <= y), 0)
-        if up == 0 and not any(x <= a for x, _ in white) and all(a <= c for c, _ in ink):
+        if credit_top and up == 0 and not any(x <= a for x, _ in white) and all(a <= c for c, _ in ink):
             up = a      # nothing above: the topmost ink on the page, so the crop's top margin is the white above it
         dn = next((y - b for x, y in white if x <= b <= y), 0)
         return up + (b - a) + dn
@@ -322,7 +323,8 @@ def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band
 
     `column`: the scan is of ONE column of a multi-column page. Its topmost marked heading follows the page header,
     not a section boundary, so its gap is under the top tier without being list decoration: it is exempt from that
-    test (every other heading is judged as on a single-column page)."""
+    test only when no top-tier heading line precedes it in the column (a mark below a heading that is the highest
+    marked one, a decorative bullet, is judged like every other heading, as on a single-column page)."""
     if not boxes:
         return []
     im = Image.open(png).convert("L")
@@ -386,7 +388,8 @@ def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band
                 and abs((n[3] - n[1]) - (m[3] - m[1])) <= max(1.0, MARKER_SIZE_TOL * (m[3] - m[1]))
                 and abs(n[0] - m[0]) <= max(2.0, 0.02 * w))
 
-    lead = min(n[4] for n in found) if column else None
+    first = min(n[4] for n in found)
+    lead = first if column and not any(k < first for k in tier) else None   # exempt only when no tier heading precedes it
     out: list[Band] = []
     for m in found:
         like = [n for n in found if same(m, n)]
