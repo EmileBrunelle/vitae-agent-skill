@@ -201,9 +201,9 @@ INLINE_RULE_MIN = 0.10
 # 10 % is out of reach for it. The floor is a share of the COLUMN's width (the extent of its words), not of the page, so it
 # follows the column: quiet-luxury's 33 pt heading rule is 8.5 % of its 511 px body column and 5.6 % of the page, a
 # 5 %-of-the-page floor treated a 150 pt sidebar and a 500 pt body alike. Never under INLINE_COLUMN_FLOOR of the page (a
-# tick). Every other condition holds.
+# tick; 5 %: a lower floor made a narrow sidebar looser than the page-wide rule it replaced). Every other condition holds.
 INLINE_COLUMN_SHARE = 0.08
-INLINE_COLUMN_FLOOR = 0.03
+INLINE_COLUMN_FLOOR = 0.05
 
 
 def inline_rule_bands(png: str, boxes: Sequence[Box] | None, bands: tuple[list[Band], list[Band]], med: float,

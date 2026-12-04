@@ -270,16 +270,31 @@ def test_crossing_is_measured_from_the_paper_in_both_directions():
     assert not _crosses_gutter(im, (40, 48), [(150, 250, 0.9)], 30)
 
 
-@pytest.mark.parametrize(("dash", "device"), [(30, False), (50, True)])
+@pytest.mark.parametrize(("dash", "device"), [(30, False), (70, True)])
 def test_the_column_inline_rule_floor_scales_with_the_column(tmp_path, dash, device):
-    # the body column is 500 px wide (8 % of it: 40 px): a 30 px dash after each heading is a tick, a 50 px one (10 %) a rule.
-    # (a fixed 5 %-of-the-page floor, 64 px, refused the 50 px rule of this column)
+    # the body column is 500 px wide (8 % of it: 40 px, under the 5 % page floor of 64 px): a 30 px dash after each heading is
+    # a tick, a 70 px one (14 %) a rule. (the page-wide 10 % floor, 127 px, refused the 70 px rule of this column)
     im, d = _canvas()
     boxes: list[Box] = []
     _flow(d, boxes, 150, 420, y0=100, rows=5)
     _flow(d, boxes, 600, 1100, dash=dash, y0=140, seed=2, head_h=40)
     im.save(tmp_path / "p.png")
     failed, msgs = _verdict(str(tmp_path / "p.png"), boxes)
+    assert failed is (not device)
+    assert any("boundary devices:" in m for m in msgs) is device
+
+
+@pytest.mark.parametrize(("dash", "device"), [(51, False), (77, True)])
+def test_the_column_inline_rule_floor_never_drops_under_five_percent_of_the_page(tmp_path, dash, device):
+    # two columns of 320 px (25 % of the page): 8 % of one is 26 px, so the page floor rules: 4 % of the page (51 px) is a
+    # tick, 6 % (77 px) a rule. (a 3 % floor, 38 px, took the 4 % dash for a device)
+    im, d = _canvas()
+    boxes: list[Box] = []
+    _flow(d, boxes, 150, 470, dash=dash, y0=100, seed=1, head_h=40)
+    _flow(d, boxes, 600, 920, dash=dash, y0=140, seed=2, head_h=40)
+    im.save(tmp_path / "p.png")
+    heads = [150 / FURNITURE_SCALE, 600 / FURNITURE_SCALE]
+    failed, msgs = _verdict(str(tmp_path / "p.png"), boxes, head_xs=heads)
     assert failed is (not device)
     assert any("boundary devices:" in m for m in msgs) is device
 
