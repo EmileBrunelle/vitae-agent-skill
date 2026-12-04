@@ -62,13 +62,17 @@
 // but note the trap if a `rect` is ever reinstated here: `rect(width: 100%)`
 // inside a box resolves to the AVAILABLE width and silently reproduces the
 // banned full-width bar (same trap as `line(length: 100%)` — verified).
-#let section(t, body, airy: false) = block(width: 100%, breakable: false,
-  above: if airy { 26.5pt * rhythm } else { 21.5pt * rhythm }, below: 0pt)[
+#let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
+#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+  lib-section(t, body,
+    above: if airy { 26.5pt } else { 21.5pt }, below: 12pt, rhythm: rhythm, accent: accent,
+    title-st: it => text(font: dispf, size: 12.1pt, weight: "bold", fill: dark, upper(it)),
+    boundary: boundary, heading-case: heading-case, heading-place: heading-place,
+    device: (title, acc, h) => [
   #box(fill: dark, inset: (x: 6pt, y: 2.5pt),
-    text(font: dispf, size: 12.1pt, weight: "bold", fill: white)[#upper(t)])
-  #v(12pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
+    text(font: dispf, size: 12.1pt, weight: "bold", fill: white)[#upper(title)])
+])
+}
 
 // Dates and the employer descriptor in the MONO face — the metadata register.
 // The descriptor line under the entry is what keeps the date anchored in the
