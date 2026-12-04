@@ -15,8 +15,30 @@ from vitae.verify.pdf import pdfium_render
 _K = INK_DPI / 72.0     # pixels per point
 
 
+_SHARED_PAGES = 3   # rasters kept (~9 MB each): the group-proximity and marker-ink gates read the same pages
+_shared: dict[tuple[str, int, int, int], Image.Image] = {}
+
+
 def render_page(pdf: str, page: int) -> Image.Image | None:
-    """Page `page` of `pdf` as a 300 dpi gray raster, or None when it cannot be rendered."""
+    """Page `page` of `pdf` as a 300 dpi gray raster, or None when it cannot be rendered. The last few rasters are
+    shared between the gates that measure ink (one pdftoppm per page and run, not one per gate); the key carries the
+    file's size and mtime, so a rebuilt PDF is never served from an older raster. Callers only read the image."""
+    try:
+        st = os.stat(pdf)
+    except OSError:
+        return _render_page(pdf, page)
+    key = (os.path.abspath(pdf), page, st.st_size, st.st_mtime_ns)
+    hit = _shared.get(key)
+    if hit is None:
+        hit = _render_page(pdf, page)
+        if hit is not None:
+            while len(_shared) >= _SHARED_PAGES:
+                del _shared[next(iter(_shared))]
+            _shared[key] = hit
+    return hit
+
+
+def _render_page(pdf: str, page: int) -> Image.Image | None:
     try:
         if pdf_backend() == "pdfium":
             return pdfium_render(pdf, INK_DPI, gray=True, pages=[page])[0]

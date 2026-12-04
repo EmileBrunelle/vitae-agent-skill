@@ -145,8 +145,8 @@ _COMMON = {
     "pdfdetach": (1, 1),
 }
 BUDGET = {
-    "resume-1page": {**_COMMON, "pdftoppm": (2, 2)},           # one 150-ppi render + one 300-ppi gray page for the marker-ink gate (hidden-text page: pypdfium2)
-    "resume-2page": {**_COMMON, "pdftoppm": (4, 4)},           # the 150-ppi render + the marker-ink 300-ppi page, one each per page (hidden-text pages: pypdfium2)
+    "resume-1page": {**_COMMON, "pdftoppm": (1, 1)},           # one 300-ppi gray page, shared by the group-proximity and marker-ink gates (hidden-text page: pypdfium2)
+    "resume-2page": {**_COMMON, "pdftoppm": (2, 2)},           # one 300-ppi gray page per page, shared by the group-proximity and marker-ink gates (hidden-text pages: pypdfium2)
     # verify_academic.run_gate: no lib/section queries (the TOML declares the structure); pdfinfo is read once (run_memo)
     "academic": {**_COMMON, "typst eval": (0, 0), "pdfinfo": (1, 1), "pdftoppm": (0, 0)},
 }

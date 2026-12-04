@@ -51,3 +51,24 @@ def test_no_lib_marks_is_silent(tmp_path):
 
 def test_gate_is_registered_and_needs_the_query():
     assert "marker-ink" in [g.name for g in LAYOUT_GATES]
+
+
+def test_ink_gates_share_one_raster_per_page(tmp_path, monkeypatch):
+    """The proximity gate and this one read the same 300 dpi page: one render per page, and a rebuilt PDF is re-rendered."""
+    from vitae.verify.groups import ink
+    ctx = _ctx(tmp_path, "Libertinus Serif", 'list-marker("dot", black)')
+    ink._shared.clear()
+    calls: list[int] = []
+    real = ink._render_page
+    monkeypatch.setattr(ink, "_render_page", lambda pdf, page: calls.append(page) or real(pdf, page))
+    first = ink.render_page(ctx.pdf, 1)
+    assert _marker_ink(ctx) == [] and ink.render_page(ctx.pdf, 1) is first
+    assert calls == [1]
+    (tmp_path / "b").mkdir()
+    other = _ctx(tmp_path / "b", "Geist", 'list-marker("square", black)')
+    shutil.copy(other.pdf, ctx.pdf)   # same path, new bytes
+    assert ink.render_page(ctx.pdf, 1) is not first
+    assert calls == [1, 1]
+    for p in range(2, 6):   # the cache is bounded: the first page is dropped after more than _SHARED_PAGES others
+        ink.render_page(ctx.pdf, p)
+    assert len(ink._shared) <= ink._SHARED_PAGES
