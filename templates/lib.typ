@@ -786,7 +786,12 @@
     let first = if org-first { org-line } else { role-line }
     let second = if org-first { role-line } else { [#org-mk#org-line] }
     let between = v(clr + gap)
-    let lines = if not has-line { role-line } else { [#first#between#second] }
+    // par.spacing 0pt: the family's `par.spacing` (0.63em) must not land between role and org (the plain entry's head is a
+    // grid, never a paragraph break), or the lines of one entry sit farther apart than the gap to the next entry
+    // (role-first only: org-first puts the org line BEFORE the role, which verify's group measure counts as the previous
+    // group's last block, so its org -> role step must stay the wide one)
+    let lines = if not has-line { role-line } else if org-first { [#first#between#second] }
+      else { { set par(spacing: 0pt); [#first#between#second] } }
     if date-place == "gutter" {
       // baseline of the date on the first line's baseline (the first line is the role, or the org line when org-first)
       let cap(st) = measure(st(text(bottom-edge: "baseline")[H])).height

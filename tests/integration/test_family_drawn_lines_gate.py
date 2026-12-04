@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 from vitae.design.tables import FAMILIES as FAMILY_TABLE
-from vitae.variation import BOUNDARIES
+from vitae.variation import BOUNDARIES, draw
 from vitae.variation_snippets import lib_code
 
 IMPORT = '#import "../../lib.typ": *\n'
@@ -27,14 +27,24 @@ CASES = [("boundary", b) for b in BOUNDARIES] + [("date-place", "gutter")]
 # Findings of the first run (gates NOT loosened): these combinations FAIL a mechanical gate. strict xfail: the day one is
 # fixed (or a gate changes) the test says so and the entry goes.
 KNOWN = {
-    ("color-band", "date-place", "gutter"): "group proximity ratio 0.65 < 0.7 (role/employer gap inside an entry exceeds the gap to the next entry)",
     ("margin-index", "boundary", "rule-below"): "boundaries carry no ink: 1 rule at a section boundary, need 2 (rule-below under the hanging heading)",
-    ("margin-index", "date-place", "gutter"): "no-split: the 2.6cm gutter narrows the body, page 2 opens mid-section (group proximity 0.63 too)",
 }
 
 
-@pytest.mark.parametrize("family", FAMILIES)
-@pytest.mark.parametrize(("axis", "value"), CASES, ids=[f"{a}={v}" for a, v in CASES])
+# margin-index (hanging titles) + a date gutter squeezes the body twice: overflow, section split, proximity 0.63. vary never draws it.
+NOT_DRAWABLE = {("margin-index", "date-place", "gutter")}
+
+
+def test_the_draw_never_yields_the_combination_the_gates_reject() -> None:
+    for family, axis, value in NOT_DRAWABLE:
+        assert all(draw(f"cv-{i}", family=family).get(axis) != value for i in range(300)), (family, axis, value)
+        assert any(draw(f"cv-{i}", family="color-band").get(axis) == value for i in range(300))   # still drawable elsewhere
+
+
+DRAWABLE = [(f, a, v) for f in FAMILIES for a, v in CASES if (f, a, v) not in NOT_DRAWABLE]
+
+
+@pytest.mark.parametrize(("family", "axis", "value"), DRAWABLE, ids=[f"{a}={v}-{f}" for f, a, v in DRAWABLE])
 def test_drawn_line_after_the_lib_import_passes_the_mechanical_gates(scratch: Path, request: pytest.FixtureRequest, family: str, axis: str, value: str) -> None:
     if (family, axis, value) in KNOWN:
         request.applymarker(pytest.mark.xfail(strict=True, reason=KNOWN[family, axis, value]))
