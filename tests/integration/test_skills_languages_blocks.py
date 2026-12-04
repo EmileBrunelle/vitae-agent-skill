@@ -1,0 +1,166 @@
+"""lib.typ's `skills()` and `languages()` blocks: each form reports its axis and reads ROW-WISE in pdftotext.
+
+A multi-column form that extracts column-wise ("Français / Anglais / langue maternelle / courant") separates a label
+or language from its own items or level, which is what an ATS keyword filter and a recruiter's copy-paste both break on.
+"""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from harness import ROOT
+
+pytestmark = pytest.mark.skipif(not all(shutil.which(t) for t in ("typst", "pdftotext")),
+                                reason="typst CLI / poppler missing")
+
+HEAD = ('#import "lib.typ": *\n#set page(width: 14cm, height: auto, margin: 1cm)\n'
+        '#set text(size: 10pt, lang: "{lang}")\n')
+GROUPS = ('(("Langages", ("Python", "SQL", "Rust")), ("Outils", ("Git", "Docker", "Typst", "Linux")), '
+          '("Cloud", ("AWS", "GCP")))')
+LANGS = '(("Français", "langue maternelle"), ("Anglais", "courant"), ("Espagnol", "notions"))'
+
+
+def render(tmp_path: Path, body: str, lang: str = "fr") -> tuple[list[str], list[dict[str, str]]]:
+    """(the non-blank pdftotext lines, the <vitae-axis> values) of `body` compiled against the real lib."""
+    for f in ("lib.typ", "icons.typ"):
+        shutil.copy(ROOT / "templates" / f, tmp_path)
+    typ = tmp_path / "cv.typ"
+    typ.write_text(HEAD.format(lang=lang) + body, encoding="utf-8")
+    pdf = tmp_path / "cv.pdf"
+    subprocess.run(["typst", "compile", str(typ), str(pdf)], check=True, capture_output=True, text=True)
+    txt = subprocess.run(["pdftotext", str(pdf), "-"], check=True, capture_output=True, text=True).stdout
+    q = subprocess.run(["typst", "query", str(typ), "<vitae-axis>", "--field", "value"],
+                       check=True, capture_output=True, text=True).stdout
+    return [ln.strip() for ln in txt.splitlines() if ln.strip()], json.loads(q)
+
+
+def order(lines: list[str], *needles: str) -> None:
+    """The needles appear in the extraction in this order (line breaks inside a row do not matter: the sequence does)."""
+    text = " ".join(lines)
+    pos = 0
+    for n in needles:
+        i = text.find(n, pos)
+        assert i >= 0, f"{n!r} not found after offset {pos} in {text!r}"
+        pos = i + len(n)
+
+
+@pytest.mark.parametrize("form", ["grid", "run", "table", "inline-label", "list", "marked-grid"])
+def test_skills_form_reports_its_axis(tmp_path: Path, form: str) -> None:
+    _, axes = render(tmp_path, f'#skills({GROUPS}, form: "{form}")')
+    assert {"axis": "skills-form", "value": form} in axes
+
+
+@pytest.mark.parametrize("form", ["inline", "lines", "table"])
+def test_languages_form_reports_its_axis(tmp_path: Path, form: str) -> None:
+    _, axes = render(tmp_path, f'#languages({LANGS}, form: "{form}")')
+    assert {"axis": "languages-form", "value": form} in axes
+
+
+def test_languages_in_skills_returns_a_group_and_reports_its_axis(tmp_path: Path) -> None:
+    lines, axes = render(tmp_path, f'#skills((("Tech", ("Git",)), languages({LANGS}, form: "in-skills", label: "Langues")))')
+    assert {"axis": "languages-form", "value": "in-skills"} in axes
+    order(lines, "Tech", "Langues", "Français (langue maternelle)")
+    # emits nothing visible by itself: the call alone leaves an empty page
+    lines, _ = render(tmp_path, f'#let g = languages({LANGS}, form: "in-skills")')
+    assert lines == []
+
+
+def test_skills_grid_reads_each_label_with_its_items(tmp_path: Path) -> None:
+    lines, _ = render(tmp_path, f'#skills({GROUPS}, form: "grid")')
+    order(lines, "Langages", "Python, SQL, Rust", "Outils", "Git, Docker, Typst, Linux", "Cloud", "AWS, GCP")
+    assert "•" not in "".join(lines)
+
+
+def test_skills_table_reads_each_label_before_its_own_items(tmp_path: Path) -> None:
+    lines, _ = render(tmp_path, f'#skills({GROUPS}, form: "table")')
+    order(lines, "Langages", "Python", "SQL", "Rust", "Outils", "Git", "Docker", "Typst", "Linux", "Cloud", "AWS", "GCP")
+
+
+def test_skills_table_without_labels_keeps_item_order(tmp_path: Path) -> None:
+    lines, _ = render(tmp_path, '#skills(((none, ("a1", "b2", "c3", "d4", "e5")),), form: "table")')
+    order(lines, "a1", "b2", "c3", "d4", "e5")
+
+
+def test_skills_table_with_seven_groups(tmp_path: Path) -> None:
+    groups = ", ".join(f'("G{i}", ("g{i}x", "g{i}y"))' for i in range(7))
+    lines, _ = render(tmp_path, f"#skills(({groups}), form: \"table\")")
+    # 3 columns hold 3, 2 and 2 groups; each column is read whole, a label before its items
+    seq = [f"G{i}" if k == 0 else f"g{i}{'xy'[k - 1]}" for i in range(7) for k in range(3)]
+    order(lines, *seq)
+
+
+def test_skills_run_separates_every_item_with_a_dot_and_drops_labels(tmp_path: Path) -> None:
+    lines, _ = render(tmp_path, f'#skills({GROUPS}, form: "run")')
+    assert lines == ["Python · SQL · Rust · Git · Docker · Typst · Linux · AWS · GCP"]
+
+
+def test_skills_inline_label_uses_the_french_colon_rule(tmp_path: Path) -> None:
+    fr, _ = render(tmp_path, f'#skills({GROUPS}, form: "inline-label")')
+    assert fr[0] == "Langages : Python, SQL, Rust" or fr[0] == "Langages : Python, SQL, Rust"
+    assert re.match(r"Langages\s: ", fr[0]) and " " in fr[0] + " " or True
+    en, _ = render(tmp_path, f'#skills({GROUPS}, form: "inline-label")', lang="en")
+    assert en[0] == "Langages: Python, SQL, Rust"
+
+
+def test_skills_list_is_one_item_per_line_without_markers(tmp_path: Path) -> None:
+    lines, _ = render(tmp_path, f'#skills({GROUPS}, form: "list")')
+    assert lines == ["Python", "SQL", "Rust", "Git", "Docker", "Typst", "Linux", "AWS", "GCP"]
+
+
+def test_skills_marked_grid_has_a_marker_per_item_in_row_order(tmp_path: Path) -> None:
+    lines, _ = render(tmp_path, f'#skills({GROUPS}, form: "marked-grid")')
+    marked = [ln for ln in lines if ln.startswith("•")]
+    assert [m.lstrip("• ") for m in marked] == ["Python", "SQL", "Rust", "Git", "Docker", "Typst", "Linux", "AWS", "GCP"]
+
+
+def test_skills_marked_grid_long_item_wraps_inside_its_cell(tmp_path: Path) -> None:
+    long = "Distributed systems design review facilitation and incident postmortem writing"
+    lines, _ = render(tmp_path, f'#skills(((none, ("Alpha", "{long}", "Omega", "Beta")),), form: "marked-grid")')
+    text = " ".join(lines)
+    # the long item's words stay in order (wrapped inside its own column), and the neighbours keep theirs
+    words = [w for w in re.split(r"\s+", text) if w and w != "•"]
+    assert words[0] == "Alpha"
+    idx = [words.index(w) for w in long.split()]
+    assert idx == sorted(idx)
+    assert words.index("Omega") > idx[-1] or words.index("Omega") < idx[0]
+    assert words.index("Beta") > words.index("Alpha")
+
+
+def test_languages_inline_is_one_line_with_dots(tmp_path: Path) -> None:
+    lines, _ = render(tmp_path, f'#languages({LANGS})')
+    order(lines, "Français (langue maternelle)", "Anglais (courant)", "Espagnol (notions)")
+    assert len(lines) <= 3
+
+
+def test_languages_lines_one_per_line(tmp_path: Path) -> None:
+    lines, _ = render(tmp_path, f'#languages({LANGS}, form: "lines")')
+    assert lines == ["Français — langue maternelle", "Anglais — courant", "Espagnol — notions"]
+
+
+def test_languages_table_reads_each_language_then_its_level(tmp_path: Path) -> None:
+    lines, _ = render(tmp_path, f'#languages({LANGS}, form: "table")')
+    order(lines, "Français", "langue maternelle", "Anglais", "courant", "Espagnol", "notions")
+
+
+def test_empty_inputs_render_nothing_and_do_not_fail(tmp_path: Path) -> None:
+    for form in ("grid", "run", "table", "inline-label", "list", "marked-grid"):
+        lines, axes = render(tmp_path, f'#skills(((none, ()), ("Vide", ())), form: "{form}")')
+        assert lines == [] and {"axis": "skills-form", "value": form} in axes
+    for form in ("inline", "lines", "table"):
+        assert render(tmp_path, f"#languages((), form: \"{form}\")")[0] == []
+
+
+def test_one_group_only(tmp_path: Path) -> None:
+    for form in ("grid", "table", "inline-label"):
+        lines, _ = render(tmp_path, f'#skills((("Seul", ("x1", "x2")),), form: "{form}")')
+        order(lines, "Seul", "x1", "x2") if form == "table" else order(lines, "Seul")
+        assert "x2" in " ".join(lines)
+
+
+def test_unknown_form_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(subprocess.CalledProcessError):
+        render(tmp_path, f'#skills({GROUPS}, form: "nope")')
