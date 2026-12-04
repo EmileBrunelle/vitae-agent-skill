@@ -24,7 +24,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import TypedDict
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -122,7 +122,15 @@ def _load_adapter(name: str) -> ModuleType | None:
     return adapter
 
 
-def _run_all(adapter: ModuleType, queries: list[dict[str, Any]], runs: int, jobs: int, work: Path) -> dict[tuple[str, int], str]:
+class Query(TypedDict):
+    """One entry of triggers.json."""
+    id: str
+    query: str
+    split: str
+    should_trigger: bool
+
+
+def _run_all(adapter: ModuleType, queries: list[Query], runs: int, jobs: int, work: Path) -> dict[tuple[str, int], str]:
     """Run every query `runs` times in a pool; the one-line error of each run that failed."""
     errors: dict[tuple[str, int], str] = {}
     with ThreadPoolExecutor(max_workers=jobs) as pool:
@@ -140,7 +148,7 @@ def _run_all(adapter: ModuleType, queries: list[dict[str, Any]], runs: int, jobs
     return errors
 
 
-def _report(queries: list[dict[str, Any]], runs: int, errors: dict[tuple[str, int], str],
+def _report(queries: list[Query], runs: int, errors: dict[tuple[str, int], str],
             detect: Callable[[str], bool], work: Path) -> int:
     """Print the per-query verdicts, the per-split scores and the errors; the exit code."""
     agg: dict[str, list[bool]] = defaultdict(list)
@@ -181,7 +189,7 @@ def main(argv: list[str]) -> int:
     if adapter is None:
         return 2
     detect = getattr(adapter, "triggered", None) or default_triggered
-    queries: list[dict[str, Any]] = [
+    queries: list[Query] = [
         q for q in json.loads((HERE / "triggers.json").read_text(encoding="utf-8"))["queries"]
         if pattern.search(q["id"])
     ]  # fmt: skip
