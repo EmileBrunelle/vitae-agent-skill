@@ -782,6 +782,16 @@ class TestCheckDateAdjacency:
         fails, _, _ = adj([H, d], [first, second, third, date])     # date after the whole role: fine
         assert fails == []
 
+    def test_full_width_line_above_an_inline_date_entry_does_not_bridge_into_the_sidebar(self):
+        d: Mark = {**D, "x": 10.0, "y": 20.0, "inline": True}
+        h: Mark = {**H, "y": 0.0}
+        role = WB(10, 0, 70, 10, "Senior Staff")
+        date = WB(10, 20, 40, 30, "2020")
+        sidebar = WB(250, 0, 290, 10, "Sidebar")
+        header = [WB(10 + 10 * k, -40, 18 + 10 * k, -30, f"w{k}") for k in range(29)]   # a line above the entry, x=10-300
+        fails, _, _ = adj([h, d], [*header, role, date, sidebar])
+        assert fails == []                                          # the sidebar word is another column, not the role
+
     def test_right_flushed_date_still_ignores_role_words_right_of_it(self):
         h: Mark = {**H, "text": "Senior Dev"}
         words = [WB(10, 0, 40, 10, "Senior"), WB(45, 0, 70, 10, "Dev"), DATE, WB(240, 0, 270, 10, "Side")]
