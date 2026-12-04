@@ -1,6 +1,7 @@
 """Optical line gap measured on a 300 dpi raster of the PDF (the measure group proximity is judged on)."""
 from __future__ import annotations
 
+import hashlib
 import os
 import tempfile
 
@@ -16,18 +17,34 @@ _K = INK_DPI / 72.0     # pixels per point
 
 
 _SHARED_PAGES = 3   # rasters kept (~9 MB each): the group-proximity and marker-ink gates read the same pages
-_shared: dict[tuple[str, int, int, int], Image.Image] = {}
+_FINGERPRINT_B = 64 * 1024   # head and tail bytes hashed: cheap, and catches a same-size rebuild on a coarse-mtime filesystem
+_shared: dict[tuple[str, int, str | None, int, int, int, str], Image.Image] = {}
+
+
+def _fingerprint(pdf: str, size: int) -> str:
+    """Hash of the first and last 64 KiB of the file (the whole file when it is smaller); '' when unreadable."""
+    try:
+        with open(pdf, "rb") as f:
+            h = hashlib.blake2b(f.read(_FINGERPRINT_B), digest_size=16)
+            if size > _FINGERPRINT_B:
+                f.seek(max(size - _FINGERPRINT_B, _FINGERPRINT_B))
+                h.update(f.read(_FINGERPRINT_B))
+        return h.hexdigest()
+    except OSError:
+        return ""
 
 
 def render_page(pdf: str, page: int) -> Image.Image | None:
     """Page `page` of `pdf` as a 300 dpi gray raster, or None when it cannot be rendered. The last few rasters are
     shared between the gates that measure ink (one pdftoppm per page and run, not one per gate); the key carries the
-    file's size and mtime, so a rebuilt PDF is never served from an older raster. Callers only read the image."""
+    PDF backend and the file's size, mtime, ctime and a head/tail content hash (a coarse-mtime filesystem can
+    keep size and mtime across a rebuild), so a rebuilt PDF is never served from an older raster. Callers only read the image."""
     try:
         st = os.stat(pdf)
     except OSError:
         return _render_page(pdf, page)
-    key = (os.path.abspath(pdf), page, st.st_size, st.st_mtime_ns)
+    key = (os.path.abspath(pdf), page, pdf_backend(), st.st_size, st.st_mtime_ns, st.st_ctime_ns,
+           _fingerprint(pdf, st.st_size))
     hit = _shared.get(key)
     if hit is None:
         hit = _render_page(pdf, page)

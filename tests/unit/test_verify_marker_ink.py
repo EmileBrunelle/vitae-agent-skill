@@ -72,3 +72,44 @@ def test_ink_gates_share_one_raster_per_page(tmp_path, monkeypatch):
     for p in range(2, 6):   # the cache is bounded: the first page is dropped after more than _SHARED_PAGES others
         ink.render_page(ctx.pdf, p)
     assert len(ink._shared) <= ink._SHARED_PAGES
+
+
+def test_raster_key_sees_a_same_size_same_mtime_rebuild_and_a_backend_switch(tmp_path, monkeypatch):
+    """A coarse-mtime filesystem keeps size and mtime across a rebuild; the key still changes with content and backend."""
+    import os
+    from pathlib import Path
+
+    from vitae.verify.groups import ink
+    a = _ctx(tmp_path, "Libertinus Serif", 'list-marker("dot", black)')
+    pdf = a.pdf
+    ink._shared.clear()
+    first = ink.render_page(pdf, 1)
+    st = os.stat(pdf)
+    data = Path(pdf).read_bytes()
+    flipped = bytearray(data)
+    flipped[len(flipped) // 2 if len(data) <= ink._FINGERPRINT_B * 2 else 100] ^= 0xFF   # same size, other content
+    with open(pdf, "wb") as f:
+        f.write(flipped)
+    os.utime(pdf, ns=(st.st_atime_ns, st.st_mtime_ns))
+    assert os.stat(pdf).st_size == st.st_size and os.stat(pdf).st_mtime_ns == st.st_mtime_ns
+    real_stat = os.stat
+    monkeypatch.setattr(ink.os, "stat", lambda p: st if p == pdf else real_stat(p))   # ctime frozen too: only content differs
+    calls: list[int] = []
+    monkeypatch.setattr(ink, "_render_page", lambda p, page: calls.append(page) or first)
+    ink.render_page(pdf, 1)
+    assert calls == [1]
+    ink.render_page(pdf, 1)
+    assert calls == [1]                                   # same file again: hit
+    monkeypatch.setattr(ink, "pdf_backend", lambda: "pdfium")
+    ink.render_page(pdf, 1)
+    assert calls == [1, 1]                                # backend switch: miss
+    monkeypatch.undo()
+    monkeypatch.setattr(ink, "_render_page", lambda p, page: calls.append(page) or first)
+    ink.render_page(pdf, 1)
+    before = len(calls)
+    ink.render_page(pdf, 1)
+    assert len(calls) == before                           # real stat again: hit
+    os.utime(pdf, ns=(st.st_atime_ns, st.st_mtime_ns + 1))
+    os.utime(pdf, ns=(st.st_atime_ns, st.st_mtime_ns))     # same size, mtime and bytes, but ctime moved
+    ink.render_page(pdf, 1)
+    assert len(calls) == before + 1
