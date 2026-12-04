@@ -53,6 +53,8 @@ SEPARATION_CEILING = 6.0
 # page exists in the corpus — the thinnest is page 2 of swiss-grid's 2-pager
 # with 5 — so a per-boundary pairing is not worth its code yet.
 DEVICE_QUORUM = 2
+# The message start of a declared whitespace-only boundary (cv.py prints it as INFO).
+WHITESPACE_ONLY_NOTE = "boundary declared whitespace-only"
 # Internal white runs are judged as fractions of page height, never pixels (references/design/core.md § Invariants &
 # Page-fill tuning loop): >5% of page height (~1.4 cm on US Letter) is a canyon anywhere; >3.5% (~1.0 cm) inside
 # a section is a hole unless it is a section boundary (a run >= BOUNDARY_RATIO x the median run).
@@ -62,8 +64,8 @@ BOUNDARY_CEILING = 0.05  # …unless it is a section boundary, which may run thi
 # Families whose boundary device is real but of a KIND neither the row scans nor the heading-marker finder see
 # (page.heading_marker_bands finds a mark LEFT of each heading, so mono-technical's squares are measured and no longer
 # listed): they are exempt from the DEVICE_QUORUM
-# FAIL only, and only for the gallery's own pages under templates/families/ (check_whitespace gets the family from the
-# caller, which passes it for those files alone; a CV built from one of these bases must carry a boundary device). Measured 2026-09-13; each is a device
+# FAIL only, for the gallery's own pages AND for a CV whose FAMILY line names one (a declared whitespace-only look; an
+# undeclared CV on another base still needs the device). Measured 2026-09-13; each is a device
 # nature, not a tuning miss:
 DEVICELESS = {
     "humanist-quiet",   # no ink at all, by doctrine (core.md: pure gap)
@@ -169,7 +171,7 @@ def check_text_clip(png: str, boxes: Sequence[WordBox] | None) -> list[str]:
 
 
 def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str | None = None,
-                     degraded: bool = False) -> Iterator[tuple[bool, str]]:
+                     degraded: bool = False, declared_none: bool = False) -> Iterator[tuple[bool, str]]:
     """Yield (is_fail, message) for one rendered page: the whitespace structure between sections.
 
     Catches a page whose section boundaries carry no ink (whitespace alone is the separator), a
@@ -179,9 +181,9 @@ def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str 
     `boxes` is this page's pdftotext word-box list (from `word_boxes`), used
     to see furniture the old rule/bar scan is blind to (a tick or side bar
     typeset ON a heading's own line — no white row above it). `family` is
-    the template family name (from `family_from_path`); it is the only thing
-    that can exempt a page from the device quorum (see DEVICELESS); the caller
-    passes it only for a page under templates/families/, never for a user's own CV.
+    the family named by the CV's FAMILY line; a DEVICELESS one needs no device quorum, and neither does a
+    document that declares `declared_none` (boundary "none" in its <vitae-axis> metadata): both say
+    that whitespace is the separator on purpose, reported as INFO, never FAIL.
     """
     import statistics
     h, white, all_ink = measure_fill.bands(path)
@@ -237,14 +239,20 @@ def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str 
     # INK by default (core.md, "Boundaries carry ink by default"). With no device AT A
     # BOUNDARY, whitespace is the whole separator, and a wide boundary on top of that is
     # the failure this gate exists to catch: separators are wanted, not empty space.
-    if len(union) < DEVICE_QUORUM:
-        exempt = family in DEVICELESS
+    why = ("the document declares boundary \"none\"" if declared_none
+           else f"{family} is a device-less family" if family in DEVICELESS else None)
+    if len(union) < DEVICE_QUORUM and why is not None:
+        # whitespace-only separation, declared: not a defect. Spacing must carry it, and the proximity gates
+        # (section title nearer its own text than the block above) keep running on that spacing.
+        yield False, (f"{WHITESPACE_ONLY_NOTE} ({why}): {len(union)} ink band(s) at a section boundary, "
+                      f"none required; the section-separation proximity checks still apply")
+    elif len(union) < DEVICE_QUORUM:
         # A MISSING TOOL IS NOT A DESIGN DEFECT (the design principle: never a FAIL for what
         # Python cannot judge). Without pdftotext the union is the old row scan alone, which
         # is the detector this gate was rewritten to stop trusting: it scores 0 on
         # quiet-luxury and avant-poster, whose devices are real but sit on the heading's own
         # line. So when the boxes are unavailable the quorum is REPORTED, never failed.
-        yield (not (exempt or degraded)), (
+        yield (not degraded), (
             f"boundaries carry no ink: {len(union)} rule/bar/slab AT a section "
             f"boundary, need {DEVICE_QUORUM} ({len(all_ink)} wide dark run(s) "
             f"on the page — an underline, a table rule or a single flourish "
@@ -256,9 +264,8 @@ def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str 
                " — add the family's device at each boundary, or a thin `soft` "
                "hairline above each section (core.md § Boundaries carry ink "
                "by default); if the gap is doing the work instead, give it "
-               "back to body leading")
-            + (f" — EXEMPT: {family} is on DEVICELESS (its device is real "
-               f"but of a kind no row scan can see)" if exempt else ""))
+               "back to body leading, or declare a whitespace-only boundary "
+               "with #metadata((axis: \"boundary\", value: \"none\"))<vitae-axis>"))
     else:
         yield False, (f"boundary devices: {len(union)} ink band(s) at a section "
                       f"boundary, of {len(all_ink)} on the page "

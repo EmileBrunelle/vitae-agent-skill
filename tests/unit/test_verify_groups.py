@@ -372,6 +372,36 @@ class TestMeasureGroups:
                 if isinstance(r, SecMeasure)] == []
 
 
+    # a body-left / sidebar-right page: the sidebar's 14pt-tall line "Side" sits on the body line "Last"'s baseline
+    def _two_columns(self, title_y):
+        words = [line("A", 0), line("B", 12), line("Last", 40), line("Side", 41, x=300, h=14),
+                 line("Profile", title_y), line("Item", title_y + 22), line("Skill", 200, x=300)]
+        heads = [head("A", 0), head("Skill", 200, x=300)]
+        return groups.measure_groups(heads, [sec("Profile", title_y)], [words])[0]
+
+    def test_a_sidebar_line_at_the_same_height_is_not_the_block_above_the_title(self):
+        s = only_sec(self._two_columns(62))
+        assert (s.before, s.after, s.ratio) == (12.0, 12.0, 1.0)      # Last (bottom 50) -> title, not Side (bottom 55)
+
+    def test_a_title_really_too_close_in_a_two_column_page_still_fails(self):
+        s = only_sec(self._two_columns(54))
+        assert (s.before, s.after) == (4.0, 12.0)
+        assert proximity._section_finding([s])[0] is Level.FAIL
+
+    def test_a_title_in_the_right_column_is_measured_against_its_own_column(self):
+        # the sidebar title "Skills" at x=300: the body line "Last" (same height) must not be its block above
+        words = [line("A", 0), line("Last", 40, x=10, h=14), line("Pre", 41, x=300), line("Skills", 62, x=300),
+                 line("Item", 84, x=300)]
+        rows, _ = groups.measure_groups([head("A", 0), head("Pre", 41, x=300)], [sec("Skills", 62, x=300)], [words])
+        s = only_sec(rows)
+        assert (s.before, s.after) == (11.0, 12.0)        # Pre (bottom 51) -> Skills, not Last (bottom 54)
+
+    def test_a_single_column_page_is_measured_as_before(self):
+        words = [line("A", 0), line("Last", 40), line("Mid", 41, x=80, h=14), line("Profile", 62), line("Item", 84)]
+        s = only_sec(groups.measure_groups([head("A", 0)], [sec("Profile", 62)], [words])[0])
+        assert (s.before, s.after) == (7.0, 12.0)         # words 70pt apart on one line are one column: merged as ever
+
+
 # ---------------------------------------------------------------- check_group_proximity
 
 def _two_lines_then_next(between, internal=10.0):

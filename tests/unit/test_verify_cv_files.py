@@ -1,5 +1,6 @@
 """verify.cv: file classification, the --all sweep (subprocess faked) and the lib.typ integrity gate."""
 import inspect
+import types
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
@@ -446,7 +447,7 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(cv, "check_text_clip", rec("check_text_clip", lambda: list(e.clip)))
     monkeypatch.setattr(cv, "check_whitespace", rec("check_whitespace", lambda: iter(e.ws)))
     monkeypatch.setattr(cv, "extract_text", rec("extract_text", "EXTRACTED TEXT"))
-    monkeypatch.setattr(cv, "make_context", rec("make_context", object))
+    monkeypatch.setattr(cv, "make_context", rec("make_context", lambda: types.SimpleNamespace(axis_values=None)))
     monkeypatch.setattr(cv, "typst_can_query", lambda: e.can_query)
     monkeypatch.setattr(cv, "GATES", ())
     monkeypatch.setattr(cv, "run_gates", lambda gates, ctx: 0)
@@ -834,23 +835,23 @@ def test_whitespace_gate_gets_boxes_family_and_degraded_flag(env):
     env.boxes = [[(("b1",), "w")]]
     env.run(src="// FAMILY: swiss-grid\nbody\n", fmin="90", fmax="99")
     ws = _bound(env, "check_whitespace", real_layout.check_whitespace)
-    assert ws["boxes"] == [("b1",)] and ws["family"] is None and ws["degraded"] is False   # a CV is never exempt
+    assert ws["boxes"] == [("b1",)] and ws["family"] == "swiss-grid" and ws["degraded"] is False
     assert _bound(env, "check_text_clip", real_layout.check_text_clip)["boxes"] == [(("b1",), "w")]
 
 
-def test_whitespace_gate_family_exemption_is_for_the_gallery_pages_only(env, monkeypatch):
-    """DEVICELESS applies to files under templates/families/ (the gallery's own pages); the same source anywhere else is a
-    CV, passed no family, so a CV built from a deviceless base must carry a boundary device."""
+def test_whitespace_gate_gets_the_family_line_of_a_cv_anywhere(env):
+    """A CV whose FAMILY line names a base is passed that family (DEVICELESS is a declared whitespace-only look)."""
     env.boxes = [[(("b1",), "w")]]
-    src = "// FAMILY: humanist-quiet\nbody\n"
-    monkeypatch.setattr(real_pdf, "_FAMILIES_DIR", str(env.dir / "templates" / "families"))
-    in_tree = env.dir / "templates" / "families" / "humanist-quiet"
-    in_tree.mkdir(parents=True)
-    (in_tree / "resume.typ").write_text(src, encoding="utf-8")
-    cv.check_cv(str(in_tree / "resume.typ"), cv.PageTarget("1", "90", "99"))
+    env.run(src="// FAMILY: humanist-quiet\nbody\n", fmin="90", fmax="99")
     assert _bound_all(env, "check_whitespace", real_layout.check_whitespace)[-1]["family"] == "humanist-quiet"
-    env.run(src=src, fmin="90", fmax="99")
-    assert _bound_all(env, "check_whitespace", real_layout.check_whitespace)[-1]["family"] is None
+
+
+@pytest.mark.parametrize("axes, declared", [([{"axis": "boundary", "value": "none"}], True),
+                                            ([{"axis": "boundary", "value": "rule"}], False), (None, False)])
+def test_whitespace_gate_is_told_when_the_cv_declares_boundary_none(env, monkeypatch, axes, declared):
+    monkeypatch.setattr(cv, "make_context", lambda *a, **k: types.SimpleNamespace(axis_values=axes))
+    env.run(fmin="90", fmax="99")
+    assert _bound_all(env, "check_whitespace", real_layout.check_whitespace)[-1]["declared_none"] is declared
 
 
 def test_without_word_boxes_the_dependent_gates_degrade_with_one_notice(env, monkeypatch):

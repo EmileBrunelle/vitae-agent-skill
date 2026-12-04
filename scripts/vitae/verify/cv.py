@@ -31,7 +31,7 @@ from vitae.design.libapi import OLD_LIB_NOTE, is_old_lib
 from vitae.verify import placeholders
 from vitae.verify.bounds import too_many_pages
 from vitae.verify.gates import GATES, make_context
-from vitae.verify.layout import check_text_clip, check_whitespace
+from vitae.verify.layout import WHITESPACE_ONLY_NOTE, check_text_clip, check_whitespace
 from vitae.verify.pdf import (
     boxes_unavailable,
     compile_or_messages,
@@ -39,7 +39,6 @@ from vitae.verify.pdf import (
     ensure_icons,
     extract_text,
     family_from_path,
-    in_family_tree,
     render_pngs,
     run_memo,
     word_boxes,
@@ -54,6 +53,7 @@ from vitae.verify.review_record import (
 )
 from vitae.verify.source import drawn_fill, fill_args_ok
 from vitae.verify.typst import doc_body_size, doc_par_list
+from vitae.verify.variation import declares_boundary_none
 
 # ---------- main gate ----------
 
@@ -505,6 +505,13 @@ def _check_cv(typ: str, target: PageTarget, *, facts: str | None = None, allow_p
     pages_text = word_boxes(pdf, with_text=True)  # None => no word boxes: the dependent gates degrade to a WARN
     pages_boxes = [[b for b, _ in pg] for pg in pages_text] if pages_text is not None else None
 
+    # the gates' context is built here, not after the page loop: its one `typst query` also tells whether the
+    # document declares whitespace-only boundaries, which the whitespace gate needs (no second query)
+    typ_text = Path(typ).read_text(encoding="utf-8")
+    txt = extract_text(pdf, backend)
+    ctx = make_context(typ, pdf, txt, typ_text, backend, facts=facts, can_query=typst_can_query())
+    declared_none = ctx.axis_values is not None and declares_boundary_none(ctx.axis_values)
+
     with tempfile.TemporaryDirectory() as tmp:
         pngs = render_pngs(typ, tmp)
         if not pngs:
@@ -550,9 +557,10 @@ def _check_cv(typ: str, target: PageTarget, *, facts: str | None = None, allow_p
             for msg in check_text_clip(path, pages_text[i] if pages_text and i < len(pages_text) else None):
                 print("FAIL  " + msg)
                 fail = 1
-            for is_fail, msg in check_whitespace(path, boxes=boxes, family=family if in_family_tree(typ) else None,
-                                                 degraded=boxes is None):
-                print(f"{'FAIL' if is_fail else 'OK  '}  {msg}")
+            for is_fail, msg in check_whitespace(path, boxes=boxes, family=family, degraded=boxes is None,
+                                                 declared_none=declared_none):
+                label = "FAIL" if is_fail else "INFO" if msg.startswith(WHITESPACE_ONLY_NOTE) else "OK  "
+                print(f"{label}  {msg}")
                 fail = fail or int(is_fail)
 
     if under_fills:
@@ -568,7 +576,6 @@ def _check_cv(typ: str, target: PageTarget, *, facts: str | None = None, allow_p
                   f"lowest fill the gate prints, not below {LOWERED_FILL_FLOOR}) and tell the user")
     # Clone markers: the template's own accent and its "Category: items" skills block, left in
     # place, make every CV from the skill look alike (references/design/draw-rules.md, three clone markers).
-    typ_text = Path(typ).read_text(encoding="utf-8")
     if "7d2231" in typ_text.lower():
         print("WARN  template default accent (#7d2231) — run scripts/pick_design.py and apply the family it draws (references/design/families/<family>.md)")
     if "[#cat:]" in typ_text:
@@ -577,8 +584,6 @@ def _check_cv(typ: str, target: PageTarget, *, facts: str | None = None, allow_p
     if backend == "pypdf":     # the fallback extractor: say so once, the extraction gates then downgrade to WARN
         print("WARN  pypdf extraction is indicative only (spurious spaces inside words, e.g. \"FORMA TION\") — poppler's pdftotext is the reference extractor (references/ats.md)")
 
-    txt = extract_text(pdf, backend)
-    ctx = make_context(typ, pdf, txt, typ_text, backend, facts=facts, can_query=typst_can_query())
     # No `typst query`: the layout gates that need it are skipped with a notice, the rest still run.
     gates = tuple(g for g in GATES if not (allow_placeholders and g.name == "placeholders"))
     if allow_placeholders:

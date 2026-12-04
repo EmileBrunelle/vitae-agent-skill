@@ -169,6 +169,7 @@ def section_rows_rebuilding(heads: list[HeadMark], secs: list[SecMark], pages_wo
     xs: dict[int, list[float]] = {}
     for h in heads:
         xs.setdefault(h["page"], []).append(h["x"])
+    located: list[tuple[SecMark, list[Word], list[Word]]] = []
     for sc in secs:
         pg = sc["page"]
         if pg not in xs:
@@ -178,13 +179,23 @@ def section_rows_rebuilding(heads: list[HeadMark], secs: list[SecMark], pages_wo
             continue
         words = pages_words[pg - 1]
         srun = find_run_scanning(words, sc["text"], sc["y"], below=True)
-        bx = min(xs[pg])
         if srun is None:
             skipped += 1
             continue
-        if min(w[0] for w in srun) < bx - 5:
+        located.append((sc, words, srun))
+    starts: dict[int, list[float]] = {pg: list(v) for pg, v in xs.items()}
+    for sc, _, srun in located:
+        starts[sc["page"]].append(min(w[0] for w in srun))
+    for sc, words, srun in located:
+        pg = sc["page"]
+        bx = min(xs[pg])
+        tx = min(w[0] for w in srun)
+        if tx < bx - 5:
             continue                       # a rail title beside the body
-        lines = lines_rebuilt(words, bx - 2)
+        right = min((x for x in starts[pg] if x > tx + 60.0), default=None)
+        left = tx - 2 if tx > bx + 60.0 else bx - 2
+        kept = [w for w in words if w[0] >= left and (right is None or w[0] < right)]
+        lines = lines_rebuilt(kept, 0.0)
         i = line_index_scanning(lines, srun)
         if i is None or i < 1 or i + 1 >= len(lines):
             continue

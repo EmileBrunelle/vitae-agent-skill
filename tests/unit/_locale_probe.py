@@ -25,7 +25,7 @@ def _check_cv_output(cv, typ):
         "preflight": lambda: PdfCheck(True, "poppler"), "check_lib_integrity": lambda t: [], "ensure_icons": lambda t: None,
         "compile_or_messages": lambda t, p: ("", []), "count_pages": lambda pdf, backend: "1",
         "word_boxes": lambda pdf, with_text=False: None, "render_pngs": lambda t, tmp: [],
-        "extract_text": lambda pdf, backend: "", "make_context": lambda *a, **k: object(), "GATES": (),
+        "extract_text": lambda pdf, backend: "", "make_context": lambda *a, **k: SimpleNamespace(axis_values=None), "GATES": (),
         "run_gates": lambda gates, ctx: 0, "check_review_record": lambda t: [], "layout_report_line": lambda t: None,
         "typst_can_query": lambda: False}
     out = io.StringIO()
