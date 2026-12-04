@@ -335,7 +335,7 @@
 // split across pages, and the heading is never left alone at a page bottom). A family either defines its own `section`
 // or builds on this one: `#let section = wd-section(section.with(...))`. It never chooses a colour, size or face:
 // `title-st` styles the heading, `stroke` is the rule's stroke (e.g. `0.6pt + soft`), `mark` is an optional leading
-// glyph already styled by the caller (e.g. `box(width: 7pt, height: 7pt, fill: accent, baseline: 0pt)`).
+// inline device already styled by the caller (any small glyph or drawn box; the library prescribes no shape).
 //   rule: "above"  a full-width rule ABOVE the heading (the boundary device of most families); `above-gap` sits between
 //                  rule and heading. The default.
 //         "inline" NO rule above: heading, then a thin rule filling the REST of the heading's own line, centred on the
@@ -900,7 +900,7 @@
   "libertinus serif|r|emdash": (0.671em, 0.055em), "stix two text|r|emdash": (0.949em, 0.060em),
 )
 #let drawn-marker(kind, fill, bold: false, tag: false) = context {
-  let sample = (dash: "–", emdash: "—", dot: "•", square: "▪", mid: "·").at(kind)
+  let sample = (dash: "–", emdash: "—", dot: "•", square: "▪", mid: "·", circle: "•", bar: "•").at(kind)
   let wt = if bold { "bold" } else { "regular" }
   let w = measure(text(weight: wt, sample)).width
   let asc = measure(text(weight: wt, top-edge: "bounds", bottom-edge: "baseline", sample)).height
@@ -910,16 +910,19 @@
   let fallback = (
     dash: (w * 0.9, 0.09em), emdash: (w * 0.9, 0.09em),
     dot: (asc * 0.55, asc * 0.57), square: (asc * 0.64, asc * 0.64), mid: (asc * 0.3, asc * 0.32),
+    circle: (0.34em, 0.34em), bar: (0.15em, 0.54em),
   ).at(kind)
   let (iw, ih) = marker-ink.at(key, default: fallback)
   let (iw, ih) = (iw.to-absolute(), ih.to-absolute())
   let fill = if fill == auto { text.fill } else { fill }
-  let m = box(width: w, height: 0pt, place(top + left, dx: (w - iw) / 2, dy: -asc,
-    if kind == "dot" or kind == "mid" { ellipse(width: iw, height: ih, fill: fill, stroke: none) }
+  // circle and bar are centred on the bullet glyph's own height; the other kinds keep their top-aligned ink.
+  let dy = if kind == "circle" or kind == "bar" { -asc + (asc - ih) / 2 } else { -asc }
+  let m = box(width: w, height: 0pt, place(top + left, dx: (w - iw) / 2, dy: dy,
+    if kind == "dot" or kind == "mid" or kind == "circle" { ellipse(width: iw, height: ih, fill: fill, stroke: none) }
     else { rect(width: iw, height: ih, fill: fill, stroke: none) }))
-  if tag { bullet-marked(m) } else { m }
+  if tag { [#note-axis("bullet", kind)#bullet-marked(m)] } else { m }
 }
-// The list marker: a drawn marker tagged <vitae-bullet>. Only `#set list(marker: list-marker(..))` uses it.
+// The list marker (kinds dash, emdash, dot, square, mid, circle, bar), also reported as the `bullet` variation axis: a drawn marker tagged <vitae-bullet>. Only `#set list(marker: list-marker(..))` uses it.
 #let list-marker(kind, fill, bold: false) = drawn-marker(kind, fill, bold: bold, tag: true)
 
 // masthead — full-bleed header band that GROWS with its content. A fixed-height

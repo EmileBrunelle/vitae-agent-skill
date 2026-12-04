@@ -269,3 +269,54 @@ def test_swiss_grid_left_contact_row_section_proximity_measures_the_true_line_ab
     profile = [d for d in detail if d["kind"] == "sec" and d["text"] == "Profile"]
     assert len(profile) == 1 and profile[0]["before"] > 12.0, profile       # was 6.0: the contact line's own gap
     assert not any(level.name == "FAIL" for level, _ in findings), findings
+
+
+# --- list-marker: kinds circle and bar, and the `bullet` axis --------------------------------------------------------
+def _list(kind: str, items: int = 2) -> str:
+    rows = "".join(f"- ITEM{i}\n" for i in range(items))
+    return f'#set list(marker: list-marker("{kind}", black), indent: 0pt, body-indent: 6pt)\n{rows}'
+
+
+@pytest.mark.parametrize("kind", ["dash", "emdash", "dot", "square", "mid", "circle", "bar"])
+def test_list_marker_reports_its_kind_once_as_the_bullet_axis(tmp_path, kind):
+    assert _axes(tmp_path, _list(kind, items=3)) == [("bullet", kind)]
+
+
+def test_list_marker_kinds_are_drawn_distinct_shapes_that_emit_no_text(tmp_path):
+    pdfs = {k: _normalised(tmp_path, _list(k)) for k in ("dot", "circle", "bar", "square")}
+    assert len(set(pdfs.values())) == 4, "each kind paints its own shape"
+    for k in ("circle", "bar"):
+        assert _raw(tmp_path, _list(k)).split() == ["ITEM0", "ITEM1"], "a drawn marker adds no text to the extraction"
+
+
+def _ink_box(tmp_path: Path, kind: str) -> tuple[int, int]:
+    """Width and height in pixels (600 dpi) of the ink of the single drawn marker (no text on the page)."""
+    from PIL import Image
+
+    pdf = _compile(tmp_path, f'#set list(marker: list-marker("{kind}", black))\n- #hide[x]\n')
+    png = tmp_path / f"{kind}.png"
+    subprocess.run(["pdftoppm", "-r", "600", "-gray", "-singlefile", "-png", str(pdf), str(png.with_suffix(""))], check=True)
+    bbox = Image.open(png).convert("L").point([255 if v < 128 else 0 for v in range(256)]).getbbox()
+    assert bbox is not None, "the marker painted nothing"
+    return bbox[2] - bbox[0], bbox[3] - bbox[1]
+
+
+def test_list_marker_bar_is_tall_and_thin_and_circle_is_round(tmp_path):
+    bw, bh = _ink_box(tmp_path, "bar")
+    cw, ch = _ink_box(tmp_path, "circle")
+    assert bh > 2.5 * bw, (bw, bh)
+    assert abs(cw - ch) <= 2 and cw > bw, (cw, ch)
+
+
+def test_list_marker_mixed_kinds_report_both_values(tmp_path):
+    body = _list("dot", 1) + '#set list(marker: list-marker("bar", black))\n- LAST\n'
+    assert _axes(tmp_path, body) == [("bullet", "bar"), ("bullet", "dot")]
+
+
+def test_list_marker_rejects_unknown_kinds(tmp_path):
+    with pytest.raises(Exception, match=r"key|kind"):
+        _axes(tmp_path, _list("star"))
+
+
+def test_drawn_marker_used_as_an_inline_separator_reports_no_axis(tmp_path):
+    assert _axes(tmp_path, '#drawn-marker("dot", black) text\n') == []

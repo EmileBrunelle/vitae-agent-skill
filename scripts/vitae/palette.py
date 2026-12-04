@@ -222,9 +222,10 @@ def _escape_hue_veto(h: int, anchor: int, min_sep: int = 55) -> int | None:
     return None
 
 
-def build(family: str, seed: str, audacity: Audacity = "sober") -> Palette:
+def build(family: str, seed: str, audacity: Audacity = "sober", hue_a: int | None = None) -> Palette:
     """Deterministic per (family, seed, audacity). Rejects and re-draws until
-    every role clears its threshold — the returned palette is always valid."""
+    every role clears its threshold — the returned palette is always valid.
+    `hue_a` fixes hue A (degrees, e.g. the `vary` draw); saturation and lightness stay drawn and guard-railed."""
     if family not in HARMONY:
         raise SystemExit(f"unknown family {family!r} (see references/design/families/)")
     if audacity not in DIAL:
@@ -234,7 +235,7 @@ def build(family: str, seed: str, audacity: Audacity = "sober") -> Palette:
     white = (255, 255, 255)
     for attempt in range(64):                 # bounded: ranges always contain hits
         salt = f"{family}|{audacity}|{attempt}|"
-        hue = _bits(seed, salt + "h", 360)
+        hue = _bits(seed, salt + "h", 360) if hue_a is None else hue_a % 360
         sat = smin + _bits(seed, salt + "s", smax - smin + 1)
         lig = lmin + _bits(seed, salt + "l", lmax - lmin + 1)
         if EXCLUDE_HUE[0] <= hue <= EXCLUDE_HUE[1]:
@@ -359,13 +360,14 @@ def main() -> None:
     ap.add_argument("--family")
     ap.add_argument("--seed")
     add_audacity_arg(ap)
+    ap.add_argument("--hue", type=int, help="fix hue A in degrees (the `vary` draw); S and L stay drawn within the dial")
     ap.add_argument("--typst", action="store_true", help="print the #let block")
     a = ap.parse_args()
     if a.family and a.seed:
         audacity: str = a.audacity
         if not is_audacity(audacity):
             ap.error(f"invalid --audacity {audacity!r}")
-        p = build(a.family, a.seed, audacity)
+        p = build(a.family, a.seed, audacity, a.hue)
         print(typst(p) if a.typst else report(p))
     else:
         sys.exit(__doc__)

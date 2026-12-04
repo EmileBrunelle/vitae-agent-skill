@@ -1,8 +1,10 @@
-"""Per-candidate draw over the free design axes (`scripts/vary.py`).
+"""Per-candidate draw of the DIRECTION of the personalisation pass (`scripts/vary.py`, vary v2).
 
-Two candidates must not share the tool's defaults, and rebuilding one candidate must reproduce its picks: each axis
-takes its own index from one sha256 of the normalised candidate name (plus an optional salt), so the draw is
-deterministic and the axes are independent. There is no gate on the result: a single CV has no measurable defect.
+Measured 2026-12-03: six agents given the same family and the same candidate converged on the same personalisation
+(green or teal accent, left header, square bullets, ink dates). So the draw fixes the direction the pass takes: nine
+axes, each drawn from the sha256 of the normalised candidate name, salt and family, from the values left after
+dropping the family's own value, the conservative-market exclusions and what the axes already drawn rule out. The
+result is deterministic: rebuilding a candidate reproduces its picks. There is no gate on the picks themselves.
 """
 from __future__ import annotations
 
@@ -13,51 +15,64 @@ import re
 import sys
 import unicodedata
 
-# axis -> options, in order; the Typst parameter each one feeds is in the comment. Only axes every family can honour
-# through the lib.typ parameters live here. Heading rule/mark variation is deferred: each family defines its own
-# `section` and its heading device is its signature, so it comes back only if the re-measurement says it is needed.
-AXES: dict[str, tuple[str, ...]] = {
-    "date-place": ("right", "inline"),            # entry(date-place:)
-    "date-color": ("accent", "ink"),              # the fill of entry(date-st:); muted is ink in every family
-    "contact-style": ("icons", "text"),           # set-contact-style() / header-two-row(contact-style:)
-    "contact-align": ("right", "left"),           # header-two-row(contact-align:)
+from vitae.design.fonts import fonts_available, installed_face
+from vitae.design.tables import FONTS, Font
+
+VERSION = 2
+
+# Axis order is fixed: the byte index of each axis in the digest depends on it.
+AXES: tuple[str, ...] = ("header", "heading", "bullet", "hue", "display-class", "display-face", "body-face",
+                         "date-style", "contact-style")
+
+HEADERS = ("left-stacked", "two-row-right", "two-row-left", "centred", "masthead", "contacts-first")
+HEADINGS = ("keyline", "underline", "slab", "band", "kicker", "rule-above", "rule-inline", "mark-square", "mark-dot",
+            "tick", "lozenge")
+BULLETS = ("dash", "emdash", "dot", "square", "mid", "circle", "bar")
+HUES: dict[str, int] = {"red": 355, "rust": 20, "green": 130, "teal": 175, "petrol": 195, "blue": 215, "navy": 230,
+                        "indigo": 250, "violet": 275, "plum": 300, "magenta": 330}   # 40-70 degrees is vetoed upstream
+DISPLAY_CLASSES = ("serif", "sans")
+DATE_STYLES = ("bold-ink", "italic-muted", "regular-muted", "accent-bold")
+CONTACT_STYLES = ("icons", "text")
+
+# What the conservative-market flag forbids (the loud devices), per axis.
+CONSERVATIVE_DROP: dict[str, frozenset[str]] = {
+    "heading": frozenset({"slab", "band"}), "header": frozenset({"masthead"}), "hue": frozenset({"magenta"}),
+}
+# Heading values that work under a centred header (the others assume a left edge).
+CENTRED_HEADINGS = frozenset({"tick", "lozenge", "rule-above", "kicker", "underline"})
+CENTRED_ONLY_HEADINGS = frozenset({"tick", "lozenge"})
+
+# The value each family itself uses on the four structural axes (read from templates/families/<f>/resume.typ: the
+# header composition, the `section` device, the `list-marker` kind, the `date-st` fill and weight). A family's own
+# value is never drawn; humanist-quiet's heading is "none" (whitespace only), so no heading is excluded for it.
+FAMILY_BASE: dict[str, dict[str, str | None]] = {
+    "avant-poster":      {"header": "masthead",       "heading": "band",        "bullet": "circle", "date-style": "accent-bold"},
+    "bold-display":      {"header": "left-stacked",   "heading": "underline",   "bullet": "square", "date-style": "bold-ink"},
+    "clause-index":      {"header": "two-row-right",  "heading": "rule-inline", "bullet": "dash",   "date-style": "bold-ink"},
+    "color-band":        {"header": "masthead",       "heading": "band",        "bullet": "dot",    "date-style": "accent-bold"},
+    "editorial-serif":   {"header": "two-row-right",  "heading": "kicker",      "bullet": "dash",   "date-style": "bold-ink"},
+    "engraved-card":     {"header": "centred",        "heading": "lozenge",     "bullet": "dash",   "date-style": "bold-ink"},
+    "gutter-rail":       {"header": "contacts-first", "heading": "keyline",     "bullet": "bar",    "date-style": "regular-muted"},
+    "hard-edge":         {"header": "left-stacked",   "heading": "slab",        "bullet": "square", "date-style": "regular-muted"},
+    "humanist-quiet":    {"header": "left-stacked",   "heading": None,          "bullet": "dash",   "date-style": "bold-ink"},
+    "keyline-corporate": {"header": "two-row-right",  "heading": "keyline",     "bullet": "dash",   "date-style": "accent-bold"},
+    "margin-index":      {"header": "left-stacked",   "heading": "rule-above",  "bullet": "emdash", "date-style": "bold-ink"},
+    "mono-technical":    {"header": "left-stacked",   "heading": "mark-square", "bullet": "square", "date-style": "regular-muted"},
+    "quiet-luxury":      {"header": "contacts-first", "heading": "tick",        "bullet": "mid",    "date-style": "bold-ink"},
+    "swiss-grid":        {"header": "two-row-right",  "heading": "rule-above",  "bullet": "square", "date-style": "bold-ink"},
 }
 
-_BOTH_PLACE = AXES["date-place"]
-_BOTH_STYLE = AXES["contact-style"]
-_DATE_FREE = AXES["date-color"]
-_DATE_B = ("accent2",)       # duotone: hue B owns the dates (the family's own date-st fill)
-_DATE_INK = ("ink",)         # the family doc forbids coloured dates or spends the accent elsewhere (Accent role, line 7)
-_ALIGN_FREE = AXES["contact-align"]
-_ALIGN_PIN = ("right",)      # no header-two-row: contact-align does not apply, never drawn
-
-# The values each family allows per axis, one row per family (templates/families/). A one-value cell is a pin: the draw
-# never moves it. date-color "accent2": checked against each family's resume.typ date-st (fill: accent2); "ink": the
-# family doc's Accent role (references/design/families/<f>.md); only keyline-corporate allows accent dates.
-FAMILY_AXES: dict[str, dict[str, tuple[str, ...]]] = {
-    "avant-poster":      {"date-place": _BOTH_PLACE, "date-color": _DATE_B,    "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
-    "bold-display":      {"date-place": _BOTH_PLACE, "date-color": _DATE_INK,  "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
-    "clause-index":      {"date-place": _BOTH_PLACE, "date-color": _DATE_INK,  "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_FREE},
-    "color-band":        {"date-place": _BOTH_PLACE, "date-color": _DATE_B,    "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
-    "editorial-serif":   {"date-place": _BOTH_PLACE, "date-color": _DATE_INK,  "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_FREE},
-    "engraved-card":     {"date-place": _BOTH_PLACE, "date-color": _DATE_INK,  "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
-    "gutter-rail":       {"date-place": _BOTH_PLACE, "date-color": _DATE_B,    "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
-    "hard-edge":         {"date-place": _BOTH_PLACE, "date-color": _DATE_B,    "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
-    "humanist-quiet":    {"date-place": _BOTH_PLACE, "date-color": _DATE_INK,  "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
-    "keyline-corporate": {"date-place": _BOTH_PLACE, "date-color": _DATE_FREE, "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_FREE},
-    "margin-index":      {"date-place": _BOTH_PLACE, "date-color": _DATE_INK,  "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
-    "mono-technical":    {"date-place": _BOTH_PLACE, "date-color": _DATE_B,    "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
-    "quiet-luxury":      {"date-place": _BOTH_PLACE, "date-color": _DATE_INK,  "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
-    "swiss-grid":        {"date-place": _BOTH_PLACE, "date-color": _DATE_INK,  "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_FREE},
-}
-
-# No (or unknown) family: only what applies to every family.
-CONSERVATIVE_AXES: dict[str, tuple[str, ...]] = {
-    "date-place": _BOTH_PLACE, "date-color": _DATE_FREE, "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN,
-}
+# Display faces by class. The pools carry no class, so the serif faces are named; everything else is a sans.
+# Monospaced faces are a register of their own (mono-technical, hard-edge devices), not a direction: never drawn.
+_SERIF = frozenset({"Alegreya", "C059", "Caladea", "Crimson Pro", "Libertinus Serif", "Newsreader", "Noto Serif", "P052",
+                    "Piazzolla", "PT Serif", "Source Serif 4", "Spectral", "STIX Two Text", "URW Bookman"})
+_MONO = frozenset({"Adwaita Mono", "IBM Plex Mono", "JetBrains Mono", "Source Code Pro"})
 
 BANNER_PREFIX = "// VARIATION:"
 BANNER_RE = re.compile(r"^\s*//\s*VARIATION:\s*(?P<body>.*)$", re.MULTILINE)
+_BANNER_KEYS = ("v", "seed", "header", "heading", "bullet", "hue", "display", "body", "date-style", "contact-style")
+GUIDANCE = ("These picks are the direction of the personalisation pass: apply them, do not re-choose them; "
+            "everything else stays free.")
 
 
 def normalise(text: str) -> str:
@@ -66,72 +81,148 @@ def normalise(text: str) -> str:
     return " ".join(t.split())
 
 
-def draw(seed: str, salt: str = "", family: str | None = None) -> dict[str, str]:
-    """{"seed": 12 hex, then one pick per axis}, each from the values `family` allows (a one-value cell is a pin)."""
-    if family is not None and family not in FAMILY_AXES:
+def _pools(role: str) -> dict[str, list[Font]]:
+    """family -> its face pool for `role` ("display" or "body")."""
+    return {f: p["display"] if role == "display" else p["body"] for f, p in FONTS.items()}
+
+
+def _faces(role: str, base_family: str | None, display_class: str | None, have: set[str] | None) -> list[str]:
+    """The faces a draw may take for `role`: union over every family's pool, minus the base family's own pool, minus
+    monospaced faces, of the wanted class, and (when `have` is given) installed ones."""
+    pools = _pools(role)
+    own = {n for n, _ in pools.get(base_family or "", [])}
+    names = sorted({n for pool in pools.values() for n, _ in pool} - own - _MONO)
+    if display_class is not None:
+        names = [n for n in names if (n in _SERIF) == (display_class == "serif")]
+    if have is not None:
+        local = [n for n in names if installed_face(n, have) is not None]
+        names = local or names   # nothing installed from the pool: fall back, the set is never empty
+    return names
+
+
+def draw(seed: str, salt: str = "", family: str | None = None, conservative: bool = False,
+         have: set[str] | None = None) -> dict[str, str]:
+    """{"v", "seed" (12 hex), then one pick per axis}. `have` = family names installed locally (None: no filter)."""
+    if family is not None and family not in FAMILY_BASE:
         raise ValueError(f"unknown family: {family}")
-    allowed = FAMILY_AXES[family] if family is not None else CONSERVATIVE_AXES
-    digest = hashlib.sha256((normalise(seed) + "\0" + normalise(salt)).encode("utf-8")).digest()
-    out: dict[str, str] = {"seed": digest.hex()[:12]}
-    for i, axis in enumerate(AXES):
-        options = allowed[axis]
-        out[axis] = options[int.from_bytes(digest[4 * i:4 * i + 4], "big") % len(options)]
+    base = FAMILY_BASE[family] if family is not None else {}
+    key = "\0".join((normalise(seed), normalise(salt), family or "")).encode("utf-8")
+    d1 = hashlib.sha256(key).digest()
+    material = d1 + hashlib.sha256(d1 + b"\1").digest()   # 9 axes x 4 bytes = 36 > 32: a second block extends sha256
+
+    out: dict[str, str] = {"v": str(VERSION), "seed": d1.hex()[:12]}
+
+    def take(i: int, left: list[str]) -> str:
+        assert left, f"empty draw set for axis {AXES[i]}"
+        return left[int.from_bytes(material[4 * i:4 * i + 4], "big") % len(left)]
+
+    def filtered(axis: str, options: list[str]) -> list[str]:
+        left = [o for o in options if o != base.get(axis)]
+        if conservative:
+            left = [o for o in left if o not in CONSERVATIVE_DROP.get(axis, ())]
+        return left
+
+    header = take(0, filtered("header", list(HEADERS)))
+    headings = filtered("heading", list(HEADINGS))
+    if header != "centred":
+        headings = [h for h in headings if h not in CENTRED_ONLY_HEADINGS]
+    if header == "masthead":
+        headings = [h for h in headings if h != "band"]
+    if header == "centred":
+        headings = [h for h in headings if h in CENTRED_HEADINGS]
+    out["header"] = header
+    out["heading"] = take(1, headings)
+    out["bullet"] = take(2, filtered("bullet", list(BULLETS)))
+    out["hue"] = take(3, filtered("hue", list(HUES)))
+    cls = take(4, list(DISPLAY_CLASSES))
+    out["display-class"] = cls
+    out["display"] = take(5, _faces("display", family, cls, have))
+    out["body"] = take(6, _faces("body", family, None, have))
+    out["date-style"] = take(7, filtered("date-style", list(DATE_STYLES)))
+    out["contact-style"] = take(8, filtered("contact-style", list(CONTACT_STYLES)))
     return out
 
 
 def banner(picks: dict[str, str]) -> str:
-    return BANNER_PREFIX + " " + " ".join(f"{k}={v}" for k, v in picks.items())
+    """The `// VARIATION:` line; spaces in face names become `_` so that the line splits on whitespace."""
+    return BANNER_PREFIX + " " + " ".join(f"{k}={picks[k].replace(' ', '_')}" for k in _BANNER_KEYS if k in picks)
 
 
 def parse_banner(src: str) -> dict[str, str] | None:
-    """The picks of the `// VARIATION:` banner (anywhere in `src`, conventionally line 2 under the `// vitae` header), or None when there is none."""
+    """The picks of the `// VARIATION:` banner (anywhere in `src`, conventionally line 2 under the `// vitae` header),
+    or None when there is none. v2 banners carry `v=2`; a banner without `v` is v1 and reports `v` = "1"."""
     m = BANNER_RE.search(src)
     if m is None:
         return None
-    return dict(p.split("=", 1) for p in m.group("body").split() if "=" in p)
+    picks = dict(p.split("=", 1) for p in m.group("body").split() if "=" in p)
+    picks.setdefault("v", "1")
+    for k in ("display", "body"):
+        if k in picks:
+            picks[k] = picks[k].replace("_", " ")
+    return picks
 
 
-_DATE_ST = '(it) => text(size: 9pt, weight: "bold", fill: {fill}, it)'
+_MARK = {"mark-square": "box(width: 5pt, height: 5pt, fill: accent)", "mark-dot": "circle(radius: 2.5pt, fill: accent)"}
 
 
 def snippets(picks: dict[str, str], family: str | None = None) -> dict[str, str]:
-    """The Typst that applies each pick, one short snippet per axis (what `vary` prints under the banner)."""
+    """Where and how to apply each pick, one line per axis: exact Typst when lib.typ provides it, else a pointer."""
+    fam = family or "<family>"
+    header, heading, bullet = picks["header"], picks["heading"], picks["bullet"]
     out: dict[str, str] = {}
-    out["date-place"] = ('#set-date-place("inline")   // once, after the imports, before the header'
-                         if picks["date-place"] == "inline"
-                         else "// date-place: right is the default, nothing to add")
-    color = picks["date-color"]
-    if color == "accent2":
-        out["date-color"] = "// date-color: the family's own date-st (fill: accent2), keep it"
-    elif color == "ink" and family is not None:
-        out["date-color"] = "// date-color: ink is this family's own, nothing to add"
+    if header in ("two-row-right", "two-row-left"):
+        left = header == "two-row-left"
+        out["header"] = ('header-two-row(..., contact-align: "left", align: "top")   // lib.typ; "left" requires align "top"'
+                         if left else 'header-two-row(..., contact-align: "right")   // lib.typ, the default')
+    elif header == "masthead":
+        out["header"] = "masthead(accent, rhythm: rhythm)[...]   // lib.typ; the band is the accent fill, reversed-out name"
     else:
-        out["date-color"] = ("date-st: " + _DATE_ST.format(fill="accent" if color == "accent" else "ink")
-                             + "   // keep the family's own size and weight, only the fill changes")
+        out["header"] = f"references/design/devices.md#header-{header}"
+    if heading == "rule-above":
+        out["heading"] = '#let section = section.with(rule: "above")   // lib.typ, the default rule'
+    elif heading == "rule-inline":
+        out["heading"] = '#let section = section.with(rule: "inline")   // lib.typ'
+    elif heading in _MARK:
+        out["heading"] = f'#let section = section.with(rule: none, mark: {_MARK[heading]})   // lib.typ; mark styled by the caller'
+    else:
+        out["heading"] = f"references/design/devices.md#heading-{heading}"
+    out["bullet"] = f'#set list(marker: list-marker("{bullet}", accent))   // lib.typ; bold: true for a heavier mark'
+    out["hue"] = (f"python3 scripts/gen_palette.py --family {fam} --seed {picks['seed']} --hue {HUES[picks['hue']]} --typst"
+                  f"   // {picks['hue']}: hue A fixed, S/L stay inside the dial")
+    out["display"] = f'#let dispf = "{picks["display"]}"   // display face; keep the family chain ending on an installed face'
+    out["body"] = f'#let bodyf = "{picks["body"]}"   // body face'
+    out["date-style"] = _DATE_SNIPPET[picks["date-style"]]
     out["contact-style"] = ("// contact-style: icons is the default, nothing to add" if picks["contact-style"] == "icons"
                             else '#set-contact-style("text")   // once, after the imports, before the header')
-    out["contact-align"] = ('contact-align: "left", align: "top"   // header-two-row; "left" requires align "top"'
-                            if picks["contact-align"] == "left"
-                            else "// contact-align: right is the default, nothing to add")
     return out
 
 
+_DATE_SNIPPET = {
+    "bold-ink": 'date-st: it => text(size: 9pt, weight: "bold", fill: ink, it)',
+    "italic-muted": 'date-st: it => text(size: 9pt, style: "italic", fill: muted, it)',
+    "regular-muted": 'date-st: it => text(size: 9pt, fill: muted, it)',
+    "accent-bold": 'date-st: it => text(size: 9pt, weight: "bold", fill: accent, it)',
+}
+
+
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description="Draw the free design axes for one candidate (deterministic).")
+    ap = argparse.ArgumentParser(description="Draw the direction of the personalisation pass for one candidate (deterministic).")
     ap.add_argument("--seed", required=True, help="the candidate's full name")
     ap.add_argument("--salt", default="", help="changes every pick (a second look for the same name)")
-    ap.add_argument("--family", help="family whose allowed values bound the draw (absent: only axes every family honours)")
+    ap.add_argument("--family", help="the chosen family: its own values are never drawn (absent: no family exclusion)")
+    ap.add_argument("--conservative", action="store_true", help="regulated / traditional market: no slab, band, masthead or magenta")
     ap.add_argument("--json", action="store_true", help="print JSON (picks and snippets) instead of text")
     args = ap.parse_args(argv)
     try:
-        picks = draw(args.seed, args.salt, args.family)
+        picks = draw(args.seed, args.salt, args.family, args.conservative, fonts_available())
     except ValueError as e:
         print(f"vary: {e}", file=sys.stderr)
         raise SystemExit(2) from e
     snips = snippets(picks, args.family)
     if args.json:
-        print(json.dumps({**picks, "snippets": snips}, ensure_ascii=False))
+        print(json.dumps({**picks, "snippets": snips, "guidance": GUIDANCE}, ensure_ascii=False))
         return
     print(banner(picks))
-    for code in snips.values():
-        print(code)
+    for axis, code in snips.items():
+        print(f"{axis}={picks[axis]}: {code}")
+    print(GUIDANCE)
