@@ -39,12 +39,11 @@
 #show link: set text(fill: accent)
 
 // device: none — whitespace and a size/weight step do all the delimiting
-#let section(t, body, airy: false) = block(breakable: false,
-  above: if airy { 31pt * rhythm } else { 26pt * rhythm }, below: 0pt)[
-  #text(font: dispf, size: 13pt, weight: "bold", fill: dark)[#t]
-  #v(10.5pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
+#let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family has no device of its own
+#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = lib-section(t, body,
+  above: if airy { 31pt } else { 26pt }, below: 10.5pt, rhythm: rhythm, rule: none, accent: accent,
+  title-st: it => text(font: dispf, size: 13pt, weight: "bold", fill: dark, it),
+  boundary: boundary, heading-case: heading-case, heading-place: heading-place)
 
 #let job(role, org, dates, note, expected: false) = entry(role, org, dates, note, expected: expected,
   above: 11pt,

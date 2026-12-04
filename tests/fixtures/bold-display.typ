@@ -42,14 +42,18 @@
 #set par(justify: false, leading: 0.502em, spacing: 0.582em)
 
 // device: oversized dark title over a heavy accent underline as wide as the title
-#let section(t, body, airy: false) = block(breakable: false,
-  above: if airy { 21.5pt * rhythm } else { 16.5pt * rhythm }, below: 0pt)[
-  #box(inset: (bottom: 3pt), stroke: (bottom: 2.5pt + accent2))[
-    #text(font: dispf, size: 13pt, weight: "bold", fill: dark)[#upper(t)]
+#let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
+#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+  lib-section(t, body,
+    above: if airy { 21.5pt } else { 16.5pt }, below: 10.5pt, rhythm: rhythm, accent: accent2,
+    title-st: it => text(font: dispf, size: 13pt, weight: "bold", fill: dark, upper(it)),
+    boundary: boundary, heading-case: heading-case, heading-place: heading-place,
+    device: (title, acc, h) => [
+  #box(inset: (bottom: 3pt), stroke: (bottom: 2.5pt + acc))[
+    #text(font: dispf, size: 13pt, weight: "bold", fill: dark)[#upper(title)]
   ]
-  #v(10.5pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
+])
+}
 
 #let job(role, org, dates, note, expected: false) = entry(role, org, dates, note, expected: expected,
   date-st: it => text(size: 9pt, fill: muted, weight: "bold", it),

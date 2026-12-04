@@ -40,15 +40,19 @@
 #set par(justify: false, leading: 0.531em, spacing: 0.602em)
 
 // device: a filled hue-A square, then the title in the MONO face. No rules.
-#let section(t, body, airy: false) = block(breakable: false,
-  above: if airy { 34pt * rhythm } else { 27pt * rhythm }, below: 0pt)[
-  #box(width: 8pt, height: 8pt, fill: accent, baseline: 0pt)
+#let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
+#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+  lib-section(t, body,
+    above: if airy { 34pt } else { 27pt }, below: 11pt, rhythm: rhythm, accent: accent,
+    title-st: it => text(font: dispf, size: 12.3pt, weight: "bold", fill: dark, it),
+    boundary: boundary, heading-case: heading-case, heading-place: heading-place,
+    device: (title, acc, ht) => [
+  #box(width: 8pt, height: 8pt, fill: acc, baseline: 0pt)
   #box(width: 3pt, height: 8pt, fill: accent2, baseline: 0pt)
   #h(5pt)
-  #text(font: dispf, size: 12.3pt, weight: "bold", fill: dark)[#t]
-  #v(11pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
+  #text(font: dispf, size: 12.3pt, weight: "bold", fill: dark)[#title]
+])
+}
 
 // dates in the MONO face, hue B, right-flush (tabular alignment is this
 // family's signature); the organization line under the entry anchors the date

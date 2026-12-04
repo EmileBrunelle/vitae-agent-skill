@@ -413,23 +413,145 @@
 //                  text's x-height middle (`lift`, in em above the baseline). Saves the rule line's height; verify counts
 //                  a rule that starts on the heading line to the right of the text as the boundary device.
 //         none     no rule (whitespace only; verify FAILs a page with no device at all).
+//
+// Opt-in page-skeleton axes of `section` (each DEFAULT keeps the rendering above exactly; a non-default value is recorded
+// with `note-axis`):
+//   boundary:      "family" (DEFAULT: whatever `rule` says) | "rule-above" | "rule-below" (hairline under the title) |
+//                  "bar" (short thick accent bar above the title) | "band" (full-width tinted rectangle behind the title) |
+//                  "tick" (vertical accent bar, ~2pt, at the left of the title, as tall as it) | "none" (whitespace only).
+//                  `accent` is the colour of bar/band/tick (default: the colour of `stroke`).
+//   heading-case:  "normal" (DEFAULT) | "smallcaps" | "upper" (both tracked).
+//   heading-place: "above" (DEFAULT) | "hang": the title sits in a left column `hang-width` wide, level with the first line
+//                  of the body, which is to its right. Gap/rhythm handling is unchanged (`above`, `rhythm`, `airy`).
+//
+// `device` — the ONE extension point for a family's own boundary mark (keyline, kicker, slab, lozenge, clause number,
+// gutter rail...): a function `(title, accent, height) => content` that returns the whole heading, title included.
+//   title   the heading text, only case-transformed (`heading-case`): the device styles it (face, size, colour) itself.
+//   accent  the colour `accent` resolves to (the `accent` argument, else the colour of `stroke`).
+//   height  the measured height of the heading as `title-st` would set it (a length).
+// With `boundary: "family"` (DEFAULT) the device is what is drawn, and `rule`, `mark`, `title-st` are ignored; with any
+// other `boundary` the drawn boundary REPLACES the device and the title is set with `title-st`, so give a `title-st`
+// that reads on the page (never the reversed-out style a band or slab device uses). The lib keeps placement, case,
+// hang, rhythm (`above`, `below`, `rhythm`) and the axis metadata. `hang-default: true` says the family's own heading
+// already hangs: `heading-place: "hang"` is then not recorded as an axis.
+#let section-boundaries = ("family", "rule-above", "rule-below", "bar", "band", "tick", "none")
+#let heading-cases = ("normal", "smallcaps", "upper")
+#let heading-places = ("above", "hang")
+#let case-heading(t, mode) = {
+  if mode == "upper" { text(tracking: 0.08em, upper(t)) }
+  else if mode == "smallcaps" { text(tracking: 0.04em, smallcaps(t)) } else { t }
+}
+// band-fill — `accent` at about 15% over white, raised when the accent is light so the band stays at least 30 luma levels
+// under white (the fill gate's RULE_CONTRAST is 20); mixed in sRGB so the luma drop is exactly share * (255 - luma(accent)).
+#let band-fill(accent) = {
+  let c = rgb(accent).components(alpha: false).map(x => x / 100%)
+  let y = 0.299 * c.at(0) + 0.587 * c.at(1) + 0.114 * c.at(2)
+  let share = calc.min(1.0, calc.max(0.15, 30 / 255 / calc.max(1 - y, 0.01)))
+  color.mix((white, (1 - share) * 100%), (rgb(accent), share * 100%), space: rgb)
+}
 #let section(t, body, rule: "above", stroke: auto, title-st: auto,
              mark: none, mark-gap: 7pt, lift: 0.30em, inline-gap: 8pt, above: 16.5pt, above-gap: 4pt, below: 8pt,
-             rhythm: 1.0, airy: false) = {
+             rhythm: 1.0, airy: false, boundary: "family", heading-case: "normal", heading-place: "above",
+             hang-width: 2.8cm, hang-gap: 0.4cm, accent: auto, device: none, hang-default: false) = {
   assert(rule in ("above", "inline", none), message: "section: rule is \"above\", \"inline\" or none")
-  // stroke / title-st auto: the lib default, or the colour the accent role gives the rule / heading (`set-accent-role`)
-  let stroke-of() = if stroke != auto { stroke } else {
-    let c = accent-auto("rule"); if c == none { 0.6pt + luma(190) } else { 0.6pt + c } }
-  let title = if title-st != auto { title-st(t) } else {
-    context { let c = accent-auto("heading"); if c == none { text(weight: "bold", t) } else { text(weight: "bold", fill: c, t) } } }
-  block(breakable: false, above: above * rhythm * if airy { 1.25 } else { 1 }, below: 0pt)[
-    #if rule == "above" { context line(length: 100%, stroke: stroke-of()); v(above-gap * rhythm) }
-    #if mark != none { mark; h(mark-gap) }#title#if rule == "inline" {
-      h(inline-gap); box(width: 1fr, height: 0pt, baseline: -lift, context line(length: 100%, stroke: stroke-of()))
+  assert(boundary in section-boundaries, message: "section: boundary is one of " + section-boundaries.join(", "))
+  assert(heading-case in heading-cases, message: "section: heading-case is \"normal\", \"smallcaps\" or \"upper\"")
+  assert(heading-place in heading-places, message: "section: heading-place is \"above\" or \"hang\"")
+  context {
+    // stroke / title-st auto: the lib default, or the colour the accent role gives the rule / heading (`set-accent-role`);
+    // the device and the bar / band / tick take the role's rule colour once `set-accent-role` was called
+    let role = accent-role-state.get().used
+    let stroke = if stroke != auto { stroke } else {
+      let c = accent-auto("rule"); if c == none { 0.6pt + luma(190) } else { 0.6pt + c } }
+    let title-st = if title-st != auto { title-st } else {
+      let c = accent-auto("heading"); if c == none { it => text(weight: "bold", it) } else { it => text(weight: "bold", fill: c, it) } }
+    let hang = heading-place == "hang"
+    // the rule that is really drawn: `boundary` overrides `rule` unless it is "family"; "inline" cannot hang
+    let dev = device != none and boundary == "family"
+    let r = if dev { none } else if boundary == "family" { rule } else if boundary == "rule-above" { "above" } else { none }
+    if hang and r == "inline" { r = none }
+    let acc = if role { accent-on("rule") } else if accent != auto { accent } else {
+      let pt = std.stroke(stroke).paint
+      if pt == auto { black } else { pt }
     }
-    #v(below * rhythm)
-    #block(above: 0pt, below: 0pt, width: 100%, body)
-  ]
+    let ttl = { if mark != none { mark; h(mark-gap) }; title-st(case-heading(t, heading-case)) }
+    let boxed = if dev {
+        device(case-heading(t, heading-case), acc, measure(title-st(case-heading(t, heading-case))).height)
+      } else if boundary == "band" { block(width: 100%, fill: band-fill(acc), inset: (x: 4pt, y: 3pt), ttl) }
+      else if boundary == "tick" { block(stroke: (left: 2pt + acc), inset: (left: 6pt, y: 1pt), ttl) } else { ttl }
+    let note = {
+      if boundary != "family" { note-axis("boundary", boundary) }
+      if heading-case != "normal" { note-axis("heading-case", heading-case) }
+      if hang and not hang-default { note-axis("heading-place", "hang") }
+    }
+    let ab = above * rhythm * if airy { 1.25 } else { 1 }
+    if hang {
+      block(breakable: false, above: ab, below: 0pt)[
+        #note
+        #if r == "above" { line(length: 100%, stroke: stroke); v(above-gap * rhythm) }
+        #if boundary == "bar" { rect(width: 1.2cm, height: 3pt, fill: acc, stroke: none); v(above-gap * rhythm) }
+        #grid(columns: (hang-width, 1fr), column-gutter: hang-gap, align: top, boxed,
+              block(above: 0pt, below: 0pt, width: 100%, body))
+        #if boundary == "rule-below" { v(2pt * rhythm); line(length: 100%, stroke: stroke) }
+      ]
+    } else {
+      block(breakable: false, above: ab, below: 0pt)[
+        #note
+        #if r == "above" { line(length: 100%, stroke: stroke); v(above-gap * rhythm) }
+        #if boundary == "bar" { rect(width: 1.2cm, height: 3pt, fill: acc, stroke: none); v(above-gap * rhythm) }
+        #boxed#if r == "inline" {
+          h(inline-gap); box(width: 1fr, height: 0pt, baseline: -lift, line(length: 100%, stroke: stroke))
+        }
+        #if boundary == "rule-below" { v(2pt * rhythm); line(length: 100%, stroke: stroke) }
+        #v(below * rhythm)
+        #block(above: 0pt, below: 0pt, width: 100%, body)
+      ]
+    }
+  }
+}
+
+// page-margins — the page margin dictionary for `#set page(margin: page-margins("wide"))`.
+//   "family" (DEFAULT) returns `family` (the family's own margin, any value `margin:` takes) and records nothing;
+//   "narrow" 1.4cm all round | "regular" 2cm | "wide" 2.6cm left/right, 1.8cm top/bottom |
+//   "asym" left 3.4cm, right 1.6cm, top/bottom 1.6cm.
+// The axis is recorded by `margins-axis(kind)` (content: place it once in the body) or by `page-frame(margins:)`.
+#let page-margin-kinds = ("family", "narrow", "regular", "wide", "asym")
+#let page-margins(kind, family: 2cm) = {
+  assert(kind in page-margin-kinds, message: "margins is one of " + page-margin-kinds.join(", "))
+  if kind == "narrow" { (left: 1.4cm, right: 1.4cm, top: 1.4cm, bottom: 1.4cm) }
+  else if kind == "regular" { (left: 2cm, right: 2cm, top: 2cm, bottom: 2cm) }
+  else if kind == "wide" { (left: 2.6cm, right: 2.6cm, top: 1.8cm, bottom: 1.8cm) }
+  else if kind == "asym" { (left: 3.4cm, right: 1.6cm, top: 1.6cm, bottom: 1.6cm) }
+  else { family }
+}
+#let margins-axis(kind) = if kind != "family" { note-axis("margins", kind) }
+
+// page-frame — lays the page body out as one column or two.
+//   layout: "single" (DEFAULT: just `head` then `main`) | "sidebar-left" | "sidebar-right": `side` goes in a column
+//           `side-width` wide (a ratio or a length) on that side, `main` in the rest, `gutter` between them. Emission
+//           (reading) order follows the layout: the sidebar first when it is on the left, last when on the right, each
+//           column contiguous.
+//   head:   the name block. `head-in: "above"` (DEFAULT) spans both columns above them; "side" puts it at the top of the
+//           sidebar column (single layout: always above).
+//   margins: recorded with `margins-axis` (the page margin itself is set by the caller with `page-margins`).
+#let page-layouts = ("single", "sidebar-left", "sidebar-right")
+#let page-frame(layout: "single", side-width: 30%, gutter: 0.9cm, side: none, main: none, head: none,
+                head-in: "above", head-gap: 0pt, margins: "family") = {
+  assert(layout in page-layouts, message: "layout is one of " + page-layouts.join(", "))
+  assert(head-in in ("above", "side"), message: "head-in is \"above\" or \"side\"")
+  margins-axis(margins)
+  if layout != "single" { note-axis("layout", layout) }
+  let in-side = layout != "single" and head-in == "side"
+  if head != none and not in-side { block(above: 0pt, below: head-gap, width: 100%, head) }
+  if layout == "single" { main } else {
+    let s = if in-side { { block(above: 0pt, below: head-gap, width: 100%, head); side } } else { side }
+    let sw = side-width
+    if layout == "sidebar-left" {
+      grid(columns: (sw, 1fr), column-gutter: gutter, align: top, s, main)
+    } else {
+      grid(columns: (1fr, sw), column-gutter: gutter, align: top, main, s)
+    }
+  }
 }
 
 // Workday recognises an in-progress job ONLY when its end is the English word

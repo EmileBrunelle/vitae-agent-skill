@@ -45,8 +45,13 @@
 // centre, and nothing else. No rule, no bar, no panel, nothing full-width
 // anywhere in the document. This is the only family on a centred axis, and the
 // only one whose section titles are centred.
-#let section(t, body, airy: false) = block(width: 100%, breakable: false,
-  above: if airy { 20pt * rhythm } else { 15pt * rhythm }, below: 0pt)[
+#let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
+#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+  lib-section(t, body,
+    above: if airy { 20pt } else { 15pt }, below: 11pt, rhythm: rhythm, accent: accent,
+    title-st: it => text(font: dispf, size: 12.1pt, weight: "semibold", fill: dark, it),
+    boundary: boundary, heading-case: heading-case, heading-place: heading-place,
+    device: (title, acc, h) => [
   // Two separate `align(center)` blocks, not one containing both: inside a
   // single centred block the mark and the title end up centred on their own
   // line boxes and drift apart on short titles (verified — "Languages" landed
@@ -56,12 +61,11 @@
   // layout. At 3.5pt the mark read as a speck of dust (decorative confetti,
   // draw-rules.md § Anti-AI-slop); at 4.4pt it reads as a lozenge and still stays a mark.
   #align(center, box(width: 5pt, height: 5pt,
-    rotate(45deg, rect(width: 4.4pt, height: 4.4pt, fill: accent))))
+    rotate(45deg, rect(width: 4.4pt, height: 4.4pt, fill: acc))))
   #v(2pt * rhythm)
-  #align(center, text(font: dispf, size: 12.1pt, weight: "semibold", fill: dark)[#t])
-  #v(11pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
+  #align(center, text(font: dispf, size: 12.1pt, weight: "semibold", fill: dark)[#title])
+])
+}
 
 // dates right-flush; the institution/descriptor line under the entry is what
 // keeps the date anchored in the extraction (ats.md, orphaned-date trap)

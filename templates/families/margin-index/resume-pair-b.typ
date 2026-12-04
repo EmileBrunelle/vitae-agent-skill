@@ -32,23 +32,34 @@
 // device: NO rule, NO bar — the title hangs in the left margin column beside
 // its own content. Single-ROW grid per section (safe: ats.md), title cell first
 // so the extraction order stays heading → body.
-#let section(t, body, airy: false) = block(breakable: false,
-  above: if airy { 36pt * rhythm } else { 28pt * rhythm }, below: 0pt)[
-  #if workday [
+#let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
+#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "hang") = {
+  let above = if airy { 36pt } else { 28pt }
+  let title-st = it => text(size: 10.5pt, weight: "bold", fill: accent, it)
+  if workday {
     // parse copy: title ABOVE the body, so the extraction order stays heading → body
     // (a margin column wraps the title and is read before the header contacts)
-    #text(size: 10.5pt, weight: "bold", fill: accent)[#t]
-    #v(3pt * rhythm)
-    #body
-  ] else [
-  #grid(columns: (2.5cm, 1fr), column-gutter: 12pt, align: (right + top, left + top),
-    [#line(length: 100%, stroke: 1pt + accent)
-     #v(3pt * rhythm)
-     #text(size: 10.5pt, weight: "bold", fill: accent)[#t]],
-    body,
-  )
-  ]
-]
+    block(breakable: false, above: above * rhythm, below: 0pt)[
+      #title-st(t)
+      #v(3pt * rhythm)
+      #body
+    ]
+  } else if heading-place == "hang" {
+    lib-section(t, body, above: above, rhythm: rhythm, accent: accent, title-st: title-st,
+      boundary: boundary, heading-case: heading-case, heading-place: "hang", hang-width: 2.5cm, hang-gap: 12pt,
+      hang-default: true,
+      device: (title, acc, h) => [
+  #align(right)[#line(length: 100%, stroke: 1pt + acc)
+   #v(3pt * rhythm)
+   #text(size: 10.5pt, weight: "bold", fill: acc)[#title]]
+])
+  } else {
+    // not the family's margin column: the title above its content, no device unless a `boundary` is asked for
+    note-axis("heading-place", "above")
+    lib-section(t, body, above: above, below: 3pt, rhythm: rhythm, rule: none, accent: accent, title-st: title-st,
+      boundary: boundary, heading-case: heading-case)
+  }
+}
 
 // dates right-flush; the institution/descriptor line under the entry is what
 // keeps the date anchored in the extraction (ats.md, orphaned-date trap)

@@ -61,32 +61,33 @@
 // body (verified: "1 Summary", "2 Skills & Tools" …).
 #let clause = counter("clause")
 #let sub = counter("sub")     // sub-clause index, reset by every section
-#let section(t, body, airy: false) = block(width: 100%, breakable: false,
-  above: if airy { 27pt * rhythm } else { 22pt * rhythm }, below: 0pt)[
-  #clause.step()
-  #sub.update(1)   // display() reads the value BEFORE this row’s step, so 1-based
+#let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
+#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+  clause.step()
+  sub.update(1)   // display() reads the value BEFORE this row’s step, so 1-based
+  lib-section(t, body,
+    above: if airy { 27pt } else { 22pt }, below: (if section-rule == "inline" { 14 } else if section-rule == "under" { 11 } else if section-rule == "under-short" { 10.98 } else { 14 }) * 1pt, rhythm: rhythm, accent: accent,
+    title-st: it => text(font: dispf, size: 12.5pt, weight: "bold", fill: dark, it),
+    boundary: boundary, heading-case: heading-case, heading-place: heading-place,
+    device: (title, acc, ht) => [
   // Workday copy (references/workday.md): the parser copy prints no section number (it came out as a lone "2" line)
   #let num = if workday { none } else { text(size: 12.5pt, weight: "bold", fill: accent, number-type: "lining",
     number-width: "tabular")[#context clause.display()] }
-  #let ttl = text(font: dispf, size: 12.5pt, weight: "bold", fill: dark)[#t]
+  #let ttl = text(font: dispf, size: 12.5pt, weight: "bold", fill: dark)[#title]
   #if section-rule == "inline" [
     #grid(columns: (20pt, auto, 1fr), column-gutter: 0pt, align: (left + bottom, left + bottom, left + horizon),
-      num, ttl, pad(left: 8pt, move(dy: 0.7pt, line(length: 100%, stroke: 1pt + accent))))
-    #v(14pt * rhythm)
+      num, ttl, pad(left: 8pt, move(dy: 0.7pt, line(length: 100%, stroke: 1pt + acc))))
   ] else if section-rule == "under" [
     #grid(columns: (20pt, 1fr), column-gutter: 0pt, align: (left + bottom, left + bottom), num, ttl)
     #v(3pt * rhythm)
-    #block(above: 0pt, below: 0pt)[#line(length: 100%, stroke: 1pt + accent)]
-    #v(11pt * rhythm)
+    #block(above: 0pt, below: 0pt)[#line(length: 100%, stroke: 1pt + acc)]
   ] else if section-rule == "under-short" [
-    #box(stroke: (bottom: 1.5pt + accent), inset: (bottom: 3pt, right: 6pt))[#grid(columns: (20pt, auto), column-gutter: 0pt, align: (left + bottom, left + bottom), num, ttl)]
-    #v(10.98pt * rhythm)
+    #box(stroke: (bottom: 1.5pt + acc), inset: (bottom: 3pt, right: 6pt))[#grid(columns: (20pt, auto), column-gutter: 0pt, align: (left + bottom, left + bottom), num, ttl)]
   ] else [
     #grid(columns: (20pt, 1fr), column-gutter: 0pt, align: (left + bottom, left + bottom), num, ttl)
-    #v(14pt * rhythm)
   ]
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
+])
+}
 
 // dates right-flush, tabular figures (a standard document aligns its numerals);
 // the institution/descriptor line under the entry anchors the date in the
