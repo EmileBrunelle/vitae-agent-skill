@@ -19,6 +19,7 @@ from vitae.palette import DUOTONE
 from vitae.variation import (
     AXES,
     FAMILIES,
+    HANG_FAMILIES,
     NO_HEADING_AXES,
     OPTIONS,
     SILENT,
@@ -82,6 +83,14 @@ def test_family_tables_match_the_templates() -> None:
     sources = {f: (fam_dir / f / "resume.typ").read_text(encoding="utf-8") for f in roster}
     assert {f for f, s in sources.items() if "header-two-row(" in s} == TWO_ROW_FAMILIES
     assert {f for f, s in sources.items() if "boundary:" not in s} == NO_HEADING_AXES == {"gutter-rail"}
+    assert {f for f, s in sources.items() if 'heading-place: "hang")' in s} == HANG_FAMILIES == {"margin-index"}
+
+
+def test_hanging_title_families_never_draw_a_date_gutter_and_the_others_still_do() -> None:
+    for family in FAMILIES:
+        places = {draw(n, family=family, have=HAVE).get("date-place") for n in NAMES}
+        assert ("gutter" in places) == (family not in HANG_FAMILIES), family
+        assert places - {"gutter"} >= {"inline", "above"}, family   # the other values stay drawable
 
 
 @pytest.mark.parametrize("conservative", [False, True])

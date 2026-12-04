@@ -64,6 +64,9 @@ FAMILIES = ("avant-poster", "bold-display", "clause-index", "color-band", "edito
 # gutter-rail's rail wraps title and body and does not delegate to lib section(): no heading axis (boundary) for it.
 NO_HEADING_AXES = frozenset({"gutter-rail"})
 # The families whose header is lib's header-two-row, the only one that takes `contact-layout`.
+# Families whose section titles hang in the left margin (heading-place "hang" by default): a date gutter would narrow the
+# body twice (hang column + gutter), so `date-place` "gutter" is never drawn for them.
+HANG_FAMILIES = frozenset({"margin-index"})
 TWO_ROW_FAMILIES = frozenset({"clause-index", "editorial-serif", "keyline-corporate", "swiss-grid"})
 
 # Heading faces: every family's display pool, minus the drawing family's own, minus monospaced faces (a register of
@@ -133,7 +136,8 @@ def draw(seed: str, salt: str = "", family: str | None = None, conservative: boo
         picks["contact-layout"] = take("contact-layout", options("contact-layout"))
     picks["layout"] = layout
     picks["margins"] = take("margins", options("margins"))
-    picks["date-place"] = take("date-place", options("date-place"))
+    places = [o for o in options("date-place") if o != "gutter" or family not in HANG_FAMILIES]
+    picks["date-place"] = take("date-place", places)
     for axis in AXES:
         if axis in picks and SILENT.get(axis) != picks[axis]:
             out[axis] = picks[axis]
