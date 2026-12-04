@@ -471,10 +471,14 @@
     let dev = device != none and boundary == "family"
     let r = if dev { none } else if boundary == "family" { rule } else if boundary == "rule-above" { "above" } else { none }
     if hang and r == "inline" { r = none }
+    // the role wins over `accent:` (families always pass their own as a default, so `accent:` is only the pre-role
+    // fallback); with neither, the stroke's paint (none stroke: black, nothing is drawn with it unless a bar / band asks)
     let acc = if role { accent-on("rule") } else if accent != auto { accent } else {
-      let pt = std.stroke(stroke).paint
+      let pt = if stroke == none { auto } else { std.stroke(stroke).paint }
       if pt == auto { black } else { pt }
     }
+    // a none stroke draws no rule (`line` itself rejects none)
+    let hr = if stroke == none { none } else { line(length: 100%, stroke: stroke) }
     let ttl = { if mark != none { mark; h(mark-gap) }; title-st(case-heading(t, heading-case)) }
     let boxed = if dev {
         device(case-heading(t, heading-case), acc, measure(title-st(case-heading(t, heading-case))).height)
@@ -489,21 +493,21 @@
     if hang {
       block(breakable: false, above: ab, below: 0pt)[
         #note
-        #if r == "above" { line(length: 100%, stroke: stroke); v(above-gap * rhythm) }
+        #if r == "above" { hr; v(above-gap * rhythm) }
         #if boundary == "bar" { rect(width: 1.2cm, height: 3pt, fill: acc, stroke: none); v(above-gap * rhythm) }
-        #grid(columns: (hang-width, 1fr), column-gutter: hang-gap, align: top, boxed,
+        #grid(columns: (hang-width, 1fr), column-gutter: hang-gap, align: top,
+              { boxed; if boundary == "rule-below" { v(2pt * rhythm); hr } },
               block(above: 0pt, below: 0pt, width: 100%, body))
-        #if boundary == "rule-below" { v(2pt * rhythm); line(length: 100%, stroke: stroke) }
       ]
     } else {
       block(breakable: false, above: ab, below: 0pt)[
         #note
-        #if r == "above" { line(length: 100%, stroke: stroke); v(above-gap * rhythm) }
+        #if r == "above" { hr; v(above-gap * rhythm) }
         #if boundary == "bar" { rect(width: 1.2cm, height: 3pt, fill: acc, stroke: none); v(above-gap * rhythm) }
         #boxed#if r == "inline" {
-          h(inline-gap); box(width: 1fr, height: 0pt, baseline: -lift, line(length: 100%, stroke: stroke))
+          h(inline-gap); box(width: 1fr, height: 0pt, baseline: -lift, hr)
         }
-        #if boundary == "rule-below" { v(2pt * rhythm); line(length: 100%, stroke: stroke) }
+        #if boundary == "rule-below" { v(2pt * rhythm); hr }
         #v(below * rhythm)
         #block(above: 0pt, below: 0pt, width: 100%, body)
       ]
@@ -773,7 +777,7 @@
     // (education: School / Degree / Dates), then the descriptor line.
     // Volunteer/involvement/projects sections keep the plain entry.
     let sec = wd-section-name.get()
-    if wd-keeps(sec) { plain } else {
+    if wd-keeps(sec) { plain; body } else {
       let note = if note != none and wd-is-edu(sec) { wd-nocity(note) } else { note }
       block(above: ab, below: below, sticky: true)[
         #par[#org-st(org)#linebreak()#role-st(role)#linebreak()#date-st(wd-present(dates))]
@@ -782,6 +786,7 @@
           #text(size: meta-size)[#note-st(note)]
         ]
       ]
+      body
     }
   }
 }
