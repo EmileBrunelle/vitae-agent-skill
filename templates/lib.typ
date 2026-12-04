@@ -51,9 +51,38 @@
 // `set-date-place("inline")`; an explicit `entry(date-place:)` still overrides it for that entry.
 #let date-place-state = state("date-place", "right")
 #let set-date-place(value) = {
-  assert(value in ("right", "inline"), message: "date-place must be \"right\" or \"inline\"")
+  assert(value in ("right", "inline", "above", "gutter"),
+    message: "date-place must be \"right\", \"inline\", \"above\" or \"gutter\"")
   date-place-state.update(value)
 }
+// accent-role — WHICH parts of the document carry the accent colour. Opt-in: until `set-accent-role` is called, every
+// helper keeps its own default colour (nothing changes). Roles: "decor" (accent on rules, bullets and labels),
+// "text" (accent on the name and the headings; rules and bullets in the ink colour), "name-dates" (accent only on the
+// name and the dates). `accent` is the accent colour, `ink` the colour of every other part (auto: the body colour).
+// `accent-on(part)` (call it inside a `context`) is the colour of `part` in ("name", "heading", "rule", "bullet",
+// "date", "label"); the lib helpers that colour those parts (section, entry dates, list-marker, srow, name-fill) use it
+// when the caller passes no explicit colour. Recorded as the `accent-role` axis.
+#let accent-role-state = state("accent-role", (used: false, role: "decor", accent: none, ink: auto))
+#let accent-roles = (decor: ("rule", "bullet", "label"), text: ("name", "heading"), name-dates: ("name", "date"))
+#let accent-parts = ("name", "heading", "rule", "bullet", "date", "label")
+#let set-accent-role(role, accent: none, ink: auto) = {
+  assert(role in accent-roles.keys(), message: "accent-role must be \"decor\", \"text\" or \"name-dates\"")
+  accent-role-state.update((used: true, role: role, accent: accent, ink: ink))
+  note-axis("accent-role", role)
+}
+#let accent-on(part) = {
+  assert(part in accent-parts, message: "accent-on: part must be one of " + accent-parts.join(", "))
+  let s = accent-role-state.get()
+  if part in accent-roles.at(s.role) and s.accent != none { s.accent } else if s.ink != auto { s.ink } else { text.fill }
+}
+// the colour a helper uses for `part` when the caller gave none: the role's, once `set-accent-role` was called, else none
+// (the helper keeps its own default). Call inside a `context`.
+#let accent-auto(part) = if accent-role-state.get().used { accent-on(part) } else { none }
+// name-fill — the document name in the colour its accent role gives it (a family sets size and face around it).
+#let name-fill(body) = context { let c = accent-auto("name"); if c == none { body } else { text(fill: c, body) } }
+// contact-sep-style — the glyph between header contact items: "dot" (DEFAULT: today's rendering: a gap in icons mode,
+// " · " in text mode), "pipe" (" | ") or "space" (a 1.2em gap, no glyph).
+#let contact-sep-style-state = state("contact-sep-style", "dot")
 #let contact-style-state = state("contact-style", "icons")
 #let set-contact-style(style) = {
   assert(style in ("icons", "text"), message: "contact-style must be \"icons\" or \"text\"")
@@ -61,7 +90,16 @@
   note-axis("contact-style", style)
 }
 // `mid`: a mark set between the two gaps in icons mode (a drawn marker, a quad space); text mode still gives " · ".
-#let contact-sep(gap, mid: none) = context if contact-style-state.get() == "text" [ · ] else if mid == none { h(gap) } else { h(gap); mid; h(gap) }
+#let set-contact-sep-style(style) = {
+  assert(style in ("dot", "pipe", "space"), message: "contact-sep must be \"dot\", \"pipe\" or \"space\"")
+  contact-sep-style-state.update(style)
+  note-axis("contact-sep", style)
+}
+#let contact-sep(gap, mid: none) = context {
+  let k = contact-sep-style-state.get()
+  if k == "pipe" [ | ] else if k == "space" { h(1.2em) }
+  else if contact-style-state.get() == "text" [ · ] else if mid == none { h(gap) } else { h(gap); mid; h(gap) }
+}
 
 // header-two-row — the two-zone header of swiss-grid / editorial-serif / keyline-corporate / clause-index.
 // `align` picks the layout (ATS tradeoff, references/design/core.md):
@@ -78,7 +116,22 @@
 //     UNDER the title, left-aligned (emission order unchanged: name, title, contact). Only with align "top".
 //   contact-style: auto (DEFAULT: leave the document state alone, so a `#set-contact-style("text")` before the header holds),
 //   "icons" or "text": sets the state (items lose their mark in text, `contact-sep` is " · "); see `contact-style` above.
-#let header-two-row-body(name, title, contact, row-gutter, cap, gutter, align, contact-align) = layout(size => {
+#let contact-rows(n) = [#metadata((kind: "contact-rows", rows: n)) <vitae-contact-rows>]
+#let header-two-row-body(name, title, contact, row-gutter, cap, gutter, align, contact-align, layout-kind: "line", items: ()) = layout(size => {
+  if layout-kind == "stacked-right" {
+    // one item per line, right-aligned, in a column beside the name (and title); emission order name, title, contact
+    let stack = [#contact-rows(items.len())#std.align(right, items.join(linebreak()))]
+    let w = calc.min(measure(items.join(linebreak())).width, size.width * cap)
+    return grid(columns: (1fr, w), column-gutter: gutter, align: (left + top, right + top),
+      { set par(spacing: 0pt); name; v(row-gutter); title }, stack)
+  }
+  if layout-kind == "two-lines" {
+    // the items split over two left-aligned lines (the first holds the extra one when the count is odd), under the title
+    let k = calc.div-euclid(items.len() + 1, 2)
+    let sep = contact-sep(gutter)
+    let two = [#contact-rows(2)#items.slice(0, k).join(sep) \ #items.slice(k).join(sep)]
+    return grid(columns: 1fr, row-gutter: row-gutter, align: left + top, name, title, two)
+  }
   let w = calc.min(measure(contact).width, size.width * cap)
   if contact-align == "left" {
     grid(columns: 1fr, row-gutter: row-gutter, align: left + top, name, title, contact)
@@ -101,16 +154,35 @@
   }
 })
 
+// contact-sep-style: auto (DEFAULT: the document state, "dot") or "dot" / "pipe" / "space" — the glyph between contact
+//   items (see `contact-sep-style` above); sets the state like `contact-style`.
+// contact-layout: "line" (DEFAULT: `contact` is the finished block, as today), "stacked-right" (one item per line,
+//   right-aligned, in a column beside the name) or "two-lines" (the items over two left-aligned lines under the title).
+//   The last two need `contact` to be an ARRAY of `contact(..)` items (they are joined with `contact-sep`); each item
+//   stays one unbreakable box, so it extracts whole, on its own run. With an array and "line", the items are joined
+//   with `contact-sep` on one line.
 #let header-two-row(name, title, contact, row-gutter: 6pt, cap: 55%, gutter: 14pt, align: "top",
-                    contact-align: "right", contact-style: auto) = {
+                    contact-align: "right", contact-style: auto, contact-sep-style: auto, contact-layout: "line") = {
   assert(contact-align in ("right", "left"), message: "header-two-row: contact-align must be \"right\" or \"left\"")
   assert(contact-style == auto or contact-style in ("icons", "text"),
     message: "header-two-row: contact-style must be auto, \"icons\" or \"text\"")
-  assert(contact-align == "right" or align == "top", message: "header-two-row: contact-align \"left\" needs align \"top\"")
+  assert(contact-sep-style == auto or contact-sep-style in ("dot", "pipe", "space"),
+    message: "header-two-row: contact-sep-style must be auto, \"dot\", \"pipe\" or \"space\"")
+  assert(contact-layout in ("line", "stacked-right", "two-lines"),
+    message: "header-two-row: contact-layout must be \"line\", \"stacked-right\" or \"two-lines\"")
+  assert(contact-layout == "line" or type(contact) == array,
+    message: "header-two-row: contact-layout \"stacked-right\" / \"two-lines\" needs `contact` as an array of items")
+  assert(contact-layout == "line" or (contact-align == "right" and align == "top"),
+    message: "header-two-row: contact-layout \"stacked-right\" / \"two-lines\" sets its own alignment (leave contact-align and align at their defaults)")
   // auto: the state is left alone, but the style in effect is still recorded (<vitae-axis>)
   if contact-style != auto { set-contact-style(contact-style) } else { context note-axis("contact-style", contact-style-state.get()) }
+  if contact-sep-style != auto { set-contact-sep-style(contact-sep-style) }
+  assert(contact-layout == "line" or contact.len() > 0, message: "header-two-row: no contact items")
   note-axis("contact-align", contact-align)
-  header-two-row-body(name, title, contact, row-gutter, cap, gutter, align, contact-align)
+  if contact-layout != "line" { note-axis("contact-layout", contact-layout) }
+  let items = if type(contact) == array { contact } else { () }
+  let blk = if type(contact) == array and contact-layout == "line" { context contact.join(contact-sep(gutter)) } else { contact }
+  header-two-row-body(name, title, blk, row-gutter, cap, gutter, align, contact-align, layout-kind: contact-layout, items: items)
 }
 
 // photo — a header photo, cropped to a box. Vector/raster image, emits no
@@ -138,7 +210,6 @@
 // the baseline whatever the height of the icon or glyph beside it.
 #let contact-mark = box(width: 0pt, height: 0pt, context [#metadata((kind: "contact", text: "", page: here().position().page,
   x: here().position().x.pt(), y: here().position().y.pt())) <vitae-contact>])
-#let contact-rows(n) = [#metadata((kind: "contact-rows", rows: n)) <vitae-contact-rows>]
 #let nb-item(tag, mark, value) = {
   if mark == none { box[#tag#value] }
   else if mark == ghost { box[#tag#box(width: 0pt, height: 7.4pt, baseline: 1.4pt)#value] }
@@ -342,14 +413,19 @@
 //                  text's x-height middle (`lift`, in em above the baseline). Saves the rule line's height; verify counts
 //                  a rule that starts on the heading line to the right of the text as the boundary device.
 //         none     no rule (whitespace only; verify FAILs a page with no device at all).
-#let section(t, body, rule: "above", stroke: 0.6pt + luma(190), title-st: it => text(weight: "bold", it),
+#let section(t, body, rule: "above", stroke: auto, title-st: auto,
              mark: none, mark-gap: 7pt, lift: 0.30em, inline-gap: 8pt, above: 16.5pt, above-gap: 4pt, below: 8pt,
              rhythm: 1.0, airy: false) = {
   assert(rule in ("above", "inline", none), message: "section: rule is \"above\", \"inline\" or none")
+  // stroke / title-st auto: the lib default, or the colour the accent role gives the rule / heading (`set-accent-role`)
+  let stroke-of() = if stroke != auto { stroke } else {
+    let c = accent-auto("rule"); if c == none { 0.6pt + luma(190) } else { 0.6pt + c } }
+  let title = if title-st != auto { title-st(t) } else {
+    context { let c = accent-auto("heading"); if c == none { text(weight: "bold", t) } else { text(weight: "bold", fill: c, t) } } }
   block(breakable: false, above: above * rhythm * if airy { 1.25 } else { 1 }, below: 0pt)[
-    #if rule == "above" { line(length: 100%, stroke: stroke); v(above-gap * rhythm) }
-    #if mark != none { mark; h(mark-gap) }#title-st(t)#if rule == "inline" {
-      h(inline-gap); box(width: 1fr, height: 0pt, baseline: -lift, line(length: 100%, stroke: stroke))
+    #if rule == "above" { context line(length: 100%, stroke: stroke-of()); v(above-gap * rhythm) }
+    #if mark != none { mark; h(mark-gap) }#title#if rule == "inline" {
+      h(inline-gap); box(width: 1fr, height: 0pt, baseline: -lift, context line(length: 100%, stroke: stroke-of()))
     }
     #v(below * rhythm)
     #block(above: 0pt, below: 0pt, width: 100%, body)
@@ -410,9 +486,9 @@
 // order and the grid stay here. Defaults reproduce the neutral entry.
 #let entry(role, org, dates, note,
            role-st: it => text(size: 11pt, weight: "bold", it),
-           date-st: it => text(size: 9pt, weight: "bold", it),
-           org-st: it => text(weight: "semibold", it),
-           note-st: it => it,
+           date-st: auto,
+           org-st: auto,
+           note-st: auto,
            sep: [ — ], meta-size: 9pt, gap: 1.5pt,
            above: auto, lift: 0.1em, below: 5.5pt, rhythm: 1.0, expected: false,
            // date-inline: true forces the inline date (one consistent date style per document; inline is the extractor-safe form)
@@ -420,10 +496,33 @@
            // date-place: auto (DEFAULT: the document state, `set-date-place`, itself "right" by default), "right" (the
            // automatic right-flush / inline rule below) or "inline": the date always sits on the HEAD line after the
            // role (same as `date-inline: true`; no right-flush column). Reading order: role, date, org.
-           date-place: auto) = context {
-  assert(date-place == auto or date-place in ("right", "inline"),
-    message: "entry: date-place must be auto, \"right\" or \"inline\"")
+           date-place: auto,
+           // OPT-IN LAYOUTS (every default below is today's rendering):
+           // date-place "above": the date range on its own small letter-spaced line ABOVE the first line;
+           // date-place "gutter": the dates in a left column of `gutter-width`, right-aligned, the lines and `body` in the
+           // right column (a long date wraps inside the gutter). Reading order: date, then the lines.
+           // entry-order "org-first": the org/employer line (with the date, when date-place is right or inline) first,
+           // the role in the second line. role-first is the default.
+           // meta-style: how the org/note line looks when the caller passes no org-st / note-st: "family" (DEFAULT: the
+           // lib's own), "muted" (grey), "italic" (body colour, italic) or "plain" (body colour, roman).
+           // body: content set after the lines (in the right column with "gutter"); none = the caller sets it after.
+           entry-order: "role-first", meta-style: "family", gutter-width: 2.6cm, body: none) = context {
+  assert(date-place == auto or date-place in ("right", "inline", "above", "gutter"),
+    message: "entry: date-place must be auto, \"right\", \"inline\", \"above\" or \"gutter\"")
+  assert(entry-order in ("role-first", "org-first"), message: "entry: entry-order must be \"role-first\" or \"org-first\"")
+  assert(meta-style in ("family", "muted", "italic", "plain"),
+    message: "entry: meta-style must be \"family\", \"muted\", \"italic\" or \"plain\"")
   let date-place = if date-place == auto { date-place-state.get() } else { date-place }
+  // style defaults: the lib's own, the accent role's date colour (once `set-accent-role` was called), `meta-style`'s grey /
+  // italic / roman for the org and note lines; a function the caller passes always wins
+  let date-st = if date-st != auto { date-st } else {
+    let c = accent-auto("date")
+    if c == none { it => text(size: 9pt, weight: "bold", it) } else { it => text(size: 9pt, weight: "bold", fill: c, it) } }
+  let meta(weight) = if meta-style == "muted" { it => text(weight: weight, fill: luma(110), it) }
+    else if meta-style == "italic" { it => text(weight: weight, style: "italic", it) }
+    else { it => text(weight: weight, style: "normal", it) }
+  let org-st = if org-st != auto { org-st } else if meta-style == "family" { it => text(weight: "semibold", it) } else { meta("semibold") }
+  let note-st = if note-st != auto { note-st } else if meta-style == "family" { it => it } else { meta("regular") }
   // `rhythm` (the family's `#let rhythm`) stretches the inter-block gaps of the entry (`above`,
   // `below`); `gap` and `lift` are font clearances inside it and stay as given.
   let below = below * rhythm
@@ -492,7 +591,61 @@
     #text(size: meta-size)[#if has-line { part-mark("org", line) }#line]
   ]
   note-axis("date-place", date-place)
-  if not workday { plain } else {
+  if entry-order != "role-first" { note-axis("entry-order", entry-order) }
+  if meta-style != "family" { note-axis("meta-style", meta-style) }
+  // The opt-in layouts. The date's mark is flagged `inline` (verify then reads the date by position, whatever the
+  // column) and the entry's head mark comes FIRST, in the first cell, so the date is emitted before every line of text.
+  // org-first emits no `org` mark (the org line is the first line, there is nothing under the date to anchor).
+  let alt = date-place in ("above", "gutter") or (entry-order == "org-first" and has-line)
+  let alt-block = {
+    let org-first = entry-order == "org-first" and has-line
+    let hm = head-mark("entry", role, org: org, dated: dated, expected: expected, dates: dates)
+    let dm = if dated { part-mark("date", date-st(dates), extra: (inline: true)) } else { [] }
+    let date-c = date-st(dates)
+    // gutter: the date's mark spans the whole gutter cell (placed at its left edge), so a date wrapped over several
+    // lines is measured as one box and never reaches into the right column
+    let dm-gutter = if dated { part-mark("date", box(width: gutter-width, date-c), extra: (inline: true)) } else { [] }
+    let org-line = text(size: meta-size, line)
+    let org-mk = if org-first { [] } else { part-mark("org", line) }
+    let role-line = role-st(role)
+    let first = if org-first { org-line } else { role-line }
+    let second = if org-first { role-line } else { [#org-mk#org-line] }
+    let between = v(clr + gap)
+    let lines = if not has-line { role-line } else { [#first#between#second] }
+    if date-place == "gutter" {
+      // baseline of the date on the first line's baseline (the first line is the role, or the org line when org-first)
+      let cap(st) = measure(st(text(bottom-edge: "baseline")[H])).height
+      let dy = if org-first { measure(text(size: meta-size, bottom-edge: "baseline")[H]).height } else { cap(role-st) } - cap(date-st)
+      block(above: ab, below: below, sticky: true,
+        grid(columns: (gutter-width, 1fr), column-gutter: 10pt, align: (right + top, left + top),
+          [#hm#place(top + left, dm-gutter)#move(dy: if dy > 0pt { dy } else { 0pt }, date-c)],
+          { lines; if body != none { body } }))
+    } else if date-place == "above" {
+      block(above: ab, below: below, sticky: true)[
+        #hm#dm#if dated { text(size: meta-size, tracking: 0.08em, date-c); v(gap + 1pt) }
+        #lines
+        #if body != none { body }
+      ]
+    } else {
+      // org-first, date right or inline: the org line (+ note) and the date share the FIRST line. Right-flushed only
+      // when measured to stay in reading order (the DATE ANCHOR rule above): the org line fits left of the date AND the
+      // role line below runs under it; anything else sets the date inline after the org line.
+      let inline-row = [#hm#org-line#if dated [#text(size: meta-size)[#if sc != none [~#sc~] else [~]]#box[#dm#date-c]]]
+      let right-row = grid(columns: (1fr, auto), align: (left + bottom, right + bottom), [#hm#org-line], [#dm#date-c])
+      block(above: ab, below: below, sticky: true)[
+        #if date-place == "inline" or not dated { inline-row } else { layout(size => context {
+          let dw = measure(date-c).width
+          let lw = measure(org-line).width
+          let rw = measure(role-line).width
+          if lw + dw + 8pt <= size.width and rw >= size.width - dw + 0.5pt and rw <= size.width { right-row } else { inline-row }
+        }) }
+        #v(clr + gap)
+        #role-line
+        #if body != none { body }
+      ]
+    }
+  }
+  if not workday { if alt { alt-block } else if body != none { plain; body } else { plain } } else {
     // Workday parse-only copy: one field per line, Employer / Title / Dates
     // (education: School / Degree / Dates), then the descriptor line.
     // Volunteer/involvement/projects sections keep the plain entry.
@@ -598,15 +751,19 @@
 // shape); left at `none` it stays a bare row: block spacing, with the gap ABOVE it
 // max(par.spacing, 1.4 x leading) so wrapped rows stay visibly apart (verify: PROX_HIER).
 #let srow(label, items, hang: 0pt, brk: false, brk-gap: none, above: none, lift: 0pt,
-          below: none) = {
+          below: none, label-fill: none) = {
+  // label-fill: none (DEFAULT: the label is the family's already-styled content) or auto: the colour the accent role
+  // gives a label (`set-accent-role`); the label text, and so the emission, is unchanged
+  let label0 = label
+  let label = if label-fill == auto { context { let c = accent-auto("label"); if c == none { label } else { text(fill: c, label) } } } else { label }
   let row = if brk and brk-gap != none {
     // two-line row set as two lines of one block: the label line sits
     // `brk-gap` over its items (tighter than the leading), so the label reads
     // as the head of ITS items, not as the tail of the row above. Same
     // emission order as the one-paragraph form: label, then items.
-    block[#set par(spacing: 0pt); #par[#head-mark("skill", label)#label]#v(brk-gap)#par(hanging-indent: hang, items)]
+    block[#set par(spacing: 0pt); #par[#head-mark("skill", label0)#label]#v(brk-gap)#par(hanging-indent: hang, items)]
   } else {
-    let body = if brk { [#head-mark("skill", label)#label \ #items] } else { [#head-mark("skill", label)#label #items] }
+    let body = if brk { [#head-mark("skill", label0)#label \ #items] } else { [#head-mark("skill", label0)#label #items] }
     par(hanging-indent: hang, body)
   }
   if above == none and below == none {
@@ -914,7 +1071,7 @@
   ).at(kind)
   let (iw, ih) = marker-ink.at(key, default: fallback)
   let (iw, ih) = (iw.to-absolute(), ih.to-absolute())
-  let fill = if fill == auto { text.fill } else { fill }
+  let fill = if fill != auto { fill } else { let c = accent-auto("bullet"); if c == none { text.fill } else { c } }
   // circle and bar are centred on the ink centre of the reference glyph "•": its top is `asc` (top bound) and its
   // ink height is the measured `dot` entry (Typst cannot measure a bottom bound above the baseline); the other kinds
   // keep their top-aligned ink.
