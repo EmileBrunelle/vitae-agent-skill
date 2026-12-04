@@ -40,14 +40,18 @@
 // inline punctuation, not furniture. Never under the heading, never full width
 // (a rule spanning the measure beside every title reads as word-processor
 // furniture; measured and rejected).
-#let section(t, body, airy: false) = block(breakable: false,
-  above: if airy { 31pt * rhythm } else { 26pt * rhythm }, below: 0pt)[
-  #text(font: dispf, size: 12.5pt, weight: "bold", fill: dark)[#t]
+#let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
+#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+  lib-section(t, body,
+    above: if airy { 31pt } else { 26pt }, below: 9pt, rhythm: rhythm, accent: accent,
+    title-st: it => text(font: dispf, size: 12.5pt, weight: "bold", fill: dark, it),
+    boundary: boundary, heading-case: heading-case, heading-place: heading-place,
+    device: (title, acc, ht) => [
+  #text(font: dispf, size: 12.5pt, weight: "bold", fill: dark)[#title]
   #h(7pt)
-  #box(baseline: -3pt, line(length: 34pt, stroke: 2pt + accent))
-  #v(9pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
+  #box(baseline: -3pt, line(length: 34pt, stroke: 2pt + acc))
+])
+}
 
 // dates right-flush; the organization line under the entry anchors the date in
 // the extraction (ats.md, orphaned-date trap). Organizations carry the accent.
