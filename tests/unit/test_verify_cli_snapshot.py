@@ -7,14 +7,12 @@ are the ones the argparse rewrite changes on purpose: unknown arguments and ever
 """
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 import pytest
@@ -24,7 +22,7 @@ SNAPSHOT = Path(__file__).with_name("verify_cli_snapshot.json")
 T = "{T}"
 CV = f"{T}/resume.typ"
 PDF = f"{T}/resume.pdf"
-CVR = "{ROOT}/templates/resume.typ"   # the shipped template itself: --allow-placeholders is refused on any other path
+CVR = "{ROOT}/templates/resume.typ"   # a template of the skill copy: --allow-placeholders is refused on any other path
 
 # (name, args, needs the template fonts)
 CASES: list[tuple[str, list[str], bool]] = [
@@ -96,9 +94,19 @@ CASES: list[tuple[str, list[str], bool]] = [
 ]
 
 
-def _scratch(tmp: Path) -> Path:
+def _scratch(tmp: Path) -> tuple[Path, Path]:
+    """(work, skill): `skill` is a throw-away copy of scripts/ + templates/ in tmp, so the gate's PDF never lands in the
+    source tree; {ROOT} in the cases and the snapshot stands for it."""
+    skill = tmp / "skill"
+    shutil.copytree(ROOT / "scripts", skill / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(ROOT / "templates", skill / "templates", ignore=shutil.ignore_patterns("*.pdf", "*.png", "__pycache__"))
+    shutil.copy(ROOT / "SKILL.md", skill / "SKILL.md")   # the version the --json output carries
     work = tmp / "w"
-    shutil.copytree(ROOT / "templates", work)
+    shutil.copytree(ROOT / "templates", work, ignore=shutil.ignore_patterns("*.pdf", "*.png", "__pycache__"))
+    gate = subprocess.run([sys.executable, str(skill / "scripts" / "verify.py"), str(skill / "templates" / "resume.typ"), "1",
+                           "--allow-placeholders"], capture_output=True, text=True, check=False, cwd=work, timeout=300)
+    assert (skill / "templates" / "resume.pdf").exists(), gate.stdout + gate.stderr
+    shutil.copy(skill / "templates" / "resume.pdf", work / "resume.pdf")   # the PDF the text / render / gates cases read
     (work / "facts.txt").write_text("Founded in 2020.\n", encoding="utf-8")
     only = work / "only"
     only.mkdir()
@@ -108,24 +116,24 @@ def _scratch(tmp: Path) -> Path:
     shutil.copy(work / "resume.typ", work / "tune2.typ")
     shutil.copy(work / "resume.typ", work / "tune3.typ")
     (only / "lib.typ").write_text((work / "lib.typ").read_text(encoding="utf-8"), encoding="utf-8")
-    return work
+    return work, skill
 
 
-def _norm(text: str, work: Path) -> str:
-    text = text.replace(str(work), T).replace(str(ROOT), "{ROOT}")
+def _norm(text: str, work: Path, skill: Path) -> str:
+    text = text.replace(str(work), T).replace(str(skill), "{ROOT}").replace(str(ROOT), "{ROOT}")
     return re.sub(r"/tmp/vitae-render-\w+|/tmp/[^\s]*vitae-render-\w+", "{RENDER}", text)
 
 
-def _run(args: list[str], work: Path) -> dict[str, object]:
-    argv = [a.replace(T, str(work)).replace("{ROOT}", str(ROOT)) for a in args]
+def _run(args: list[str], work: Path, skill: Path) -> dict[str, object]:
+    argv = [a.replace(T, str(work)).replace("{ROOT}", str(skill)) for a in args]
     env = {**os.environ, "PYTHONHASHSEED": "0"}
-    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "verify.py"), *argv], capture_output=True, text=True,
+    r = subprocess.run([sys.executable, str(skill / "scripts" / "verify.py"), *argv], capture_output=True, text=True,
                        check=False, cwd=work, env=env, timeout=300)
-    return {"code": r.returncode, "stdout": _norm(r.stdout, work), "stderr": _norm(r.stderr, work)}
+    return {"code": r.returncode, "stdout": _norm(r.stdout, work, skill), "stderr": _norm(r.stderr, work, skill)}
 
 
 @pytest.fixture(scope="module")
-def scratch(tmp_path_factory: pytest.TempPathFactory) -> Path:
+def scratch(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     return _scratch(tmp_path_factory.mktemp("snap"))
 
 
@@ -133,12 +141,7 @@ def scratch(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def test_verify_cli_snapshot(name, args, fonts, scratch, request):
     if fonts:
         request.getfixturevalue("template_fonts")
-    if CVR in args:         # the gate writes its PDF next to the shipped template: one run at a time across xdist workers
-        with open(Path(tempfile.gettempdir()) / "vitae-snapshot-templates.lock", "w") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            got = _run(args, scratch)
-    else:
-        got = _run(args, scratch)
+    got = _run(args, *scratch)
     if os.environ.get("UPDATE_SNAPSHOT"):
         data = json.loads(SNAPSHOT.read_text(encoding="utf-8")) if SNAPSHOT.exists() else {}
         data[name] = got
