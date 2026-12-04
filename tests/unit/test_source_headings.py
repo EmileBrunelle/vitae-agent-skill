@@ -301,12 +301,21 @@ def test_numbered_heading_on_two_lines(opening, fails):
     assert any(f for f, _ in out) is fails
 
 
-@pytest.mark.parametrize("opening", ["6 Languages", "6. Languages", "VI Languages", "6) Languages"])
+@pytest.mark.parametrize("opening", ["6 Languages", "6. Languages", "VI Languages", "6) Languages", "IV. Languages",
+                                     "xii Languages", "XX. Languages", "6 \u2013 Languages"])
 def test_no_split_accepts_a_numbered_heading_on_one_line(opening):
     assert not is_fail('#section("Experience")[x]\n#section("Languages")[y]', f"{opening}\nx")
 
 
-@pytest.mark.parametrize("opening", ["3 years of Python", "6 Skills", "VI years later", "6", "Our Languages", "Mix Languages"])
+@pytest.mark.parametrize("opening", ["3 years of Python", "6 Skills", "VI years later", "6", "Our Languages", "Mix Languages",
+                                     "mid Languages", "civic. Languages", "MVC Languages", "dim Languages", "XXI Languages"])
 def test_no_split_fails_a_body_line_starting_with_a_number(opening):
     """Guard of the test above: a leading number alone does not make a heading."""
     assert is_fail('#section("Experience")[x]\n#section("Languages")[y]', f"{opening}\nx")
+
+
+@pytest.mark.parametrize("orphan", ["mid", "civic.", "dim", "MVC", "12."])
+def test_a_split_whose_orphan_line_looks_like_a_numeral_still_fails(orphan):
+    """The real defect: page 2 opens on the tail of a section ("mid", "civic.", "MVC"), then the next heading."""
+    out = check_no_split(_NUM_SRC, ["Experience\nbody", f"{orphan}\nLanguages\nFrench"])
+    assert any(f for f, _ in out) is (orphan != "12.")      # "12." is a real numeral: a numbered heading

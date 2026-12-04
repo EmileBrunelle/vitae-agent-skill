@@ -773,6 +773,21 @@ class TestCheckDateAdjacency:
         fails, _, _ = adj([h, d], [side, date, role_first, last])      # the role's own word after the date: still a FAIL
         assert any("read in the middle of its role" in f for f in fails)
 
+    def test_inline_date_at_the_start_of_a_wrapped_roles_second_line_catches_a_misorder(self):
+        d: Mark = {**D, "x": 10.0, "y": 20.0, "inline": True}
+        first, second, third = WB(10, 0, 40, 10, "Senior"), WB(45, 0, 70, 10, "Staff"), WB(75, 0, 100, 10, "Engineer")
+        date = WB(10, 20, 40, 30, "2020")
+        fails, _, _ = adj([H, d], [first, date, second, third])     # date read inside line 1, left of its later words
+        assert any("read in the middle of its role" in f and 'before "Engineer"' in f for f in fails)
+        fails, _, _ = adj([H, d], [first, second, third, date])     # date after the whole role: fine
+        assert fails == []
+
+    def test_right_flushed_date_still_ignores_role_words_right_of_it(self):
+        h: Mark = {**H, "text": "Senior Dev"}
+        words = [WB(10, 0, 40, 10, "Senior"), WB(45, 0, 70, 10, "Dev"), DATE, WB(240, 0, 270, 10, "Side")]
+        fails, _, _ = adj([h, D], words)
+        assert fails == []                                          # words right of a right-flushed date are another column
+
     def test_date_read_after_the_next_entry_starts_fails(self):
         h2: Mark = {**H, "text": "Ops", "y": 50.0}
         words = [DEV, ACME, WB(10, 50, 30, 60, "Ops"), DATE]
