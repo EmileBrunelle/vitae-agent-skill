@@ -42,8 +42,7 @@ class FakeFonts:
 
 
 API = types.ModuleType("typst")
-API.Compiler = FakeCompiler   # type: ignore[attr-defined]
-API.Fonts = FakeFonts         # type: ignore[attr-defined]
+vars(API).update(Compiler=FakeCompiler, Fonts=FakeFonts)
 
 
 @pytest.fixture
