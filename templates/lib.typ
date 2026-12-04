@@ -164,6 +164,7 @@
 #let header-two-row(name, title, contact, row-gutter: 6pt, cap: 55%, gutter: 14pt, align: "top",
                     contact-align: "right", contact-style: auto, contact-sep-style: auto, contact-layout: "line") = {
   assert(contact-align in ("right", "left"), message: "header-two-row: contact-align must be \"right\" or \"left\"")
+  assert(contact-align == "right" or align == "top", message: "header-two-row: contact-align \"left\" needs align \"top\"")
   assert(contact-style == auto or contact-style in ("icons", "text"),
     message: "header-two-row: contact-style must be auto, \"icons\" or \"text\"")
   assert(contact-sep-style == auto or contact-sep-style in ("dot", "pipe", "space"),
