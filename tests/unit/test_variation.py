@@ -377,3 +377,18 @@ def test_cli_text_json_and_unknown_family(capsys: pytest.CaptureFixture[str]) ->
     with pytest.raises(SystemExit) as e:
         variation.main(["--seed", "x", "--family", "nope"])
     assert e.value.code == 2
+
+
+EVERY_VALUE = [(axis, value) for axis, values in OPTIONS.items() for value in values]
+
+
+@pytest.mark.parametrize(("axis", "value"), EVERY_VALUE, ids=[f"{a}={v}" for a, v in EVERY_VALUE])
+def test_every_drawable_value_compiles_through_lib_and_is_reported(tmp_path: Path, axis: str, value: str) -> None:
+    """Deterministic and never skipped (typst-py compiles and queries): the `lib_code` line of EVERY value of EVERY drawn
+    axis is compiled through templates/lib.typ, so a renamed or mistyped setter fails, whatever the seed would draw.
+    The value then comes back in the `<vitae-axis>` metadata (the axes that carry no value there are only compiled)."""
+    picks = {"v": "3", "seed": "abc", axis: value} | ({"skills-form": "run"} if value == "in-skills" else {})
+    assert axis in lib_code(picks, None, ["Jan 2023 – Present"])
+    got = metadata_of(tmp_path, build_cv(picks, None))
+    if SILENT.get(axis) != value or axis in ("boundary", "meta-style"):   # a lib default of page-frame / the header reports nothing
+        assert (axis, value) in got, (axis, value, sorted(got))
