@@ -38,13 +38,8 @@ Hidden-text detection is the shared check_hidden_text gate.
 from __future__ import annotations
 
 import argparse
-import os
 import shutil
 import sys
-from typing import TYPE_CHECKING, NoReturn
-
-if TYPE_CHECKING:
-    from _typeshed import SupportsWrite
 
 from vitae.core import limits, proc, profiling
 from vitae.core.env import preflight
@@ -53,28 +48,12 @@ from vitae.verify.academic.gate import run_gate
 from vitae.verify.review_record import asked_report_lines, check_review_record, layout_report_line, visual_report_line
 
 
-class _UsageParser(argparse.ArgumentParser):
-    """Any usage error prints the old hand-written usage text and exits 2."""
-
-    def print_help(self, file: SupportsWrite[str] | None = None) -> None:
-        print(_usage(), file=file or sys.stdout)
-
-    def error(self, message: str) -> NoReturn:
-        print(_usage(), file=sys.stderr)
-        sys.exit(2)
-
-
-def _usage() -> str:
-    prog = os.path.basename(sys.argv[0])
-    return (f"usage: {prog} cv.typ data.toml [--rebuild]\n"
-            f"       {prog} --doctor")
-
-
 def main() -> None:
-    ap = _UsageParser(usage=_usage()[len("usage: "):], allow_abbrev=False)
-    ap.add_argument("--doctor", action="store_true")
-    ap.add_argument("--rebuild", action="store_true")
-    ap.add_argument("paths", nargs="*")
+    ap = argparse.ArgumentParser(description="Five binary gates for an academic CV: the TOML data file against the rendered PDF.",
+                                 epilog="a positional starting with '-' needs '--' before it", allow_abbrev=False)
+    ap.add_argument("--doctor", action="store_true", help="only check the dependencies (no files needed)")
+    ap.add_argument("--rebuild", action="store_true", help="skip the review-record check (the candidate's own rebuild.py)")
+    ap.add_argument("paths", nargs="*", metavar="cv.typ data.toml", help="the CV source and its TOML data file")
     args = ap.parse_intermixed_args()
     rebuild = args.rebuild
 

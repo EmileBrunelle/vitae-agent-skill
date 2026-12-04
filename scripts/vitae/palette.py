@@ -44,7 +44,6 @@ from __future__ import annotations
 import argparse
 import colorsys
 import hashlib
-import sys
 from typing import TYPE_CHECKING, TypeAlias, TypedDict
 
 from vitae.core.colour import contrast_from_lum
@@ -357,8 +356,8 @@ def report(p: Palette) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    ap.add_argument("--family")
-    ap.add_argument("--seed")
+    ap.add_argument("--family", help="the chosen family (with --seed: required to draw a palette)")
+    ap.add_argument("--seed", help="the candidate's full name (with --family: required to draw a palette)")
     add_audacity_arg(ap)
     ap.add_argument("--hue", type=int, help="fix hue A in degrees (the `vary` draw); S and L stay drawn within the dial")
     ap.add_argument("--typst", action="store_true", help="print the #let block")
@@ -373,4 +372,4 @@ def main() -> None:
         p = build(a.family, a.seed, audacity, a.hue)
         print(typst(p) if a.typst else report(p))
     else:
-        sys.exit(__doc__)
+        ap.error("--family and --seed are both required")

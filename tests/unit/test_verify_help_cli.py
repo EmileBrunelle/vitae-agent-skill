@@ -62,7 +62,7 @@ def test_help_after_double_dash_is_a_positional(script, tmp_path):
 def test_letter_help_last_does_not_run_the_gate(tmp_path):
     r = subprocess.run([sys.executable, str(ROOT / "scripts" / "verify_letter.py"), "x.typ", "Acme", "-h"],
                        capture_output=True, text=True, check=False, cwd=tmp_path)
-    assert r.returncode == 0 and r.stdout.count("\n") == 1 and "FAIL" not in r.stdout + r.stderr
+    assert r.returncode == 0 and r.stdout.startswith("usage:") and "FAIL" not in r.stdout + r.stderr
 
 
 @pytest.mark.parametrize("script", ["measure_fill.py", "harvest_icons.py", "pick_design.py", "vary.py", "gen_palette.py", *SCRIPTS])

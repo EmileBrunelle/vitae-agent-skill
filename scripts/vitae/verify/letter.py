@@ -28,10 +28,6 @@ import argparse
 import os
 import sys
 import tempfile
-from typing import TYPE_CHECKING, NoReturn
-
-if TYPE_CHECKING:
-    from _typeshed import SupportsWrite
 
 from vitae.core import limits, proc
 from vitae.core.env import preflight
@@ -100,30 +96,14 @@ def check_letter(typ: str, employer: str, job_title: str,
     return not fail, msgs
 
 
-class _UsageParser(argparse.ArgumentParser):
-    """Any usage error prints the old hand-written usage text and exits 2."""
-
-    def print_help(self, file: SupportsWrite[str] | None = None) -> None:
-        print(_usage(), file=file or sys.stdout)
-
-    def error(self, message: str) -> NoReturn:
-        print(_usage(), file=sys.stderr)
-        sys.exit(2)
-
-
-def _usage() -> str:
-    prog = os.path.basename(sys.argv[0])
-    return (f"usage: {prog} letter.typ EMPLOYER \"EXACT JOB TITLE\" [--allow-placeholders]")
-
-
 def main() -> None:
-    # -h/--help anywhere before a "--" prints the usage (argparse); a positional that
-    # starts with "-" needs "--" before it
-    ap = _UsageParser(usage=_usage()[len("usage: "):], allow_abbrev=False)
-    ap.add_argument("typ")
-    ap.add_argument("employer")
-    ap.add_argument("job_title")
-    ap.add_argument("--allow-placeholders", action="store_true")
+    ap = argparse.ArgumentParser(description="Two binary gates for a cover letter: one page; the employer and the exact job title in the text.",
+                                 epilog="a positional starting with '-' needs '--' before it", allow_abbrev=False)
+    ap.add_argument("typ", metavar="letter.typ", help="the cover letter source")
+    ap.add_argument("employer", metavar="EMPLOYER", help="the employer name, as it must appear in the letter")
+    ap.add_argument("job_title", metavar="JOB_TITLE", help="the exact job title, as it must appear in the letter")
+    ap.add_argument("--allow-placeholders", action="store_true",
+                    help="skip the template-sample check (the shipped templates/letter.typ only)")
     parsed = ap.parse_args()
     typ, employer, job_title = parsed.typ, parsed.employer, parsed.job_title
     allow_placeholders = parsed.allow_placeholders

@@ -21,10 +21,6 @@ import sys
 import tempfile
 from collections import Counter
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, NoReturn
-
-if TYPE_CHECKING:
-    from _typeshed import SupportsWrite
 
 from vitae.core import limits, proc
 from vitae.core.base import Mark
@@ -118,22 +114,10 @@ def check_guide(typ: str) -> tuple[bool, list[tuple[bool, str]]]:
     return True, [(False, f"no orphan heading across {len(pages)} page(s), {len(headings)} heading(s)")]
 
 
-class _UsageParser(argparse.ArgumentParser):
-    def print_help(self, file: SupportsWrite[str] | None = None) -> None:
-        print(_usage(), file=file or sys.stdout)
-
-    def error(self, message: str) -> NoReturn:
-        print(_usage(), file=sys.stderr)
-        sys.exit(2)
-
-
-def _usage() -> str:
-    return f"usage: {os.path.basename(sys.argv[0])} guide.typ"
-
-
 def main() -> None:
-    ap = _UsageParser(usage=_usage()[len("usage: "):], allow_abbrev=False)
-    ap.add_argument("typ")
+    ap = argparse.ArgumentParser(description="One binary gate for the companion guide: no orphan heading.",
+                                 epilog="a positional starting with '-' needs '--' before it", allow_abbrev=False)
+    ap.add_argument("typ", metavar="guide.typ", help="the guide source")
     typ = ap.parse_args().typ
     limits.check_size(typ, limits.MAX_TYP_BYTES)
     ok, msgs = proc.guarded(lambda: check_guide(typ))
