@@ -47,7 +47,7 @@
 // anywhere in the document. This is the only family on a centred axis, and the
 // only one whose section titles are centred.
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
-#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+#let section(t, body, airy: false, boundary: auto, heading-case: "normal", heading-place: "above") = {
   lib-section(t, body,
     above: if airy { 20pt } else { 15pt }, below: 11pt, rhythm: rhythm, accent: accent,
     title-st: it => text(font: dispf, size: 12.1pt, weight: "semibold", fill: dark, it),

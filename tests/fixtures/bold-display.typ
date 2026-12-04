@@ -43,7 +43,7 @@
 
 // device: oversized dark title over a heavy accent underline as wide as the title
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
-#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+#let section(t, body, airy: false, boundary: auto, heading-case: "normal", heading-place: "above") = {
   lib-section(t, body,
     above: if airy { 21.5pt } else { 16.5pt }, below: 10.5pt, rhythm: rhythm, accent: accent2,
     title-st: it => text(font: dispf, size: 13pt, weight: "bold", fill: dark, upper(it)),

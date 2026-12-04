@@ -73,5 +73,5 @@ def test_an_explicit_section_boundary_stays_a_per_section_override(tmp_path: Pat
 def test_an_invalid_boundary_value_asserts(tmp_path: Path) -> None:
     src, _ = build(tmp_path / "bad", "color-band", '#set-boundary("wavy")\n', "early")
     res = subprocess.run(["typst", "compile", "--root", str(tmp_path / "bad"), str(src), str(tmp_path / "o.pdf")],
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, check=False)
     assert res.returncode != 0 and "boundary is one of" in res.stderr

@@ -64,7 +64,7 @@
 // inside a box resolves to the AVAILABLE width and silently reproduces the
 // banned full-width bar (same trap as `line(length: 100%)` — verified).
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
-#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+#let section(t, body, airy: false, boundary: auto, heading-case: "normal", heading-place: "above") = {
   lib-section(t, body,
     above: if airy { 26.5pt } else { 21.5pt }, below: 12.5pt, rhythm: rhythm, accent: accent,
     title-st: it => text(font: dispf, size: 12.1pt, weight: "bold", fill: dark, upper(it)),
