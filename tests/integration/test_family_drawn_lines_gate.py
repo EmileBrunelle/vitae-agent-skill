@@ -168,6 +168,13 @@ def blocks_of(text: str) -> tuple[str, list[str]]:
     return "".join(lines[:first]), out
 
 
+def title_of(block: str) -> str:
+    call = next(ln for ln in block.splitlines() if ln.startswith("#section("))
+    m = re.match(r'#section\("([^"]*)"', call)
+    assert m, call
+    return m.group(1)
+
+
 def swap_body(block: str, new: str) -> str:
     """The block with its content replaced: its `#section("..")[` line and its closing `]` stay (comments above stay)."""
     lines = block.splitlines(keepends=True)
@@ -185,7 +192,7 @@ def build(text: str, family: str, axis: str, value: str) -> tuple[str, str]:
     if axis in PREAMBLE:
         return text.replace(IMPORT, IMPORT + lines[axis] + "\n"), lines[axis]
     before, blocks = blocks_of(text)
-    titles = [re.match(r'#section\("([^"]*)"', next(ln for ln in b.splitlines() if ln.startswith("#section("))).group(1) for b in blocks]
+    titles = [title_of(b) for b in blocks]
     side_ix = [i for i, t in enumerate(titles) if t in SKILLS_TITLES or t == "Languages"]
     assert len(side_ix) == 2, titles
     for i in side_ix:
