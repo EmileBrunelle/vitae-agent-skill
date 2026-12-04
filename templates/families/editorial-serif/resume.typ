@@ -39,14 +39,18 @@
 #set par(justify: false, leading: 0.528em, spacing: 0.601em)
 
 // device: short heavy accent bar 20 a large serif title (magazine kicker rule)
-#let section(t, body, airy: false) = block(breakable: false,
-  above: if airy { 20pt * rhythm } else { 15pt * rhythm }, below: 0pt)[
-  #line(length: 46pt, stroke: 3.5pt + accent)
+#let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
+#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+  lib-section(t, body,
+    above: if airy { 20pt } else { 15pt }, below: 8pt, rhythm: rhythm, accent: accent,
+    title-st: it => text(font: dispf, size: 13pt, weight: "bold", fill: dark, it),
+    boundary: boundary, heading-case: heading-case, heading-place: heading-place,
+    device: (title, acc, h) => [
+  #line(length: 46pt, stroke: 3.5pt + acc)
   #v(3pt * rhythm)
-  #text(font: dispf, size: 13pt, weight: "bold", fill: dark)[#t]
-  #v(8pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
+  #text(font: dispf, size: 13pt, weight: "bold", fill: dark)[#title]
+])
+}
 
 // role in the display serif: the serif/sans jump does the hierarchy
 #let job(role, org, dates, note, expected: false) = entry(role, org, dates, note, expected: expected,
