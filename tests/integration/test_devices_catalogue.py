@@ -17,7 +17,8 @@ HEADERS = ("left-stacked", "two-row-right", "two-row-left", "centred", "masthead
 IGNORED = ("review", "fill", "pages:")   # review record, page fill and page count (a heading taller than humanist-quiet's may spill to 2 pages): not the device
 
 DEVICES = (ROOT / "references" / "design" / "devices.md").read_text(encoding="utf-8")
-SECTION_DEF = re.compile(r"^#let section\(.*?^\]\n", re.DOTALL | re.MULTILINE)
+# humanist-quiet's `section` is the thin wrapper over lib's: the alias line up to the first blank line
+SECTION_DEF = re.compile(r"^#let lib-section = section.*?\n(?=\n)", re.DOTALL | re.MULTILINE)
 HEADER_BLOCK = re.compile(r"^// header:.*?(?=^// ---------- Profile)", re.DOTALL | re.MULTILINE)
 HD_LETS = ('#let hd-title = [Target title — Degree]\n'
            '#let hd-contact = [#contact(none)[City, Region] #contact-sep(10pt) #contact(none)[(555) 555-0100] '

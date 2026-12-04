@@ -21,8 +21,8 @@ RHY = r"(?<![\w-])rhythm(?![\w-])"
 SCALED = re.compile(r"\*\s*" + RHY + "|" + RHY + r"\s*\*")
 ENTRY_CALL = re.compile(r"(?<![\w-])(?:entry|wd-entry)\(")
 PASSES_RHYTHM = re.compile(r"(?<![\w-])rhythm:\s*rhythm(?![\w-])")
-# Calls whose positional arguments are scaled by `rhythm:` inside lib.typ (entry multiplies above/below itself).
-SCALING_CALLS = ("entry", "wd-entry")
+# Calls whose above/below are scaled by `rhythm:` inside lib.typ (entry and lib's section multiply them themselves).
+SCALING_CALLS = ("entry", "wd-entry", "lib-section")
 # (file name, slot, expression) -> reason. Keep it empty unless a gap truly cannot be scaled.
 ALLOW: dict[tuple[str, str, str], str] = {}
 
