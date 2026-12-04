@@ -65,6 +65,41 @@ def test_a_title_really_too_close_in_a_two_column_page_still_fails(tmp_path: Pat
     assert section_ratio(tmp_path, columns=True, above=-8) < PROX_FAIL
 
 
+def left_sidebar_ratio(tmp_path: Path, main_title: bool, above: int = 16) -> float:
+    """Left sidebar (x=20) beside a main column (x=150): gap above / below "Profile", a title of the main column or,
+    with `main_title` False, of the sidebar; the other column has a taller line on the last line's baseline."""
+    mine = f"*Role One*\n\n#v({above}pt)\n*Profile*\n\nFirst item\n\nSecond item"
+    other = "#text(size: 16pt)[Skills]\nPython \\ Rust"
+    cells = f"[{other}], [{mine}]" if main_title else f"[{mine}], [{other}]"     # sidebar first, always
+    cols = "(110pt, 1fr)"
+    typ, pdf = compile_doc(tmp_path, HEAD + f"#grid(columns: {cols}, column-gutter: 30pt, {cells})\n"
+                           + "\n#v(60pt)\n*Skill*\n\nSomething\n")
+    wb = word_boxes(str(pdf), with_text=True)
+    assert wb is not None
+    word = {w: (b[0], b[1], b[2], b[3], w) for b, w in wb[0]}
+    heads: list[Mark] = [{"kind": "entry", "text": t, "org": "", "page": 1, "x": word[t.split()[0]][0],
+                          "y": word[t.split()[0]][1]} for t in ("Role One", "Skills")]
+    secs: list[Mark] = [{"text": "Profile", "page": 1, "y": word["Profile"][1]}]
+    detail: list[DetailRow] = []
+    check_group_proximity(str(typ), str(pdf), heads=heads, secs=secs, pages=[list(word.values())], detail=detail)
+    return next(r for r in detail if r["kind"] == "sec")["ratio"]
+
+
+@pytest.mark.parametrize("main_title", [True, False])
+def test_a_title_in_either_column_of_a_left_sidebar_page_ignores_the_other_column(
+        tmp_path: Path, liberation: None, main_title: bool) -> None:
+    (tmp_path / "one").mkdir()
+    (tmp_path / "two").mkdir()
+    alone = section_ratio(tmp_path / "one", columns=False)
+    assert left_sidebar_ratio(tmp_path / "two", main_title) == pytest.approx(alone, abs=0.01)
+
+
+@pytest.mark.parametrize("main_title", [True, False])
+def test_a_title_really_too_close_in_a_left_sidebar_page_still_fails(
+        tmp_path: Path, liberation: None, main_title: bool) -> None:
+    assert left_sidebar_ratio(tmp_path, main_title, above=-8) < PROX_FAIL
+
+
 def whitespace_only_page(tmp_path: Path, declare: bool, family: str | None = None) -> tuple[list[tuple[bool, str]], bool]:
     """check_whitespace on a page whose sections are separated by blank space alone (no rule, bar or mark), as the
     verify command calls it: the declaration is read from the compiled source, the family from its FAMILY line."""

@@ -402,6 +402,32 @@ class TestMeasureGroups:
         assert (s.before, s.after) == (7.0, 12.0)         # words 70pt apart on one line are one column: merged as ever
 
 
+    # a left-sidebar page: sidebar at x=10 with its own head, main column at x=300
+    def _left_sidebar(self, title_y, main_title):
+        """`main_title`: the measured title is the main column's, else the sidebar's. The other column has a taller
+        line on the baseline of the last line above the measured title."""
+        if main_title:
+            words = [line("A", 0, x=300), line("Last", 40, x=300), line("Side", 41, x=10, h=14),
+                     line("Profile", title_y, x=300), line("Item", title_y + 22, x=300), line("Skill", 200, x=10)]
+            return groups.measure_groups([head("A", 0, x=300), head("Skill", 200, x=10)],
+                                         [sec("Profile", title_y, x=300)], [words])[0]
+        words = [line("Skill", 0, x=10), line("Last", 40, x=10), line("Main", 41, x=300, h=14),
+                 line("Langs", title_y, x=10), line("Item", title_y + 22, x=10), line("A", 200, x=300)]
+        return groups.measure_groups([head("Skill", 0, x=10), head("A", 200, x=300)],
+                                     [sec("Langs", title_y, x=10)], [words])[0]
+
+    @pytest.mark.parametrize("main_title", [True, False])
+    def test_a_title_in_either_column_of_a_left_sidebar_page_ignores_the_other_column(self, main_title):
+        s = only_sec(self._left_sidebar(62, main_title))
+        assert (s.before, s.after, s.ratio) == (12.0, 12.0, 1.0)
+
+    @pytest.mark.parametrize("main_title", [True, False])
+    def test_a_title_really_too_close_in_a_left_sidebar_page_still_fails(self, main_title):
+        s = only_sec(self._left_sidebar(54, main_title))
+        assert (s.before, s.after) == (4.0, 12.0)
+        assert proximity._section_finding([s])[0] is Level.FAIL
+
+
 # ---------------------------------------------------------------- check_group_proximity
 
 def _two_lines_then_next(between, internal=10.0):
