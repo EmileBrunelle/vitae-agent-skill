@@ -13,6 +13,8 @@ from vitae.verify.gates import LAYOUT_GATES, make_context
 from vitae.verify.groups import typst_values
 from vitae.verify.variation import check_variation
 
+pytestmark = pytest.mark.markdown   # reads the family docs
+
 ROOT = Path(__file__).resolve().parents[2]
 NAMES = [f"Candidat{chr(65 + i % 26)}{i} Nom{chr(90 - i % 26)}{i * 7}" for i in range(50)]
 
@@ -24,7 +26,7 @@ def test_same_seed_same_picks() -> None:
 
 
 def test_every_option_of_every_axis_appears_and_seeds_differ() -> None:
-    picks = [draw(n, family="swiss-grid") for n in NAMES]   # a family that honours every axis
+    picks = [draw(n, family="keyline-corporate") for n in NAMES]   # a family that honours every axis
     for axis, options in AXES.items():
         assert {p[axis] for p in picks} == set(options), axis
     assert len({p["seed"] for p in picks}) == 50
@@ -78,6 +80,27 @@ def test_pins_match_the_families_own_files() -> None:
         assert (src.count("header-two-row") > 0) == ("left" in cells["contact-align"]), family
 
 
+# Accent role of each family doc (references/design/families/<f>.md, line 7): where the doc forbids coloured dates or
+# spends the accent elsewhere the date colour is pinned to ink; only keyline-corporate allows accent dates.
+DATE_COLOR = {
+    "avant-poster": ("accent2",), "color-band": ("accent2",), "gutter-rail": ("accent2",), "hard-edge": ("accent2",),
+    "mono-technical": ("accent2",), "keyline-corporate": ("accent", "ink"),
+    **dict.fromkeys(("bold-display", "clause-index", "editorial-serif", "engraved-card", "humanist-quiet",
+                     "margin-index", "quiet-luxury", "swiss-grid"), ("ink",)),
+}
+
+
+def test_date_color_per_family_follows_the_family_doc() -> None:
+    assert {f: c["date-color"] for f, c in FAMILY_AXES.items()} == DATE_COLOR
+    for family, allowed in DATE_COLOR.items():
+        doc = (ROOT / "references" / "design" / "families" / f"{family}.md").read_text(encoding="utf-8")
+        role = next(line for line in doc.splitlines() if line.startswith("- **Accent role**"))
+        if "accent" in allowed:
+            assert "dates" in role and "by default" in role, family   # the doc says accent dates are allowed
+        elif allowed == ("ink",):   # the doc forbids coloured dates or says the accent budget is spent elsewhere
+            assert any(k in role for k in ("stay", "No coloured text", "Everything else", "whole budget")), family
+
+
 def test_unknown_or_absent_family_is_conservative_and_unknown_errors() -> None:
     for n in NAMES:
         p = draw(n)
@@ -102,11 +125,13 @@ def test_snippet_for_every_axis_and_pick() -> None:
             assert all(v.strip() for v in sn.values())
     base = {"seed": "x", "date-place": "inline", "date-color": "ink", "contact-style": "text", "contact-align": "left"}
     sn = snippets(base, "swiss-grid")
-    assert sn["date-place"].startswith('date-place: "inline"')
-    assert 'fill: ink' in sn["date-color"] and 'weight: "bold"' in sn["date-color"]
-    assert sn["contact-style"].startswith('contact-style: "text"')
+    assert sn["date-place"].startswith('#set-date-place("inline")') and "date-place:" not in sn["date-place"].split("//")[0].replace("set-date-place", "")
+    free = snippets(base)["date-color"]   # no family: the date-st override
+    assert 'fill: ink' in free and 'weight: "bold"' in free
+    assert sn["contact-style"].startswith('#set-contact-style("text")')
     assert sn["contact-align"].startswith('contact-align: "left", align: "top"')
-    assert snippets(base, "quiet-luxury")["contact-style"].startswith('#set-contact-style("text")')
+    assert snippets(base, "quiet-luxury")["contact-style"] == sn["contact-style"] == snippets(base)["contact-style"]
+    assert "nothing to add" in snippets(base, "swiss-grid")["date-color"] and "date-st" in snippets(base)["date-color"]
     assert 'fill: accent,' in snippets({**base, "date-color": "accent"})["date-color"]
     assert "accent2" in snippets({**base, "date-color": "accent2"}, "hard-edge")["date-color"]
     assert snippets({**base, "date-place": "right"})["date-place"].startswith("//")
@@ -155,15 +180,24 @@ def test_verify_mismatch_warns_with_axis_values_and_snippet() -> None:
     res = check_variation(BANNER, _meta(**{"date-place": "right", "contact-style": "text", "contact-align": "left"}))
     warns = [m for lvl, m in res if lvl is Level.WARN]
     assert len(warns) == 1
-    assert "date-place" in warns[0] and "inline" in warns[0] and "right" in warns[0] and 'date-place: "inline"' in warns[0]
+    assert "date-place" in warns[0] and "inline" in warns[0] and "right" in warns[0] and '#set-date-place("inline")' in warns[0]
     assert all(lvl is not Level.FAIL for lvl, _ in res)
 
 
-def test_verify_any_applied_value_counts_and_missing_axis_depends_on_default() -> None:
-    # two entries, one inline: the banner value is among the applied values
-    assert all(lvl is Level.INFO for lvl, _ in check_variation(BANNER, [
+def test_verify_mixed_values_warn_even_when_the_banner_value_is_among_them() -> None:
+    # two entries, one inline: mixed, so WARN naming both values and the fix, never FAIL
+    res = check_variation(BANNER, [
         *_meta(**{"contact-style": "text", "contact-align": "left"}),
-        {"axis": "date-place", "value": "right"}, {"axis": "date-place", "value": "inline"}]))
+        {"axis": "date-place", "value": "right"}, {"axis": "date-place", "value": "inline"}])
+    warns = [m for lvl, m in res if lvl is Level.WARN]
+    assert len(warns) == 1 and "mixed date-place values (inline, right)" in warns[0] and "#set-date-place" in warns[0]
+    assert all(lvl is not Level.FAIL for lvl, _ in res)
+    mixed = check_variation(BANNER, [*_meta(**{"date-place": "inline", "contact-align": "left"}),
+                                     {"axis": "contact-style", "value": "icons"}, {"axis": "contact-style", "value": "text"}])
+    assert next(m for lvl, m in mixed if lvl is Level.WARN).startswith("variation: mixed contact-style values")
+
+
+def test_verify_missing_axis_depends_on_default() -> None:
     # axis without metadata, banner names a non-default value: WARN; names the default: fine
     res = check_variation(BANNER, _meta(**{"date-place": "inline"}))
     assert sorted(m.split()[3] for lvl, m in res if lvl is Level.WARN) == ["contact-align=left,", "contact-style=text,"]

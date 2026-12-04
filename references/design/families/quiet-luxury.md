@@ -4,7 +4,7 @@ The 2020s “quiet luxury” current: warmth instead of neutrality, quality sign
 
 - **Heading device**: the title (12.5pt **bold** `dark` — never lighter than the bold role line under it; the quiet comes from space, not ink), then a **short 34pt × 2pt accent tick** on its optical centre, in the accent — inline punctuation, not furniture. Measured and rejected on the way: a hairline running from the title out to the right margin, which reads as word-processor furniture beside every heading.
 - **Skills block**: the label is set in the **metadata gray** (`ink`), the items in `dark` — *colour*, not weight or a glyph, does the separating. No colon, no dash, no bullet.
-- **Accent role**: the organization names and the heading ticks. Nobody else puts the accent on the employers.
+- **Accent role**: the organization names and the heading ticks. Nobody else puts the accent on the employers. Dates stay `dark`/`ink`.
 - **Icons**: **line** style in the **metadata gray**, never the accent — the accent has its two jobs already; the platform marks follow, in the same gray.
 - **Header**: **contacts first** (a small gray letterhead line), then the name, then the role — the reverse of every other family's order. Photo slot = right cell of the header row.
 - **Type**: one warm humanist sans, generous but unshowy, display and body. Pool: `pick_design.py` FONTS `quiet-luxury`.

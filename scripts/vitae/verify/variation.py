@@ -44,6 +44,10 @@ def check_variation(src: str, axis_values: list[object] | None = None) -> list[F
         if want is None:
             continue
         got = applied.get(axis)
+        if got is not None and len(got) > 1:
+            out.append((Level.WARN, f"variation: mixed {axis} values ({', '.join(sorted(got))}); one value per CV, "
+                        f"banner says {want}; apply: {fixes[axis]}"))
+            continue
         if got is None and want == default:
             continue   # nothing reported and the banner names the default: consistent
         if got is None or want not in got:

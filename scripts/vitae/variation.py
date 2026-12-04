@@ -27,26 +27,28 @@ _BOTH_PLACE = AXES["date-place"]
 _BOTH_STYLE = AXES["contact-style"]
 _DATE_FREE = AXES["date-color"]
 _DATE_B = ("accent2",)       # duotone: hue B owns the dates (the family's own date-st fill)
+_DATE_INK = ("ink",)         # the family doc forbids coloured dates or spends the accent elsewhere (Accent role, line 7)
 _ALIGN_FREE = AXES["contact-align"]
 _ALIGN_PIN = ("right",)      # no header-two-row: contact-align does not apply, never drawn
 
 # The values each family allows per axis, one row per family (templates/families/). A one-value cell is a pin: the draw
-# never moves it. date-color "accent2": checked against each family's resume.typ date-st (fill: accent2).
+# never moves it. date-color "accent2": checked against each family's resume.typ date-st (fill: accent2); "ink": the
+# family doc's Accent role (references/design/families/<f>.md); only keyline-corporate allows accent dates.
 FAMILY_AXES: dict[str, dict[str, tuple[str, ...]]] = {
     "avant-poster":      {"date-place": _BOTH_PLACE, "date-color": _DATE_B,    "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
-    "bold-display":      {"date-place": _BOTH_PLACE, "date-color": _DATE_FREE, "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
-    "clause-index":      {"date-place": _BOTH_PLACE, "date-color": _DATE_FREE, "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_FREE},
+    "bold-display":      {"date-place": _BOTH_PLACE, "date-color": _DATE_INK,  "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
+    "clause-index":      {"date-place": _BOTH_PLACE, "date-color": _DATE_INK,  "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_FREE},
     "color-band":        {"date-place": _BOTH_PLACE, "date-color": _DATE_B,    "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
-    "editorial-serif":   {"date-place": _BOTH_PLACE, "date-color": _DATE_FREE, "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_FREE},
-    "engraved-card":     {"date-place": _BOTH_PLACE, "date-color": _DATE_FREE, "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
+    "editorial-serif":   {"date-place": _BOTH_PLACE, "date-color": _DATE_INK,  "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_FREE},
+    "engraved-card":     {"date-place": _BOTH_PLACE, "date-color": _DATE_INK,  "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
     "gutter-rail":       {"date-place": _BOTH_PLACE, "date-color": _DATE_B,    "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
     "hard-edge":         {"date-place": _BOTH_PLACE, "date-color": _DATE_B,    "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
-    "humanist-quiet":    {"date-place": _BOTH_PLACE, "date-color": _DATE_FREE, "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
+    "humanist-quiet":    {"date-place": _BOTH_PLACE, "date-color": _DATE_INK,  "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
     "keyline-corporate": {"date-place": _BOTH_PLACE, "date-color": _DATE_FREE, "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_FREE},
-    "margin-index":      {"date-place": _BOTH_PLACE, "date-color": _DATE_FREE, "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
+    "margin-index":      {"date-place": _BOTH_PLACE, "date-color": _DATE_INK,  "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
     "mono-technical":    {"date-place": _BOTH_PLACE, "date-color": _DATE_B,    "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
-    "quiet-luxury":      {"date-place": _BOTH_PLACE, "date-color": _DATE_FREE, "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
-    "swiss-grid":        {"date-place": _BOTH_PLACE, "date-color": _DATE_FREE, "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_FREE},
+    "quiet-luxury":      {"date-place": _BOTH_PLACE, "date-color": _DATE_INK,  "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_PIN},
+    "swiss-grid":        {"date-place": _BOTH_PLACE, "date-color": _DATE_INK,  "contact-style": _BOTH_STYLE, "contact-align": _ALIGN_FREE},
 }
 
 # No (or unknown) family: only what applies to every family.
@@ -82,7 +84,7 @@ def banner(picks: dict[str, str]) -> str:
 
 
 def parse_banner(src: str) -> dict[str, str] | None:
-    """The picks of the `// VARIATION:` banner (anywhere in `src`, conventionally line 1), or None when there is none."""
+    """The picks of the `// VARIATION:` banner (anywhere in `src`, conventionally line 2 under the `// vitae` header), or None when there is none."""
     m = BANNER_RE.search(src)
     if m is None:
         return None
@@ -94,27 +96,20 @@ _DATE_ST = '(it) => text(size: 9pt, weight: "bold", fill: {fill}, it)'
 
 def snippets(picks: dict[str, str], family: str | None = None) -> dict[str, str]:
     """The Typst that applies each pick, one short snippet per axis (what `vary` prints under the banner)."""
-    two_row = family is None or "left" in FAMILY_AXES[family]["contact-align"]
     out: dict[str, str] = {}
-    place = picks["date-place"]
-    out["date-place"] = ('date-place: "inline"   // named argument of the family\'s entry/job call' if place == "inline"
+    out["date-place"] = ('#set-date-place("inline")   // once, after the imports, before the header'
+                         if picks["date-place"] == "inline"
                          else "// date-place: right is the default, nothing to add")
     color = picks["date-color"]
     if color == "accent2":
         out["date-color"] = "// date-color: the family's own date-st (fill: accent2), keep it"
+    elif color == "ink" and family is not None:
+        out["date-color"] = "// date-color: ink is this family's own, nothing to add"
     else:
         out["date-color"] = ("date-st: " + _DATE_ST.format(fill="accent" if color == "accent" else "ink")
                              + "   // keep the family's own size and weight, only the fill changes")
-    style = picks["contact-style"]
-    if style == "icons":
-        out["contact-style"] = "// contact-style: icons is the default, nothing to add"
-    elif family is not None and not two_row:
-        out["contact-style"] = '#set-contact-style("text")   // once, before the header'
-    elif family is None:
-        out["contact-style"] = ('contact-style: "text"   // header-two-row families; any other family: '
-                                '#set-contact-style("text") once, before the header')
-    else:
-        out["contact-style"] = 'contact-style: "text"   // named argument of header-two-row'
+    out["contact-style"] = ("// contact-style: icons is the default, nothing to add" if picks["contact-style"] == "icons"
+                            else '#set-contact-style("text")   // once, after the imports, before the header')
     out["contact-align"] = ('contact-align: "left", align: "top"   // header-two-row; "left" requires align "top"'
                             if picks["contact-align"] == "left"
                             else "// contact-align: right is the default, nothing to add")
