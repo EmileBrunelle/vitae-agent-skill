@@ -15,6 +15,7 @@ REPO_MD_NAMES = ("SKILL.md", "CHANGELOG", "GALLERY", "references/")
 TMP_ONLY = {   # module -> why it is not a repo-Markdown reader
     "tests/unit/test_reference_format_rules.py": "checks synthetic (path, text) pairs",
     "tests/unit/test_markdown_marker.py": "this file",
+    "tests/integration/test_family_drawn_lines_gate.py": "quotes verify FAIL lines (which name SKILL.md, references/) as xfail reasons; reads no repo file",
     "tests/integration/test_behaviour.py": "tests/language/*-facts.md compiled with typst: ci.yml runs it (tests/**/*.md stay in its paths)",
     "tests/unit/test_gates_facts_query.py": "facts.md written in tmp_path",
     "tests/unit/test_input_limits.py": "facts.md written in tmp_path",
