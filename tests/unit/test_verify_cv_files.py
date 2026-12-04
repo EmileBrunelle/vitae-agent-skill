@@ -447,7 +447,7 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(cv, "check_text_clip", rec("check_text_clip", lambda: list(e.clip)))
     monkeypatch.setattr(cv, "check_whitespace", rec("check_whitespace", lambda: iter(e.ws)))
     monkeypatch.setattr(cv, "extract_text", rec("extract_text", "EXTRACTED TEXT"))
-    monkeypatch.setattr(cv, "make_context", rec("make_context", lambda: types.SimpleNamespace(axis_values=None)))
+    monkeypatch.setattr(cv, "make_context", rec("make_context", lambda: types.SimpleNamespace(axis_values=None, heads=None)))
     monkeypatch.setattr(cv, "typst_can_query", lambda: e.can_query)
     monkeypatch.setattr(cv, "GATES", ())
     monkeypatch.setattr(cv, "run_gates", lambda gates, ctx: 0)
@@ -849,7 +849,7 @@ def test_whitespace_gate_gets_the_family_line_of_a_cv_anywhere(env):
 @pytest.mark.parametrize("axes, declared", [([{"axis": "boundary", "value": "none"}], True),
                                             ([{"axis": "boundary", "value": "rule"}], False), (None, False)])
 def test_whitespace_gate_is_told_when_the_cv_declares_boundary_none(env, monkeypatch, axes, declared):
-    monkeypatch.setattr(cv, "make_context", lambda *a, **k: types.SimpleNamespace(axis_values=axes))
+    monkeypatch.setattr(cv, "make_context", lambda *a, **k: types.SimpleNamespace(axis_values=axes, heads=None))
     env.run(fmin="90", fmax="99")
     assert _bound_all(env, "check_whitespace", real_layout.check_whitespace)[-1]["facts"].declared_none is declared
 

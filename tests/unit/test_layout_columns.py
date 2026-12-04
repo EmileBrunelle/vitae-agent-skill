@@ -3,26 +3,29 @@ own devices count: bare body boundaries FAIL whatever a sidebar or a full-width 
 page is read as before. One column model serves layout and proximity (verify/columns.py). PIL-built rasters, word boxes in
 PDF points, no typst."""
 
+import random
+
 import pytest
 from PIL import Image, ImageDraw
 from vitae.core.base import Box, HeadMark, Word
-from vitae.verify.columns import column_starts, gutters
+from vitae.verify.columns import column_gutters, column_starts, gutters
 from vitae.verify.groups.proximity import measure_groups
-from vitae.verify.layout import _column_spans, _crosses_gutter, check_whitespace
+from vitae.verify.layout import PageFacts, _column_spans, _crosses_gutter, check_whitespace
 from vitae.verify.page import FURNITURE_SCALE
 
 W, H = 1275, 1650
 GAP = 45
 
 
-def column(d: ImageDraw.ImageDraw, boxes: list[Box], x0: int, x1: int, y: int, rows: int, mark: bool, marked: int = 4) -> None:
-    """4 sections of `rows` text rows from x0 to x1; a 4x8 solid bar left of the heading of the first `marked` when `mark`."""
+def column(d: ImageDraw.ImageDraw, boxes: list[Box], x0: int, x1: int, y: int, rows: int, mark: bool, marked: int = 4,
+           step: int = 60, size: int = 30, jitter: int = 20) -> None:
+    """4 sections of `rows` text rows from x0 to x1 (words `step` apart, `size` + up to `jitter` wide); a 4x8 solid bar left of the heading of the first `marked` when `mark`."""
     for sec in range(4):
         y += GAP
         for i in range(rows):
             # words of uneven width and an uneven start: word spaces never line up from one row to the next, as in text
-            for k, x in enumerate(range(x0 + (i * 23) % 40, x1 - 50, 60)):
-                x1w = x + 30 + (i * 7 + k * 11) % 20
+            for k, x in enumerate(range(x0 + (i * 23) % 40, x1 - 50, step)):
+                x1w = x + size + (i * 7 + k * 11) % jitter
                 d.rectangle([x, y, x1w, y + 8], fill=30)
                 boxes.append((x / FURNITURE_SCALE, y / FURNITURE_SCALE, x1w / FURNITURE_SCALE, (y + 8) / FURNITURE_SCALE))
             if mark and i == 0 and sec < marked:
@@ -109,7 +112,8 @@ def _text_boxes(lefts: list[tuple[float, float]], rows: int = 30) -> list[Box]:
 def test_a_narrow_gutter_is_one_model_for_layout_and_proximity(gap, seen):
     boxes = _text_boxes([(60.0, 250.0), (250.0 + gap, 560.0)])
     assert bool(gutters(boxes)) is seen
-    assert (len(_column_spans(boxes, 1275)) == 2) is seen          # layout scans the columns the gutters cut
+    assert (len(_column_spans(boxes, 1275, [60.0, 330.0])) == 2) is seen    # layout scans the columns the same cuts make
+    assert len(_column_spans(boxes, 1275, [60.0])) == 1             # ... and a date gutter (heads on one side) is no column
     # proximity reads the same gutters: a narrow one is a column when heads sit on both sides of it ...
     # (a head x far off the words' edge: the edges come from the words when a gutter cuts, from the heads when none does)
     assert (column_starts(boxes, [60.0, 330.0])[1] != 330.0) is seen
@@ -152,7 +156,145 @@ def test_a_band_with_ink_across_a_gutter_belongs_to_no_column():
     d = ImageDraw.Draw(im)
     d.rectangle([20, 10, 380, 12], fill=20)                 # a rule across the whole page, gutter included
     d.rectangle([180, 40, 183, 48], fill=20)                # a marker bar at the gutter's edge only
-    strips = [(150, 250)]
+    strips = [(150, 250, 0.9)]
     assert _crosses_gutter(im, (10, 12), strips, 255)
     assert not _crosses_gutter(im, (40, 48), strips, 255)
     assert not _crosses_gutter(im, (60, 70), strips, 255)   # nothing there
+
+
+# --- review findings: one column model for layout, the body column, pale rules, rule floors, pastilles -------------------
+
+
+def _flow(d: ImageDraw.ImageDraw, boxes: list[Box], x0: int, x1: int, word: tuple[int, int] = (30, 48),
+          gap: tuple[int, int] = (4, 8), dash: int = 0, mark: tuple[int, int] | None = None, y0: int = 150, rows: int = 8,
+          seed: int = 1, head_h: int = 8, pitch: int = 22) -> None:
+    """4 sections in one justified column (px, from x0 to x1): a short heading line (3 words, `head_h` tall), then `rows` text
+    rows of random words (width within `word`, the spaces `gap` px before justifying: about four fifths of a row is ink).
+    `dash`: a rule of that length on the heading line's middle, after its words. `mark` (x offset from x0, width): a solid
+    mark left of the heading."""
+    rng = random.Random(seed)
+
+    def put(xa: int, xb: int, y: int, h: int = 8) -> None:
+        d.rectangle([xa, y, xb, y + h], fill=30)
+        boxes.append((xa / FURNITURE_SCALE, y / FURNITURE_SCALE, xb / FURNITURE_SCALE, (y + h) / FURNITURE_SCALE))
+
+    def row(y: int) -> None:
+        widths: list[int] = []
+        used = 0
+        while True:
+            w = rng.randint(*word)
+            if used + w + (gap[0] if widths else 0) > x1 - x0:
+                break
+            widths.append(w)
+            used += w + (gap[0] if len(widths) > 1 else 0)
+        spare = x1 - x0 - sum(widths)                           # justified: the spaces share what is left
+        x = x0
+        for i, w in enumerate(widths):
+            put(x, x + w, y)
+            x += w + spare // (len(widths) - 1) + (1 if i < spare % (len(widths) - 1) else 0)
+
+    y = y0
+    for _ in range(4):
+        y += 60
+        for k in range(3):                                       # the heading line
+            put(x0 + k * 50, x0 + k * 50 + 40, y, head_h)
+        if dash:
+            d.rectangle([x0 + 160, y + head_h // 2, x0 + 160 + dash, y + head_h // 2 + 1], fill=20)
+        if mark:
+            d.rectangle([x0 + mark[0], y - 2, x0 + mark[0] + mark[1], y + head_h + 2], fill=20)
+        y += head_h + 14
+        for _ in range(rows):
+            row(y)
+            y += pitch
+
+
+def _verdict(png_path, boxes, head_xs=()):
+    r = list(check_whitespace(png_path, boxes=boxes, facts=PageFacts(head_xs=tuple(head_xs))))
+    return any(f for f, _ in r), [m for _, m in r]
+
+
+def _canvas():
+    im = Image.new("L", (W, H), 255)
+    return im, ImageDraw.Draw(im)
+
+
+def test_a_date_gutter_is_no_column_for_the_layout_gate(tmp_path):
+    # one column with a 12 pt date gutter (heads only on the body side) and a 24 pt dash after each heading: the dashes are
+    # under the page's inline-rule floor and were counted by the looser column scan; now the page is one column and fails
+    im, d = _canvas()
+    boxes: list[Box] = []
+    _flow(d, boxes, 250, 430, word=(14, 30))                       # the date column
+    _flow(d, boxes, 444, 1100, dash=100, seed=2, head_h=40)                  # the body, 14 px = 11 pt right of it
+    im.save(tmp_path / "p.png")
+    assert gutters(boxes)                                         # the words do show a narrow gutter ...
+    failed, msgs = _verdict(str(tmp_path / "p.png"), boxes, head_xs=[444 / FURNITURE_SCALE])
+    assert failed and any("boundaries carry no ink" in m for m in msgs)
+    # ... and with heads on BOTH sides it is a real column, judged by the column rules as before
+    date = (430 / FURNITURE_SCALE, 444 / FURNITURE_SCALE)
+    assert date in column_gutters(boxes, [250 / FURNITURE_SCALE, 444 / FURNITURE_SCALE])
+    assert date not in column_gutters(boxes, [444 / FURNITURE_SCALE])
+
+
+def test_the_body_is_the_widest_column_not_the_one_with_most_boxes(tmp_path):
+    # a dense sidebar (tag cloud: many small words) carries the only devices; the wide body beside it is bare
+    im, d = _canvas()
+    boxes: list[Box] = []
+    column(d, boxes, 150, 420, 200, 10, True, step=18, size=14, jitter=2)       # the sidebar: a tag cloud, a bar at each heading
+    column(d, boxes, 600, 1100, 233, 11, False, step=60, size=40, jitter=9)                              # the body: bare
+    im.save(tmp_path / "p.png")
+    spans = _column_spans(boxes, W)
+    side = sum(1 for b in boxes if b[0] * FURNITURE_SCALE < spans[0][1])
+    assert side > len(boxes) - side                               # the sidebar does have the most boxes
+    failed, msgs = _verdict(str(tmp_path / "p.png"), boxes)
+    assert failed and any("boundaries carry no ink" in m for m in msgs)
+
+
+@pytest.mark.parametrize("luma", [225, 150])
+def test_a_pale_full_width_rule_crosses_the_gutter_like_a_dark_one(tmp_path, luma):
+    # a rule of luma 225 is a band (more than RULE_CONTRAST from the paper) but was not "ink" for the crossing test
+    im, d = _canvas()
+    boxes: list[Box] = []
+    _flow(d, boxes, 150, 420, y0=100, rows=5)
+    _flow(d, boxes, 600, 1100, y0=140, seed=2)
+    for y in (405, 700, 1000):
+        d.rectangle([150, y, 1100, y + 2], fill=luma)
+    im.save(tmp_path / "p.png")
+    failed, msgs = _verdict(str(tmp_path / "p.png"), boxes)
+    assert failed and any("boundaries carry no ink" in m for m in msgs)
+
+
+def test_crossing_is_measured_from_the_paper_in_both_directions():
+    im = Image.new("L", (400, 100), 30)                          # a dark ground, a light rule across the gutter
+    ImageDraw.Draw(im).rectangle([20, 10, 380, 12], fill=200)
+    assert _crosses_gutter(im, (10, 12), [(150, 250, 0.9)], 30)
+    assert not _crosses_gutter(im, (40, 48), [(150, 250, 0.9)], 30)
+
+
+@pytest.mark.parametrize(("dash", "device"), [(30, False), (50, True)])
+def test_the_column_inline_rule_floor_scales_with_the_column(tmp_path, dash, device):
+    # the body column is 500 px wide (8 % of it: 40 px): a 30 px dash after each heading is a tick, a 50 px one (10 %) a rule.
+    # (a fixed 5 %-of-the-page floor, 64 px, refused the 50 px rule of this column)
+    im, d = _canvas()
+    boxes: list[Box] = []
+    _flow(d, boxes, 150, 420, y0=100, rows=5)
+    _flow(d, boxes, 600, 1100, dash=dash, y0=140, seed=2, head_h=40)
+    im.save(tmp_path / "p.png")
+    failed, msgs = _verdict(str(tmp_path / "p.png"), boxes)
+    assert failed is (not device)
+    assert any("boundary devices:" in m for m in msgs) is device
+
+
+def test_a_pastille_in_a_narrow_gutter_is_a_device_not_a_crossing_rule(tmp_path):
+    # label column | 11 pt gutter | body: a numbered pastille fills the gutter left of each body heading. It touches the whole
+    # gutter, so it was dropped as a rule across the columns and the body failed with its markers bare
+    im, d = _canvas()
+    boxes: list[Box] = []
+    _flow(d, boxes, 100, 400, y0=100, rows=10)
+    gap = 14                                                      # 11 pt
+    x0 = 400 + gap
+    _flow(d, boxes, x0, 1150, mark=(-gap, gap), y0=140, seed=2)
+    im.save(tmp_path / "p.png")
+    heads = [100 / FURNITURE_SCALE, x0 / FURNITURE_SCALE]
+    assert (400 / FURNITURE_SCALE, x0 / FURNITURE_SCALE) in column_gutters(boxes, heads)       # a narrow gutter, 11 pt
+    failed, msgs = _verdict(str(tmp_path / "p.png"), boxes, head_xs=heads)
+    assert not failed and any("boundary devices:" in m for m in msgs)
