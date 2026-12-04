@@ -352,6 +352,17 @@
 //   heading-case:  "normal" (DEFAULT) | "smallcaps" | "upper" (both tracked).
 //   heading-place: "above" (DEFAULT) | "hang": the title sits in a left column `hang-width` wide, level with the first line
 //                  of the body, which is to its right. Gap/rhythm handling is unchanged (`above`, `rhythm`, `airy`).
+//
+// `device` — the ONE extension point for a family's own boundary mark (keyline, kicker, slab, lozenge, clause number,
+// gutter rail...): a function `(title, accent, height) => content` that returns the whole heading, title included.
+//   title   the heading text, only case-transformed (`heading-case`): the device styles it (face, size, colour) itself.
+//   accent  the colour `accent` resolves to (the `accent` argument, else the colour of `stroke`).
+//   height  the measured height of the heading as `title-st` would set it (a length).
+// With `boundary: "family"` (DEFAULT) the device is what is drawn, and `rule`, `mark`, `title-st` are ignored; with any
+// other `boundary` the drawn boundary REPLACES the device and the title is set with `title-st`, so give a `title-st`
+// that reads on the page (never the reversed-out style a band or slab device uses). The lib keeps placement, case,
+// hang, rhythm (`above`, `below`, `rhythm`) and the axis metadata. `hang-default: true` says the family's own heading
+// already hangs: `heading-place: "hang"` is then not recorded as an axis.
 #let section-boundaries = ("family", "rule-above", "rule-below", "bar", "band", "tick", "none")
 #let heading-cases = ("normal", "smallcaps", "upper")
 #let heading-places = ("above", "hang")
@@ -370,26 +381,29 @@
 #let section(t, body, rule: "above", stroke: 0.6pt + luma(190), title-st: it => text(weight: "bold", it),
              mark: none, mark-gap: 7pt, lift: 0.30em, inline-gap: 8pt, above: 16.5pt, above-gap: 4pt, below: 8pt,
              rhythm: 1.0, airy: false, boundary: "family", heading-case: "normal", heading-place: "above",
-             hang-width: 2.8cm, hang-gap: 0.4cm, accent: auto) = {
+             hang-width: 2.8cm, hang-gap: 0.4cm, accent: auto, device: none, hang-default: false) = {
   assert(rule in ("above", "inline", none), message: "section: rule is \"above\", \"inline\" or none")
   assert(boundary in section-boundaries, message: "section: boundary is one of " + section-boundaries.join(", "))
   assert(heading-case in heading-cases, message: "section: heading-case is \"normal\", \"smallcaps\" or \"upper\"")
   assert(heading-place in heading-places, message: "section: heading-place is \"above\" or \"hang\"")
   let hang = heading-place == "hang"
   // the rule that is really drawn: `boundary` overrides `rule` unless it is "family"; "inline" cannot hang
-  let r = if boundary == "family" { rule } else if boundary == "rule-above" { "above" } else { none }
+  let dev = device != none and boundary == "family"
+  let r = if dev { none } else if boundary == "family" { rule } else if boundary == "rule-above" { "above" } else { none }
   if hang and r == "inline" { r = none }
   let acc = if accent != auto { accent } else {
     let pt = std.stroke(stroke).paint
     if pt == auto { black } else { pt }
   }
   let ttl = { if mark != none { mark; h(mark-gap) }; title-st(case-heading(t, heading-case)) }
-  let boxed = if boundary == "band" { block(width: 100%, fill: band-fill(acc), inset: (x: 4pt, y: 3pt), ttl) }
+  let boxed = if dev {
+      context device(case-heading(t, heading-case), acc, measure(title-st(case-heading(t, heading-case))).height)
+    } else if boundary == "band" { block(width: 100%, fill: band-fill(acc), inset: (x: 4pt, y: 3pt), ttl) }
     else if boundary == "tick" { block(stroke: (left: 2pt + acc), inset: (left: 6pt, y: 1pt), ttl) } else { ttl }
   let note = {
     if boundary != "family" { note-axis("boundary", boundary) }
     if heading-case != "normal" { note-axis("heading-case", heading-case) }
-    if hang { note-axis("heading-place", "hang") }
+    if hang and not hang-default { note-axis("heading-place", "hang") }
   }
   let ab = above * rhythm * if airy { 1.25 } else { 1 }
   if hang {
