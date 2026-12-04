@@ -279,3 +279,21 @@ def test_the_in_skills_fix_is_the_real_languages_call_not_a_comment() -> None:
 def test_the_gutter_fix_does_not_claim_a_missing_date_flag() -> None:
     (w,) = _warns(check_variation(_v3(**{"date-place": "gutter"}), _meta(("date-place", "inline"))))
     assert "set-gutter-width(" in w and "--date" not in w and "assumed" not in w
+
+
+@pytest.mark.parametrize("place", ["right", "inline", "above", "gutter"])
+def test_sidebar_right_keeps_the_drawn_date_place_in_the_metadata(tmp_path: Path, place: str) -> None:
+    """`entry` sets a right-flushed date inline under sidebar-right, but `date-place: "right"` IS the adaptive
+    right-flush/inline rule, so the recorded axis stays the drawn value: banner == metadata, no WARN."""
+    for f in ("lib.typ", "icons.typ"):
+        shutil.copy(ROOT / "templates" / f, tmp_path / f)
+    typ = tmp_path / "t.typ"
+    typ.write_text(f'// VARIATION: v=2 seed=0123456789ab layout=sidebar-right date-place={place}\n#import "lib.typ": *\n'
+                   f'#set-date-place("{place}")\n#page-frame(layout: "sidebar-right", side: [Side], '
+                   'main: [#entry("Developer", "Acme Corp", "Jan 2023 – Present", [Lorem ipsum dolor sit amet])])\n',
+                   encoding="utf-8")
+    values = typst_values(str(typ), "<vitae-axis>", str(tmp_path))
+    if not values:
+        pytest.skip("typst query unavailable")
+    assert {"axis": "date-place", "value": place} in values
+    assert _warns(check_variation(typ.read_text(encoding="utf-8"), values)) == []
