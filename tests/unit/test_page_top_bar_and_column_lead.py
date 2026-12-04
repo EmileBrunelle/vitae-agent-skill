@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 from vitae import fill as measure_fill
-from vitae.verify.page import FURNITURE_SCALE, boundary_ink, heading_marker_bands
+from vitae.verify.page import FURNITURE_SCALE, ColumnScan, boundary_ink, heading_marker_bands
 
 W, H = 1275, 1650
 
@@ -54,9 +54,37 @@ def test_real_top_bar_on_a_later_page_still_counts() -> None:
 def test_marked_line_below_the_first_heading_is_not_exempt(tmp_path: Path) -> None:
     # the first heading is unmarked; the highest MARKED line is a lower-tier decorative bullet, then one real heading
     png, boxes, white, _, med = _raster(tmp_path, None, [60, 10, 45], [False, True, True])
-    assert heading_marker_bands(png, boxes, white, med, column=True) == []
+    assert heading_marker_bands(png, boxes, white, med, column=ColumnScan()) == []
 
 
 def test_real_lead_heading_in_a_column_still_counts(tmp_path: Path) -> None:
     png, boxes, white, _, med = _raster(tmp_path, None, [30, 45, 45], [True] * 3)
-    assert len(heading_marker_bands(png, boxes, white, med, column=True)) >= 2
+    assert len(heading_marker_bands(png, boxes, white, med, column=ColumnScan())) >= 2
+
+
+def _title_y(png: str, boxes: list[tuple[float, float, float, float]], n: int) -> float:
+    """pt of the n-th line (0-based) of the raster that carries a heading mark: tops of the marked rows, in reading order."""
+    im = Image.open(png).convert("L")
+    px = im.tobytes()
+    rows = [y for y in range(im.height) if px[y * im.width + 133] < 100]
+    tops = [y for i, y in enumerate(rows) if i == 0 or y - rows[i - 1] > 1]
+    return tops[n] / FURNITURE_SCALE
+
+
+def test_decorative_bullet_first_in_a_column_is_no_lead_heading(tmp_path: Path) -> None:
+    # a bullet is the first marked line, then ONE real heading: with titles, only the real one is a heading -> no system
+    png, boxes, white, _, med = _raster(tmp_path, None, [30, 45, 45], [True, False, True])
+    assert len(heading_marker_bands(png, boxes, white, med, column=ColumnScan())) >= 2           # raster alone: the hole
+    assert heading_marker_bands(png, boxes, white, med, column=ColumnScan([_title_y(png, boxes, 1)])) == []
+
+
+def test_column_with_two_real_headings_passes_with_titles(tmp_path: Path) -> None:
+    png, boxes, white, _, med = _raster(tmp_path, None, [30, 45, 45], [True] * 3)
+    titles = [_title_y(png, boxes, 0), _title_y(png, boxes, 1)]
+    assert len(heading_marker_bands(png, boxes, white, med, column=ColumnScan(titles))) == 2
+
+
+def test_no_title_metadata_keeps_the_raster_verdict(tmp_path: Path) -> None:
+    png, boxes, white, _, med = _raster(tmp_path, None, [30, 45, 45], [True] * 3)
+    assert heading_marker_bands(png, boxes, white, med, column=ColumnScan(None)) \
+        == heading_marker_bands(png, boxes, white, med, column=ColumnScan())
