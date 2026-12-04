@@ -9,6 +9,7 @@ import itertools
 import os
 import tempfile
 from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
 
 from PIL import Image
 
@@ -233,17 +234,33 @@ def _column_union(path: str, boxes: Sequence[Box] | None, page_union: list[Band]
         if med <= 0:
             return page_union
         off = int(scan[0] * 0.02)       # the bands are in the crop's frame (see _boundary_union)
-        out = [b for b in _boundary_union(png, mine, scan, med, column=True, first_page=first_page)
+        out = [b for b in _boundary_union(png, mine, scan, med, BoundaryScan(column=True, first_page=first_page))
                if not _crosses_gutter(im, (b[0] + off, b[1] + off), strips, paper)]
     return out if len(out) > len(page_union) else page_union
 
 
+@dataclass(frozen=True)
+class BoundaryScan:
+    """What a boundary scan knows about the raster besides its pixels: `column` (it is one column of a multi-column page)
+    and `first_page` (the page carries the name, so a band at its top is no section credit)."""
+    column: bool = False
+    first_page: bool = False
+
+
+@dataclass(frozen=True)
+class PageFacts:
+    """What the CV says about one page, besides its raster and words: its place in the document, and a declared
+    `boundary: none` (whitespace is the separator on purpose)."""
+    first_page: bool = False
+    declared_none: bool = False
+
+
 def _boundary_union(path: str, boxes: Sequence[Box] | None, scan: tuple[int, list[Band], list[Band]], med: float,
-                    column: bool = False, first_page: bool = False) -> list[Band]:
-    """The ink bands at a section boundary of one raster (`column`: it is one column of a multi-column page): the row scan plus every device found from word boxes.
+                    mode: BoundaryScan = BoundaryScan()) -> list[Band]:
+    """The ink bands at a section boundary of one raster (`mode.column`: it is one column of a multi-column page): the row scan plus every device found from word boxes.
     `scan` is what `measure_fill.bands` reports for it: (page height, white runs, ink bands)."""
     h, white, all_ink = scan
-    ink = boundary_ink(white, all_ink, med, credit_top=not first_page)
+    ink = boundary_ink(white, all_ink, med, credit_top=not mode.first_page)
     furniture = furniture_ink(path, boxes)
     # furniture_ink scans the whole PNG; measure_fill.bands reports rows of
     # its CROP, which cuts 2% off the top. EVERY use of a furniture band has
@@ -267,7 +284,7 @@ def _boundary_union(path: str, boxes: Sequence[Box] | None, scan: tuple[int, lis
             union.append(band)
     # An inline heading rule (heading text, then a rule to the right margin on the same line) is a boundary device
     # no white-run or proximity test can place: found from the heading line (page.inline_rule_bands).
-    for band in inline_rule_bands(path, boxes, (all_ink, white), med, column):
+    for band in inline_rule_bands(path, boxes, (all_ink, white), med, mode.column):
         if not any(_overlap(band, u) for u in union):
             union.append(band)
     # A short rule under a hanging title shares its rows with the body beside it: found from the title (page.hang_rule_bands).
@@ -276,14 +293,14 @@ def _boundary_union(path: str, boxes: Sequence[Box] | None, scan: tuple[int, lis
             union.append(band)
     # A compact mark left of each heading (a gutter bar, a numbered pastille) is under every row floor and is ink at
     # every boundary all the same: found from the heading line, counted once per heading, repeated or not at all.
-    for band in heading_marker_bands(path, boxes, white, med, column):
+    for band in heading_marker_bands(path, boxes, white, med, mode.column):
         if not any(_overlap(band, u) for u in union):
             union.append(band)
     return union
 
 
 def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str | None = None,
-                     degraded: bool = False, declared_none: bool = False, first_page: bool = False) -> Iterator[tuple[bool, str]]:
+                     degraded: bool = False, facts: PageFacts = PageFacts()) -> Iterator[tuple[bool, str]]:
     """Yield (is_fail, message) for one rendered page: the whitespace structure between sections.
 
     Catches a page whose section boundaries carry no ink (whitespace alone is the separator), a
@@ -294,7 +311,7 @@ def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str 
     to see furniture the old rule/bar scan is blind to (a tick or side bar
     typeset ON a heading's own line — no white row above it). `family` is
     the family named by the CV's FAMILY line; a DEVICELESS one needs no device quorum, and neither does a
-    document that declares `declared_none` (boundary "none" in its <vitae-axis> metadata): both say
+    document whose `facts.declared_none` (boundary "none" in its <vitae-axis> metadata): both say
     that whitespace is the separator on purpose, reported as INFO, never FAIL.
     """
     import statistics
@@ -307,9 +324,9 @@ def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str 
     if med <= 0:
         return
     ratio = top / med
-    union = _boundary_union(path, boxes, (h, white, all_ink), med, first_page=first_page)
+    union = _boundary_union(path, boxes, (h, white, all_ink), med, BoundaryScan(first_page=facts.first_page))
     if len(union) < DEVICE_QUORUM:
-        union = _column_union(path, boxes, union, first_page)
+        union = _column_union(path, boxes, union, facts.first_page)
 
     if ratio < BOUNDARY_RATIO:
         yield False, (f"section separation: biggest internal gap {top}px is "
@@ -322,7 +339,7 @@ def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str 
     # INK by default (core.md, "Boundaries carry ink by default"). With no device AT A
     # BOUNDARY, whitespace is the whole separator, and a wide boundary on top of that is
     # the failure this gate exists to catch: separators are wanted, not empty space.
-    why = ("the document declares boundary \"none\"" if declared_none
+    why = ("the document declares boundary \"none\"" if facts.declared_none
            else f"{family} is a device-less family" if family in DEVICELESS else None)
     if len(union) < DEVICE_QUORUM and why is not None:
         # whitespace-only separation, declared: not a defect. Spacing must carry it, and the proximity gates

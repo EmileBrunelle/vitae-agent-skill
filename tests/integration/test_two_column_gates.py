@@ -10,7 +10,7 @@ from vitae.core import env
 from vitae.core.base import DetailRow, Mark
 from vitae.verify.groups import PROX_FAIL, check_group_proximity
 from vitae.verify.groups.query import typst_values
-from vitae.verify.layout import WHITESPACE_ONLY_NOTE, check_whitespace
+from vitae.verify.layout import WHITESPACE_ONLY_NOTE, PageFacts, check_whitespace
 from vitae.verify.pdf import render_pngs, typst_compile, word_boxes
 from vitae.verify.variation import declares_boundary_none
 
@@ -112,7 +112,7 @@ def whitespace_only_page(tmp_path: Path, declare: bool, family: str | None = Non
     assert wb is not None
     pngs = render_pngs(str(typ), str(tmp_path))
     assert pngs
-    found = list(check_whitespace(pngs[0], boxes=[b for b, _ in wb[0]], family=family, declared_none=declared))
+    found = list(check_whitespace(pngs[0], boxes=[b for b, _ in wb[0]], family=family, facts=PageFacts(declared_none=declared)))
     return found, declared
 
 

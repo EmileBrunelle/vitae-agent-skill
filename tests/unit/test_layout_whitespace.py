@@ -14,6 +14,8 @@ def run_gate(monkeypatch, runs, h=1000, ink=(), furniture=(), **kw):
         y += r + 100
     monkeypatch.setattr(measure_fill, "bands", lambda path: (h, white, list(ink)))
     monkeypatch.setattr(layout, "furniture_ink", lambda path, boxes: list(furniture))
+    if "declared_none" in kw:
+        kw["facts"] = layout.PageFacts(declared_none=kw.pop("declared_none"))
     return list(layout.check_whitespace("page.png", **kw))
 
 

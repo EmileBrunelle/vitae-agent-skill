@@ -31,7 +31,7 @@ from vitae.design.libapi import OLD_LIB_NOTE, is_old_lib
 from vitae.verify import placeholders
 from vitae.verify.bounds import too_many_pages
 from vitae.verify.gates import GATES, make_context
-from vitae.verify.layout import WHITESPACE_ONLY_NOTE, check_text_clip, check_whitespace
+from vitae.verify.layout import WHITESPACE_ONLY_NOTE, PageFacts, check_text_clip, check_whitespace
 from vitae.verify.pdf import (
     boxes_unavailable,
     compile_or_messages,
@@ -558,7 +558,7 @@ def _check_cv(typ: str, target: PageTarget, *, facts: str | None = None, allow_p
                 print("FAIL  " + msg)
                 fail = 1
             for is_fail, msg in check_whitespace(path, boxes=boxes, family=family, degraded=boxes is None,
-                                                 declared_none=declared_none, first_page=i == 0):
+                                                 facts=PageFacts(first_page=i == 0, declared_none=declared_none)):
                 label = "FAIL" if is_fail else "INFO" if msg.startswith(WHITESPACE_ONLY_NOTE) else "OK  "
                 print(f"{label}  {msg}")
                 fail = fail or int(is_fail)
