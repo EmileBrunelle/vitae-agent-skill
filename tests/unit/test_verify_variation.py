@@ -251,3 +251,11 @@ def test_a_real_vary_snippet_compiled_through_lib_gives_no_warn_and_an_altered_o
     bad.write_text(altered, encoding="utf-8")
     res = check_variation(altered, typst_values(str(bad), "<vitae-axis>", str(tmp_path)))
     assert any(f"boundary={picks['boundary']}" in w and f"applied {other}" in w for w in _warns(res))
+
+
+@pytest.mark.parametrize("axis", ["meta-style", "date-place"])
+def test_setter_axes_do_not_blame_the_call_order(axis: str) -> None:
+    # document-level setters are state-backed: only a missing call can explain a mismatch
+    want, other = ("muted", "italic") if axis == "meta-style" else ("inline", "above")
+    (w,) = _warns(check_variation(_v3(**{axis: want}), _meta((axis, other))))
+    assert "not pasted" in w and "placed after" not in w and "captured" not in w

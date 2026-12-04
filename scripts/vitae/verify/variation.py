@@ -31,10 +31,10 @@ CHECKED_DEFAULTS: dict[str, str | None] = {
 CAUSES: dict[str, str] = {
     "boundary": "snippet not pasted, or a family wrapper of `section` overriding it (put it right after the family's own "
                 "`#let section`)",
-    "meta-style": "snippet not pasted, or placed after the family's `job` / `edu` wrappers that captured `entry`",
-    "date-place": "snippet not pasted, or placed after the family's wrappers that captured `entry`",
+    "meta-style": "snippet not pasted (a document-level setter wins over the family's wrappers, wherever it sits)",
+    "date-place": "snippet not pasted (a document-level setter wins over the family's wrappers, wherever it sits)",
 }
-DEFAULT_CAUSE = "snippet not pasted, a family wrapper overriding it, or the call placed after the wrappers"
+DEFAULT_CAUSE = "snippet not pasted, or the family's own code overriding it (see where the fix says it goes)"
 
 
 def applied_axes(values: list[object]) -> dict[str, set[str]]:
