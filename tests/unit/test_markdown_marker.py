@@ -18,6 +18,7 @@ TMP_ONLY = {   # module -> why it is not a repo-Markdown reader
     "tests/integration/test_behaviour.py": "tests/language/*-facts.md compiled with typst: ci.yml runs it (tests/**/*.md stay in its paths)",
     "tests/unit/test_gates_facts_query.py": "facts.md written in tmp_path",
     "tests/unit/test_input_limits.py": "facts.md written in tmp_path",
+    "tests/unit/test_verify_cli_snapshot.py": "SKILL.md copied into a tmp_path skill copy (the version the gate prints)",
     "tests/unit/test_verify_cv_files.py": "facts.md and review.md written in tmp_path",
     "tests/unit/test_verify_declared.py": "review.md written in tmp_path",
     "tests/unit/test_verify_placeholders.py": "facts.md written in tmp_path",

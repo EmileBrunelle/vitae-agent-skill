@@ -3,14 +3,24 @@
 The text mode is the reference: the JSON verdict, exit code and every FAIL/WARN line must agree with it."""
 import json
 import re
+import shutil
 import sys
 
 import pytest
 from _paths import ROOT
 from vitae.core.env import PdfCheck
-from vitae.verify import cli, jsonout
+from vitae.verify import cli, jsonout, placeholders
 
-TEMPLATE = str(ROOT / "templates" / "resume.typ")
+TEMPLATE = str(ROOT / "templates" / "resume.typ")   # rebound per test to the tmp_path copy below
+
+
+@pytest.fixture(autouse=True)
+def _template_copy(tmp_path, monkeypatch):
+    """The gate writes its PDF beside the CV: run it on a copy of templates/ in tmp_path, which --allow-placeholders
+    accepts once placeholders.TEMPLATES points there, so no test writes into the source tree."""
+    shutil.copytree(ROOT / "templates", tmp_path / "templates", ignore=shutil.ignore_patterns("*.pdf", "*.png", "__pycache__"))
+    monkeypatch.setattr(placeholders, "TEMPLATES", tmp_path / "templates")
+    monkeypatch.setitem(globals(), "TEMPLATE", str(tmp_path / "templates" / "resume.typ"))
 
 
 def _run(monkeypatch, capsys, *args):
