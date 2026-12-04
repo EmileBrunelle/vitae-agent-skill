@@ -44,9 +44,6 @@ KNOWN: dict[tuple[str, str], tuple[str, ...]] = {
     ('bold-display', 'layout=sidebar-right'): (
         'FAIL  group proximity: 1/7 groups sit closer to the next block than their own lines are to each other (worst "[Role]": largest gap inside 18.5pt ("it] · [contract or" -> "[Action verb] [what, from"), gap to the next block 1.0pt ("[Action verb] [what, from" -> "LANGUAGES"), ratio 0.05; need >= 0.7)',
     ),
-    ('clause-index', 'languages-form=table'): (
-        'FAIL  no-split: page 2 opens on "6" -- not a section heading, so the section before the break is SPLIT across it (SKILL.md rule 5)',
-    ),
     ('clause-index', 'layout=sidebar-left'): (
         'FAIL  group proximity: 1/7 groups sit closer to the next block than their own lines are to each other (worst " [Category from the facts]": largest gap inside 9.1pt ("[Role] — Jan 2020" -> "[Employer] — [City, Region]"), gap to the next block 1.2pt ("[Employer] — [City, Region]" -> "Languages"), ratio 0.13; need >= 0.7)',
     ),
@@ -106,9 +103,6 @@ KNOWN: dict[tuple[str, str], tuple[str, ...]] = {
         'FAIL  no-split: page 2 opens on "[Role] — Jan 2020 – Present" -- not a section heading, so the section before the break is SPLIT across it (SKILL.md rule 5)',
         'FAIL  section proximity: 1/2 titles sit closer to the block above than to their own first line (worst "Languages": gap above 0.2pt, gap below 6.7pt, ratio 0.04; need >= 0.7) — fix the family\'s `section` (its `above` and the gap under the title), not the content file',
         'FAIL  group proximity: 3/6 groups sit closer to the next block than their own lines are to each other (worst "[Role]": largest gap inside 12.0pt ("stated]." -> "[Action verb] [what, from"), gap to the next block 0.2pt ("stated]." -> "Languages ([level as"), ratio 0.02; need >= 0.7)',
-    ),
-    ('mono-technical', 'boundary=bar'): (
-        'FAIL  boundaries carry no ink: 1 rule/bar/slab AT a section boundary, need 2 (2 wide dark run(s) on the page — an underline, a table rule or a single flourish under the name is not a boundary system) — add the family\'s device at each boundary, or a thin `soft` hairline above each section (core.md § Boundaries carry ink by default); if the gap is doing the work instead, give it back to body leading. If the design is whitespace-only by intent, every section says so with `boundary: "none"`',
     ),
     ('mono-technical', 'layout=sidebar-left'): (
         'FAIL  boundaries carry no ink: 0 rule/bar/slab AT a section boundary, need 2 (0 wide dark run(s) on the page — an underline, a table rule or a single flourish under the name is not a boundary system) — add the family\'s device at each boundary, or a thin `soft` hairline above each section (core.md § Boundaries carry ink by default); if the gap is doing the work instead, give it back to body leading. If the design is whitespace-only by intent, every section says so with `boundary: "none"`',

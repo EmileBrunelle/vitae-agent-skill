@@ -120,6 +120,20 @@ def section_titles(source: str, secs: Sequence[Mark] | None, native: Sequence[Ma
     return titles or SECTION_CALL_RE.findall(source)
 
 
+_NUMERAL_RE = re.compile(r"(?:\d{1,3}|[ivxlcdmIVXLCDM]{1,6})[.)]?")
+
+
+def _opens_section(line: str, headings: set[str], loose: Sequence[frozenset[str]]) -> bool:
+    """Whether a page's opening line is a section heading (or the start of a wrapped one)."""
+    f = norm_heading(line)
+    # A long heading can wrap, so the opening line may be a PREFIX of one.
+    # Loose in the only direction that is safe: the line still has to sit
+    # at the very top of the page to be considered at all.
+    ok = bool(f) and any(h == f or h.startswith(f + " ") for h in headings)
+    fw = _heading_words(line)
+    return ok or (bool(fw) and any(fw <= hw for hw in loose))   # non-Latin: marks and word order not trusted
+
+
 def check_no_split(source: str, pages: list[str], *, secs: Sequence[Mark] | None = None,
                    native: Sequence[Mark] | None = None) -> list[tuple[bool, str]]:
     """SKILL.md rule 5 -- "no section may split across a page break".
@@ -164,13 +178,13 @@ def check_no_split(source: str, pages: list[str], *, secs: Sequence[Mark] | None
                 lines = lines[j + 1:]
                 break
         first = lines[0] if lines else ""
-        f = norm_heading(first)
-        # A long heading can wrap, so the opening line may be a PREFIX of one.
-        # Loose in the only direction that is safe: the line still has to sit
-        # at the very top of the page to be considered at all.
-        ok = bool(f) and any(h == f or h.startswith(f + " ") for h in headings)
-        fw = _heading_words(first)
-        ok = ok or (bool(fw) and any(fw <= hw for hw in loose))   # non-Latin: marks and word order not trusted
+        # pdftotext may emit a numbered heading's numeral and title on separate lines ("6", "", "Languages"):
+        # a lone numeral line is read joined with the next line, or as that line alone
+        tries = [first]
+        if len(lines) > 1 and _NUMERAL_RE.fullmatch(first):
+            tries = [f"{first} {lines[1]}", lines[1]]
+        ok = any(_opens_section(t, headings, loose) for t in tries)
+        first = tries[0]
         out.append((not ok,
                     f'no-split: page {pageno} opens on "{first[:60]}"'
                     + ("" if ok else " -- not a section heading, so the "
