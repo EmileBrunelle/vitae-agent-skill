@@ -396,12 +396,13 @@ def check_pdf_metadata(pdf: str) -> list[str]:
         except ImportError:
             pypdf = None
         if pypdf is not None:
+            pypdf_errors = importlib.import_module("pypdf.errors")
             try:
                 with warnings.catch_warnings():
                     warnings.simplefilter("ignore")
                     md = pypdf.PdfReader(pdf).metadata
                 info = {k: str((md.get("/" + k) if md else None) or "") for k in ("Keywords", "Title", "Author", "Subject")}
-            except (OSError, ValueError, pypdf.errors.PyPdfError):   # file unreadable or malformed for pypdf
+            except (OSError, ValueError, pypdf_errors.PyPdfError):   # file unreadable or malformed for pypdf
                 pass
             except Exception as e:   # noqa: BLE001 - broad on purpose: pypdf parses untrusted input and raises NotImplementedError and more
                 scan_failed = type(e).__name__
@@ -564,6 +565,7 @@ def _text_runs(pdf: str) -> tuple[list[tuple[int, str]], list[tuple[int, str, fl
     neighbouring run on the same line, raised or lowered, at or right of it — is not tiny."""
     try:
         pypdf = importlib.import_module("pypdf")
+        pypdf_errors = importlib.import_module("pypdf.errors")
     except ImportError:
         return [], [], False, ""   # pypdf absent: the caller reports "not run"
     try:
@@ -581,7 +583,7 @@ def _text_runs(pdf: str) -> tuple[list[tuple[int, str]], list[tuple[int, str, fl
                 off += [(pno, t) for t in page_off]
                 tiny += [(pno, t, sz) for t, sz in page_tiny]
         return off, tiny, True, ""
-    except (OSError, ValueError, pypdf.errors.PyPdfError) as e:
+    except (OSError, ValueError, pypdf_errors.PyPdfError) as e:
         if not pdf_unreadable(pdf):
             # the primary backend reads this PDF but pypdf rejects it: say the off-page/tiny-text scan did not run
             return [], [], False, type(e).__name__

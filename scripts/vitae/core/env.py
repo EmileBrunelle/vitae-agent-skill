@@ -24,7 +24,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
-from typing import Literal, TextIO, TypeAlias
+from typing import Literal, TextIO, TypeAlias, TypedDict
 
 from vitae.core import proc
 from vitae.core.narrow import is_object_list, is_object_tuple
@@ -454,7 +454,12 @@ def preflight() -> PdfCheck:
     return PdfCheck(all_ok, backend)
 
 
-def typst_font_kw() -> dict[str, list[str]]:
+class TypstFontKw(TypedDict, total=False):
+    """The `font_paths` keyword of typst.Compiler / typst.Fonts (list of str), alone, so `**` unpacking type-checks."""
+    font_paths: list[str]
+
+
+def typst_font_kw() -> TypstFontKw:
     """typst-py keyword for the font route of references/fonts.md: TYPST_FONT_PATHS (what the
     CLI reads on its own) as `font_paths`; typst-py ignores the variable, so pass it by hand."""
     fp = [p for p in os.environ.get("TYPST_FONT_PATHS", "").split(os.pathsep) if p]
