@@ -445,6 +445,64 @@ class TestMeasureGroups:
         assert proximity._section_finding([s])[0] is Level.FAIL
 
 
+class TestTwoColumnProximity:
+    """Pages built with the lib page-frame sidebar: the other column's section titles and lines are not the block
+    after a group, and a title set after a marker bar is still in its own column."""
+
+    @staticmethod
+    def _marks(main_x, side_x):
+        return [head("A", 0, x=main_x), head("B", 60, x=main_x), head("S", 0, x=side_x), head("S2", 60, x=side_x)]
+
+    @pytest.mark.parametrize("main_x,side_x", [(10.0, 300.0), (300.0, 10.0)])
+    def test_the_other_columns_section_title_is_not_the_next_block_of_a_main_entry(self, main_x, side_x):
+        # the sidebar's "Langs" title (no head of its own) sits at y=35, 1pt under A's last line, before A's real next
+        # block B: it belongs to the sidebar's flow
+        words = [line("A", 0, x=main_x), line("a1", 12, x=main_x), line("a2", 24, x=main_x), line("B", 60, x=main_x),
+                 line("S", 0, x=side_x), line("s1", 12, x=side_x), line("Langs", 35, x=side_x),
+                 line("S2", 60, x=side_x)]
+        rows, _ = groups.measure_groups(self._marks(main_x, side_x), [sec("Langs", 35, x=side_x)], [words])
+        r = only_group([r for r in rows if isinstance(r, GroupMeasure) and r.text == "A"])
+        assert r.pair_btw == ("a2", "B") and (r.internal, r.between) == (2.0, 26.0)
+
+    @pytest.mark.parametrize("main_x,side_x", [(10.0, 300.0), (300.0, 10.0)])
+    def test_the_main_columns_section_title_is_not_the_next_block_of_a_sidebar_group(self, main_x, side_x):
+        words = [line("S", 0, x=side_x), line("s1", 12, x=side_x), line("s2", 24, x=side_x), line("S2", 60, x=side_x),
+                 line("A", 0, x=main_x), line("Exp", 35, x=main_x), line("B", 60, x=main_x)]
+        rows, _ = groups.measure_groups(self._marks(main_x, side_x), [sec("Exp", 35, x=main_x)], [words])
+        r = only_group([r for r in rows if isinstance(r, GroupMeasure) and r.text == "S"])
+        assert r.pair_btw == ("s2", "S2") and r.between == 26.0
+
+    @pytest.mark.parametrize("main_x,side_x", [(10.0, 300.0), (300.0, 10.0)])
+    def test_a_head_measures_its_own_column_not_the_text_beside_it_at_the_same_height(self, main_x, side_x):
+        # the other column's tall line shares the baseline of A's last line: merged, it would grow that line's box
+        words = [line("A", 0, x=main_x), line("a1", 12, x=main_x), line("a2", 24, x=main_x),
+                 line("Beside", 24, x=side_x, h=16), line("B", 60, x=main_x), line("S", 0, x=side_x)]
+        rows, _ = groups.measure_groups([head("A", 0, x=main_x), head("B", 60, x=main_x), head("S", 0, x=side_x)],
+                                        [], [words])
+        r = only_group([r for r in rows if isinstance(r, GroupMeasure) and r.text == "A"])
+        assert (r.internal, r.between) == (2.0, 26.0)
+
+    def test_the_other_column_is_cut_even_when_its_words_start_a_hair_left_of_its_marks(self):
+        # the PDF word of a sidebar head can start 0.0004pt left of the mark's x (rounding): still the other column
+        words = [line("A", 0), line("a1", 12), line("a2", 24), line("Beside", 24, x=299.9996, h=16),
+                 line("B", 60), line("S", 0, x=299.9996)]
+        rows, _ = groups.measure_groups([head("A", 0), head("B", 60), head("S", 0, x=300.0)], [], [words])
+        r = only_group([r for r in rows if isinstance(r, GroupMeasure) and r.text == "A"])
+        assert (r.internal, r.between) == (2.0, 26.0)
+
+    @pytest.mark.parametrize("marker", [0.0, 15.0, 28.0])
+    def test_a_title_after_a_marker_bar_is_measured_in_its_own_column(self, marker):
+        # left sidebar, main column heads at x=300, the main title sits `marker` pt right of them; the sidebar's tall
+        # line on the baseline of the line above the title must not be that block above
+        tx = 300.0 + marker
+        words = [line("A", 0, x=300), line("Last", 40, x=300), line("Side", 41, x=10, h=14),
+                 line("Profile", 62, x=tx), line("Item", 84, x=300), line("Skill", 200, x=10)]
+        rows, _ = groups.measure_groups([head("A", 0, x=300), head("Skill", 200, x=10)],
+                                        [sec("Profile", 62, x=tx)], [words])
+        s = only_sec(rows)
+        assert (s.before, s.after) == (12.0, 12.0)
+
+
 # ---------------------------------------------------------------- check_group_proximity
 
 def _two_lines_then_next(between, internal=10.0):
