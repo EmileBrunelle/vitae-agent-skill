@@ -210,12 +210,17 @@ def _section_rows(heads: list[HeadMark], secs: list[SecMark], pages: list[PageIn
         pg = sc["page"]
         bx = min(xs[pg])
         tx = min(w[0] for w in srun)
+        # a right-hand column needs evidence: another head or title starting at this title's x (a centred or
+        # indented title has none, and is measured over the body column)
+        others = [h["x"] for h in heads if h["page"] == pg] + \
+            [min(w[0] for w in r) for s2, _, r in located if s2["page"] == pg and r is not srun]
+        in_column = any(abs(x - tx) <= _COLUMN_DX / 12 for x in others)
         if tx < bx - 5:
             continue                       # a rail title beside the body
         # the title's own column ends where the next column starts (a sidebar to the right): a line of that column at
         # the same height must not merge into the body line and become "the block above" the title
         right = min((x for x in starts[pg] if x > tx + _COLUMN_DX), default=None)
-        left = tx - 2 if tx > bx + _COLUMN_DX else bx - 2     # a title in a right-hand column: its column starts at it
+        left = tx - 2 if tx > bx + _COLUMN_DX and in_column else bx - 2     # a title in a right-hand column: its column starts at it
         lines = idx.lines(left, right)
         i = lines.line_index(srun)
         if i is None or i < 1 or i + 1 >= len(lines.lines):

@@ -402,6 +402,13 @@ class TestMeasureGroups:
         assert (s.before, s.after) == (7.0, 12.0)         # words 70pt apart on one line are one column: merged as ever
 
 
+    def test_a_centred_title_is_measured_over_the_body_column_not_clipped_to_its_right(self):
+        # a centred title (x=100) with no head or title at its x is indentation, not a right-hand column: the short
+        # body lines at x=10 stay its block above and its first line (engraved-card: 32.4 / 13.4, not 26.2)
+        words = [line("A", 0), line("B", 12), line("Last", 40), line("Centred", 62, x=100), line("Item", 84)]
+        s = only_sec(groups.measure_groups([head("A", 0)], [sec("Centred", 62, x=100)], [words])[0])
+        assert (s.before, s.after, s.ratio) == (12.0, 12.0, 1.0)
+
     # a left-sidebar page: sidebar at x=10 with its own head, main column at x=300
     def _left_sidebar(self, title_y, main_title):
         """`main_title`: the measured title is the main column's, else the sidebar's. The other column has a taller
