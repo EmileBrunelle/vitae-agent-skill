@@ -7,12 +7,14 @@ are the ones the argparse rewrite changes on purpose: unknown arguments and ever
 """
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -131,7 +133,12 @@ def scratch(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def test_verify_cli_snapshot(name, args, fonts, scratch, request):
     if fonts:
         request.getfixturevalue("template_fonts")
-    got = _run(args, scratch)
+    if CVR in args:         # the gate writes its PDF next to the shipped template: one run at a time across xdist workers
+        with open(Path(tempfile.gettempdir()) / "vitae-snapshot-templates.lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            got = _run(args, scratch)
+    else:
+        got = _run(args, scratch)
     if os.environ.get("UPDATE_SNAPSHOT"):
         data = json.loads(SNAPSHOT.read_text(encoding="utf-8")) if SNAPSHOT.exists() else {}
         data[name] = got
