@@ -65,3 +65,17 @@ class TestNearBoundary:
 
     def test_no_white_runs_means_no_boundary(self):
         assert page.near_boundary((100, 102), [], med=10.0) is False
+
+    def test_bar_at_top_of_page_counts_the_margin_above(self):
+        # a section opening a page: no white run precedes the band (4 thick, 14 white below: 18 < 2.0 x 12)
+        assert page.boundary_ink([(31, 45)], [(27, 31)], med=12.0) == [(27, 31)]
+
+    def test_top_bar_rule_needs_nothing_above_it(self):
+        # a text row sits above (a white run starts before the band): the margin is NOT credited
+        assert page.boundary_ink([(5, 8), (31, 45)], [(27, 31)], med=12.0) == []
+
+    def test_only_the_topmost_band_gets_the_margin(self):
+        assert page.boundary_ink([(50, 60)], [(27, 31), (40, 42)], med=12.0) == [(27, 31)]
+
+    def test_inkless_page_stays_empty(self):
+        assert page.boundary_ink([(31, 45)], [], med=12.0) == []

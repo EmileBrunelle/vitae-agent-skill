@@ -282,3 +282,20 @@ def test_running_match_is_level_aware_in_both_directions_and_defaults_missing_le
     assert boundary_headings([bare, {**bare, "page": 3}]) == []
     assert check_native_headings([{"text": "S", "page": 1, "y": 99.0}], [_at("R", 1, 20.0, 2), _at("R", 2, 20.0, 1)]) != []
     assert check_native_headings([{"text": "S", "page": 1, "y": 99.0}], [_at("R", 1, 20.0, 1), _at("R", 2, 20.0, 2)]) != []
+
+
+_NUM_SRC = '#section("Experience")[a]\n#section("Languages")[b]\n'
+
+
+@pytest.mark.parametrize("opening, fails", [
+    ("6\n\nLanguages\nFrench", False),          # numeral and title on separate lines
+    ("6.\n\nLanguages\nFrench", False),
+    ("VI\nLanguages\nFrench", False),
+    ("3\nbuilt the billing pipeline\nmore", True),   # a list item "3" opening mid-section
+    ("3\nLanguages used in the project were", True),
+    ("Some body line\nLanguages\nFrench", True),   # only a lone numeral is joined or skipped
+    ("6\n", True),                               # numeral alone, nothing to join
+], ids=["split-lines", "dot", "roman", "list-item", "list-item-heading-prefix", "body-then-heading", "numeral-only"])
+def test_numbered_heading_on_two_lines(opening, fails):
+    out = check_no_split(_NUM_SRC, ["Experience\nbody", opening])
+    assert any(f for f, _ in out) is fails

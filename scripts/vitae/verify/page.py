@@ -127,9 +127,18 @@ def boundary_ink(white: list[Band], ink: list[Band], med: float) -> list[Band]:
     that span reads as a boundary by the BOUNDARY_RATIO the white scan already
     uses. A thick band clears it on its own thickness, which is right: a
     knockout slab IS the boundary.
+
+    One more case: a section that opens a PAGE. `measure_fill.bands` trims to the
+    first ink row, so a bar at the very top has no white run above it, and its
+    span was only its own thickness plus the gap below -- a page-2 bar read as
+    no boundary. When no white run starts at or before the band and no other ink
+    band lies above, the margin above it is the white above it. The quorum is
+    unchanged: a page without ink bands still yields none.
     """
     def span(a: int, b: int) -> int:
         up = next((a - x for x, y in white if x <= a <= y), 0)
+        if up == 0 and not any(x <= a for x, _ in white) and all(a <= c for c, _ in ink):
+            up = a      # nothing above: the topmost ink on the page, so the crop's top margin is the white above it
         dn = next((y - b for x, y in white if x <= b <= y), 0)
         return up + (b - a) + dn
 
