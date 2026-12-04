@@ -19,10 +19,11 @@ from vitae.verify.pdf import banner_from_text
 
 # Axes lib.typ reports through <vitae-axis> metadata; the value is what a document that applies nothing is at (nothing
 # reported, nothing to add): the banner naming it is consistent with absent metadata. None: no default, the document must
-# call the primitive (bullet: `list-marker`; accent-role, skills-form, languages-form, date-place: their setter / call).
+# call the primitive (bullet: `list-marker`; accent-role, meta-style, skills-form, languages-form, date-place: their setter / call;
+# lib's `entry` records meta-style and accent-role even at the family default, so a late setter shows as mixed values).
 # boundary is recorded for every section by lib ("family" included), so absent there only means no section at all.
 CHECKED_DEFAULTS: dict[str, str | None] = {
-    "contact-style": "icons", "bullet": None, "boundary": "family", "meta-style": "family", "contact-layout": "line",
+    "contact-style": "icons", "bullet": None, "boundary": "family", "meta-style": None, "contact-layout": "line",
     "layout": "single", "margins": "family", "accent-role": None, "skills-form": None, "languages-form": None,
     "date-place": None,
 }
@@ -64,7 +65,13 @@ def _fix(axis: str, want: str, family: str | None = None) -> str:
         return f'#set list(marker: list-marker("{want}", {hue}))   // lib list-marker, in the family colour'
     if axis == "contact-style":
         return f'#set-contact-style("{want}")   // once, after the imports, before the header'
-    return snippets({"v": "3", "seed": "", axis: want}, family)[axis]
+    if axis == "languages-form" and want == "in-skills":
+        # the folded languages are a group of the skills call, not a block of their own: the real call, ready to paste there
+        return ('languages(pairs, form: "in-skills", label: "Languages")   // lib.typ; one more group of the skills call: '
+                '#skills((..groups, <this>), form: ...)')
+    # a verify user never passed `vary` flags: the gutter size is a default, not "no --date given"
+    return snippets({"v": "3", "seed": "", axis: want}, family,
+                    no_dates_note=" (default size; widen it if a date wraps)")[axis]
 
 
 def _cause(axis: str) -> str:

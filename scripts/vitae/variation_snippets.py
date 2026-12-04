@@ -103,11 +103,13 @@ _WHERE = {
 }
 
 
-def snippets(picks: dict[str, str], family: str | None = None, dates: Sequence[str] = ()) -> dict[str, str]:
-    """Where and how to apply each drawn axis, one line per axis: the exact Typst, then where it goes."""
+def snippets(picks: dict[str, str], family: str | None = None, dates: Sequence[str] = (),
+             no_dates_note: str = " (assumed: no --date given)") -> dict[str, str]:
+    """Where and how to apply each drawn axis, one line per axis: the exact Typst, then where it goes. `no_dates_note`
+    follows the gutter size when `dates` is empty (the caller says why the size is a default)."""
     code = lib_code(picks, family, dates)
     out = {axis: f"{c}   // lib.typ; {_WHERE[axis]}" for axis, c in code.items()}
     if "date-place" in out and picks["date-place"] == "gutter":
         out["date-place"] += (f"; gutter-width sized for a {longest_word(dates) or ASSUMED_LONGEST_WORD}-character "
-                              f"longest date word{'' if dates else ' (assumed: no --date given)'}")
+                              f"longest date word{'' if dates else no_dates_note}")
     return out

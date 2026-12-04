@@ -78,12 +78,16 @@
 // the colour a helper uses for `part` when the caller gave none: the role's, once `set-accent-role` was called, else none
 // (the helper keeps its own default). Call inside a `context`.
 #let accent-auto(part) = if accent-role-state.get().used { accent-on(part) } else { none }
-// the colour a DOCUMENT-LEVEL accent role forces on `part`, or none: the accent when the role carries `part`, else the ink
-// when one was given. A style a family passes (`date-st`, `title-st`, `stroke`) is recoloured with it: the axis set for the
-// whole document wins over the family's explicit styles, wherever the setter sits relative to the family's wrappers.
+// the colour a DOCUMENT-LEVEL accent role forces on `part`, or none. Inside the role: the accent (the ink when no accent was
+// given). Outside it: the ink when one was given, else the body colour once the role carries an accent, so a family's
+// accent-coloured date / bullet / rule / heading goes to ink exactly like the lib's own parts. A style a family passes
+// (`date-st`, `title-st`, `stroke`, the `list-marker` fill) is recoloured with it: the axis set for the whole document wins
+// over the family's explicit styles, wherever the setter sits relative to the family's wrappers. Call inside a `context`.
 #let accent-force(part) = {
   let s = accent-role-state.get()
-  if not s.used { none } else if part in accent-roles.at(s.role) and s.accent != none { s.accent } else if s.ink != auto { s.ink } else { none }
+  if not s.used { none }
+  else if part in accent-roles.at(s.role) { if s.accent != none { s.accent } else if s.ink != auto { s.ink } else { none } }
+  else if s.ink != auto { s.ink } else if s.accent != none { text.fill } else { none }
 }
 // `st` (a style function) with `part`'s forced colour laid INSIDE it: the innermost fill wins over the style's own
 #let force-colour(st, part) = { let c = accent-force(part); if c == none { st } else { it => st(text(fill: c, it)) } }
@@ -96,7 +100,10 @@
   meta-style-state.update(value)
 }
 #let gutter-width-state = state("gutter-width", 2.6cm)
-#let set-gutter-width(value) = gutter-width-state.update(value)
+#let set-gutter-width(value) = {
+  assert(type(value) == length, message: "set-gutter-width: the width is a length (2.6cm)")
+  gutter-width-state.update(value)
+}
 // name-fill — the document name in the colour its accent role gives it (a family sets size and face around it).
 #let name-fill(body) = context { let c = accent-auto("name"); if c == none { body } else { text(fill: c, body) } }
 // contact-sep-style — the glyph between header contact items: "dot" (DEFAULT: today's rendering: a gap in icons mode,
@@ -747,8 +754,11 @@
     #text(size: meta-size)[#if has-line { part-mark("org", line) }#line]
   ]
   note-axis("date-place", date-place)
+  // the accent role in force HERE (where the entry is coloured), "family" before any `set-accent-role`: an entry set before a
+  // late setter and one after it report different values, which verify's mixed-values branch turns into a WARN
+  note-axis("accent-role", if accent-role-state.get().used { accent-role-state.get().role } else { "family" })
   if entry-order != "role-first" { note-axis("entry-order", entry-order) }
-  if meta-style != "family" { note-axis("meta-style", meta-style) }
+  note-axis("meta-style", meta-style)
   // The opt-in layouts. The date's mark is flagged `inline` (verify then reads the date by position, whatever the
   // column) and the entry's head mark comes FIRST, in the first cell, so the date is emitted before every line of text.
   // org-first emits no `org` mark (the org line is the first line, there is nothing under the date to anchor).
@@ -1237,7 +1247,9 @@
   ).at(kind)
   let (iw, ih) = marker-ink.at(key, default: fallback)
   let (iw, ih) = (iw.to-absolute(), ih.to-absolute())
-  let fill = if fill != auto { fill } else { let c = accent-auto("bullet"); if c == none { text.fill } else { c } }
+  // a list marker (tag) takes the document accent role's bullet colour over the family's explicit fill
+  let fill = if fill != auto { if tag { let c = accent-force("bullet"); if c == none { fill } else { c } } else { fill } }
+    else { let c = accent-auto("bullet"); if c == none { text.fill } else { c } }
   // circle and bar are centred on the ink centre of the reference glyph "•": its top is `asc` (top bound) and its
   // ink height is the measured `dot` entry (Typst cannot measure a bottom bound above the baseline); the other kinds
   // keep their top-aligned ink.

@@ -145,7 +145,8 @@ def test_defaults_emit_no_new_axis(doc: Doc) -> None:
     src.write_text(HEAD + "#job()\n", encoding="utf-8")
     out = subprocess.run(["typst", "query", str(src), "<vitae-axis>", "--field", "value", "--root", str(tmp)],
                          capture_output=True, text=True, check=True).stdout
-    assert {a["axis"] for a in json.loads(out)} == {"date-place"}
+    # meta-style / accent-role at the family default ("family") are reported by every entry, to expose a late setter
+    assert {a["axis"] for a in json.loads(out) if a["value"] != "family"} == {"date-place"}
 
 
 # ------------------------------------------------------------- date-place
