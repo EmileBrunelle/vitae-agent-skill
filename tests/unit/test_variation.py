@@ -93,6 +93,12 @@ def test_hanging_title_families_never_draw_a_date_gutter_and_the_others_still_do
         assert places - {"gutter"} >= {"inline", "above"}, family   # the other values stay drawable
 
 
+def test_hanging_title_families_never_draw_a_sidebar_layout_and_the_others_still_do() -> None:
+    for family in FAMILIES:
+        layouts = {draw(n, family=family, have=HAVE).get("layout") for n in NAMES}
+        assert bool(layouts & {"sidebar-left", "sidebar-right"}) == (family not in HANG_FAMILIES), family
+
+
 @pytest.mark.parametrize("conservative", [False, True])
 def test_picks_are_lib_vocabulary_and_silent_defaults_are_absent(conservative: bool) -> None:
     for family in (None, *FAMILIES):

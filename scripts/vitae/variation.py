@@ -64,8 +64,9 @@ FAMILIES = ("avant-poster", "bold-display", "clause-index", "color-band", "edito
 # gutter-rail's rail wraps title and body and does not delegate to lib section(): no heading axis (boundary) for it.
 NO_HEADING_AXES = frozenset({"gutter-rail"})
 # The families whose header is lib's header-two-row, the only one that takes `contact-layout`.
-# Families whose section titles hang in the left margin (heading-place "hang" by default): a date gutter would narrow the
-# body twice (hang column + gutter), so `date-place` "gutter" is never drawn for them.
+# Families whose section titles hang in the left margin (heading-place "hang" by default): a date gutter or a sidebar
+# layout would narrow the body twice (hang column + gutter, or two rails), so neither `date-place` "gutter" nor `layout`
+# sidebar-* is ever drawn for them.
 HANG_FAMILIES = frozenset({"margin-index"})
 TWO_ROW_FAMILIES = frozenset({"clause-index", "editorial-serif", "keyline-corporate", "swiss-grid"})
 
@@ -125,7 +126,8 @@ def draw(seed: str, salt: str = "", family: str | None = None, conservative: boo
         picks["boundary"] = take("boundary", options("boundary"))
     picks["meta-style"] = take("meta-style", options("meta-style"))
     picks["languages-form"] = take("languages-form", options("languages-form"))
-    layout = take("layout", options("layout"))
+    layouts = [o for o in options("layout") if o == "single" or family not in HANG_FAMILIES]
+    layout = take("layout", layouts)
     skills = [o for o in options("skills-form") if layout == "single" or o not in SIDEBAR_SKILLS_DROP]
     picks["skills-form"] = take("skills-form", skills)
     faces = heading_faces(family, have)

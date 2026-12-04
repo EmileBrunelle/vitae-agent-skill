@@ -23,6 +23,21 @@ from vitae.verify.groups.proximity import KMark, _box, _dx, _group_row, _NextBlo
 from vitae.verify.groups.query import gnorm
 
 
+def column_starts_sorting(xs: list[float]) -> list[float]:
+    """The column edges of the head x's: x's within 60pt of the previous one are one column."""
+    out: list[float] = []
+    for i, x in enumerate(sorted(xs)):
+        if i == 0 or x - sorted(xs)[i - 1] > 60.0:
+            out.append(x)
+    return out
+
+
+def column_of_scanning(starts: list[float], x: float) -> float | None:
+    """The nearest column edge at or left of x (30pt of marker allowed), None for a rail."""
+    left = [c for c in starts if c <= x + 30.0]
+    return max(left) if left else None
+
+
 def lines_rebuilt(words: Sequence[Word], x_min: float) -> list[TextLine]:
     """Words (x0, y0, x1, y1, text) at or right of x_min, clustered into text
     lines by y-centre -> sorted list of dicts {y0, y1, c, x0, words}."""
@@ -115,14 +130,14 @@ def next_block_filtering(h: HeadMark, hx: float, words: list[Word], marks: list[
 
 
 def next_line_index_rebuilding(words: list[Word], hx: float, lines: list[TextLine], run: list[Word], i0: int,
-                     mrun: list[Word], rail: bool) -> tuple[list[TextLine], int | None, int | None]:
+                     mrun: list[Word], rail: bool, right: float | None = None) -> tuple[list[TextLine], int | None, int | None]:
     """(lines, index of the head's line, index of the next block's line) once the next block is
     known; either index is None when it cannot be placed."""
     if not rail:
         mx0 = min(w[0] for w in mrun)
         i0n: int | None = i0
         if mx0 < hx - 2:               # in-flow title starting left of an indented head
-            lines = lines_rebuilt(words, mx0 - 2)
+            lines = lines_rebuilt([w for w in words if right is None or w[0] < right], mx0 - 2)
             i0n = line_index_scanning(lines, run)
         return lines, i0n, line_index_scanning(lines, mrun) if i0n is not None else None
     # title set in a rail beside the body
@@ -133,7 +148,7 @@ def next_line_index_rebuilding(words: list[Word], hx: float, lines: list[TextLin
 
 
 def measure_head_rebuilding(h: HeadMark, marks: list[KMark], pages_words: list[list[Word]],
-                  gap_fn: GapFn) -> tuple[GroupMeasure | None, bool]:
+                  gap_fn: GapFn, starts: list[float]) -> tuple[GroupMeasure | None, bool]:
     """(row, skipped) for one head: a row when its group is measurable; skipped when its text or its next
     block could not be located; neither for a last block on its page or a single-line group."""
     if not 1 <= h["page"] <= len(pages_words):
@@ -143,19 +158,30 @@ def measure_head_rebuilding(h: HeadMark, marks: list[KMark], pages_words: list[l
     if run is None:
         return None, True
     hx = min(w[0] for w in run)
-    lines = lines_rebuilt(words, hx - 2)
+    col = column_of_scanning(starts, hx)
+    nxt = min((c for c in starts if col is not None and c > col), default=None)
+    right = None if nxt is None else nxt - 2.0
+    lines = lines_rebuilt([w for w in words if right is None or w[0] < right], hx - 2)
     i0 = line_index_scanning(lines, run)
     if i0 is None:
         return None, True
     # next block head on this page (entry head, skill label or section title)
+
+    def other_column(m: KMark) -> bool:
+        mr = find_run_scanning(words, m.text, m.y)
+        if mr is None:
+            return False
+        sc = column_of_scanning(starts, min(w[0] for w in mr))
+        return sc is not None and sc != col
+
     later = [m for m in marks if m.page == h["page"] and m.y > h["y"] + 2
-             and not (m.k == "h" and _dx(m, h) > 60)]
+             and not (m.k == "h" and _dx(m, h) > 60) and not (m.k == "s" and other_column(m))]
     if not later:
         return None, False                 # last block on its page: no next head
     nb = next_block_filtering(h, hx, words, marks, later)
     if nb is None:
         return None, True
-    lines, i0n, i_next = next_line_index_rebuilding(words, hx, lines, run, i0, nb.words, nb.rail)
+    lines, i0n, i_next = next_line_index_rebuilding(words, hx, lines, run, i0, nb.words, nb.rail, right)
     if i_next is None or i0n is None or i_next <= i0n + 1:
         return None, False                 # single-line group (or no next head): nothing inside
     return _group_row(h, nb.mark, lines, i0n, i_next, gap_fn), False
@@ -192,10 +218,10 @@ def section_rows_rebuilding(heads: list[HeadMark], secs: list[SecMark], pages_wo
         tx = min(w[0] for w in srun)
         if tx < bx - 5:
             continue                       # a rail title beside the body
-        in_column = any(abs(h["x"] - tx) <= 5.0 for h in heads if h["page"] == pg)
+        col = column_of_scanning(column_starts_sorting(xs[pg]), tx)
         right = min((x for x in starts[pg] if x > tx + 60.0), default=None)
-        left = tx - 2 if tx > bx + 60.0 and in_column else bx - 2
-        kept = [w for w in words if w[0] >= left and (right is None or w[0] < right)]
+        left = col - 2 if col is not None and col > bx + 60.0 else bx - 2
+        kept = [w for w in words if w[0] >= left and (right is None or w[0] < right - 2.0)]
         lines = lines_rebuilt(kept, 0.0)
         i = line_index_scanning(lines, srun)
         if i is None or i < 1 or i + 1 >= len(lines):
@@ -230,7 +256,8 @@ def measure_groups_rebuilding(heads: list[Mark], secs: list[Mark], pages_words: 
     marks: list[KMark] = [KMark("h", h["text"], h["page"], h["y"], h["x"]) for h in placed]
     marks.extend(KMark("s", s["text"], s["page"], s["y"], s.get("x")) for s in placed_secs)
     for h in sorted(placed, key=lambda h: (h["page"], h["y"])):
-        row, skip = measure_head_rebuilding(h, marks, pages_words, gap_fn)
+        starts = column_starts_sorting([m.x for m in marks if m.page == h["page"] and m.k == "h" and m.x is not None])
+        row, skip = measure_head_rebuilding(h, marks, pages_words, gap_fn, starts)
         skipped += skip
         if row is not None:
             rows.append(row)

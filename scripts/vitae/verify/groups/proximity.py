@@ -31,6 +31,28 @@ from vitae.verify.pdf import boxes_unavailable, word_boxes
 
 # a mark this far right of a title starts another column (the same 60pt the next-block search calls a column)
 _COLUMN_DX = 60.0
+# a title sits at most this far RIGHT of its column's start (a marker bar before it) and still belongs to that column
+_COLUMN_BAND = 30.0
+# slack at a column edge: a head mark's x and its word's x in the PDF differ by rounding (the word can start left of the mark)
+_EDGE = 2.0
+
+
+def column_starts(xs: list[float]) -> list[float]:
+    """The left edges of the columns the head x's make: x's within _COLUMN_DX of each other are one column (its
+    leftmost x is the edge)."""
+    out: list[float] = []
+    last: float | None = None
+    for x in sorted(xs):
+        if last is None or x - last > _COLUMN_DX:
+            out.append(x)
+        last = x
+    return out
+
+
+def column_of(starts: list[float], x: float) -> float | None:
+    """The start of the column a title or head at `x` belongs to: the nearest column edge at or left of it (within
+    _COLUMN_BAND to its right: a marker bar before the title); None when it sits left of every column (a rail)."""
+    return max((s for s in starts if s <= x + _COLUMN_BAND), default=None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +81,7 @@ class _HeadSpot:
     lines: LineSet
     run: list[Word]
     i0: int
+    right: float | None = None      # where the next column to the right starts
 
 
 def _dx(m: KMark, h: HeadMark) -> float:
@@ -117,7 +140,7 @@ def _next_line_index(idx: PageIndex, spot: _HeadSpot, nb: _NextBlock) -> tuple[L
         mx0 = min(w[0] for w in mrun)
         i0n: int | None = i0
         if mx0 < hx - 2:               # in-flow title starting left of an indented head
-            lines = idx.lines(mx0 - 2)
+            lines = idx.lines(mx0 - 2, spot.right)
             i0n = lines.line_index(run)
         return lines, i0n, lines.line_index(mrun) if i0n is not None else None
     # title set in a rail beside the body
@@ -153,30 +176,46 @@ def _group_row(h: HeadMark, m: KMark, lines: list[TextLine], i0: int, i_next: in
                         pair_in=(tx[wi], tx[wi + 1]), pair_btw=(tx[-2], tx[-1]))
 
 
+def _other_column(idx: PageIndex, m: KMark, starts: list[float], col: float | None) -> bool:
+    """True when section mark `m` is set in a column other than `col` (a rail title left of every column is not)."""
+    run = idx.find_run(m.text, m.y)
+    if run is None:
+        return False
+    sc = column_of(starts, min(w[0] for w in run))
+    return sc is not None and sc != col
+
+
 def _measure_head(h: HeadMark, page_marks: list[KMark], idx: PageIndex | None,
-                  gap_fn: GapFn) -> tuple[GroupMeasure | None, bool]:
+                  gap_fn: GapFn, starts: list[float]) -> tuple[GroupMeasure | None, bool]:
     """(row, skipped) for one head: a row when its group is measurable; skipped when its text or its next
     block could not be located; neither for a last block on its page or a single-line group. `idx`: the index of
-    the head's page (None when the PDF has no such page), `page_marks`: the marks on that page."""
+    the head's page (None when the PDF has no such page), `page_marks`: the marks on that page, `starts`: the
+    column edges of that page's heads."""
     if idx is None:
         return None, True
     run = idx.find_run(h["text"], h["y"])
     if run is None:
         return None, True
     hx = min(w[0] for w in run)
-    lines = idx.lines(hx - 2)
+    col = column_of(starts, hx)
+    # the head's column ends where the next one starts: its lines never merge with the other column's at one height
+    nxt = min((s for s in starts if col is not None and s > col), default=None)
+    right = None if nxt is None else nxt - _EDGE        # a mark's x and its word's x differ by rounding
+    lines = idx.lines(hx - 2, right)
     i0 = lines.line_index(run)
     if i0 is None:
         return None, True
-    # next block head on this page (entry head, skill label or section title)
+    # next block head on this page (entry head, skill label or section title) of this column: a section title
+    # set in another column (a sidebar's) is not what follows this head
     later = [m for m in page_marks if m.y > h["y"] + 2
-             and not (m.k == "h" and _dx(m, h) > 60)]
+             and not (m.k == "h" and _dx(m, h) > 60)
+             and not (m.k == "s" and _other_column(idx, m, starts, col))]
     if not later:
         return None, False                 # last block on its page: no next head
     nb = _next_block(h, hx, idx, page_marks, later)
     if nb is None:
         return None, True
-    lines, i0n, i_next = _next_line_index(idx, _HeadSpot(hx, lines, run, i0), nb)
+    lines, i0n, i_next = _next_line_index(idx, _HeadSpot(hx, lines, run, i0, right), nb)
     if i_next is None or i0n is None or i_next <= i0n + 1:
         return None, False                 # single-line group (or no next head): nothing inside
     return _group_row(h, nb.mark, lines.lines, i0n, i_next, gap_fn), False
@@ -210,16 +249,18 @@ def _section_rows(heads: list[HeadMark], secs: list[SecMark], pages: list[PageIn
         pg = sc["page"]
         bx = min(xs[pg])
         tx = min(w[0] for w in srun)
-        # a right-hand column needs evidence: a head starting at this title's x. Centred titles of equal width, or an
-        # indented title, have none and are measured over the body column
-        in_column = any(abs(h["x"] - tx) <= _COLUMN_DX / 12 for h in heads if h["page"] == pg)
+        # a right-hand column needs evidence: a column of heads whose edge is at or left of this title's x (within a
+        # marker bar's width). Centred titles of equal width, or an indented title, are in the body column's band
+        col = column_of(column_starts(xs[pg]), tx)
         if tx < bx - 5:
             continue                       # a rail title beside the body
         # the title's own column ends where the next column starts (a sidebar to the right): a line of that column at
         # the same height must not merge into the body line and become "the block above" the title
         right = min((x for x in starts[pg] if x > tx + _COLUMN_DX), default=None)
-        left = tx - 2 if tx > bx + _COLUMN_DX and in_column else bx - 2     # a title in a right-hand column: its column starts at it
-        lines = idx.lines(left, right)
+        # a title in a right-hand column: its column starts at the column's edge (a marker bar before the title puts the
+        # title right of it)
+        left = col - 2 if col is not None and col > bx + _COLUMN_DX else bx - 2
+        lines = idx.lines(left, None if right is None else right - _EDGE)
         i = lines.line_index(srun)
         if i is None or i < 1 or i + 1 >= len(lines.lines):
             continue
@@ -255,10 +296,11 @@ def measure_groups(heads: list[Mark], secs: list[Mark], pages_words: list[list[W
     by_page: dict[int, list[KMark]] = {}
     for m in marks:
         by_page.setdefault(m.page, []).append(m)
+    col_starts = {pg: column_starts([m.x for m in ms if m.k == "h" and m.x is not None]) for pg, ms in by_page.items()}
     # one index per page, built once for every head and title on it
     pages = [PageIndex(words) for words in pages_words]
     for h in sorted(placed, key=lambda h: (h["page"], h["y"])):
-        row, skip = _measure_head(h, by_page[h["page"]], page_at(pages, h["page"]), gap_fn)
+        row, skip = _measure_head(h, by_page[h["page"]], page_at(pages, h["page"]), gap_fn, col_starts[h["page"]])
         skipped += skip
         if row is not None:
             rows.append(row)
