@@ -150,13 +150,14 @@ def _next_head_word(pw: list[WordBox], recs: list[EntryRecord], ix: int, h: Head
 
 
 def _inline_column_edge(pw: list[WordBox], di: list[int], h: HeadMark, d: HeadMark, dl: float, edge: float) -> float:
-    """Right edge of the entry's column for an inline date: the words of the lines above the date's line, chained
+    """Right edge of the entry's column for an inline date: the words of the entry's own lines above the date's line, chained
     from the role's start by word gaps (a space, not a gutter), extend the date's end; a word beyond a gutter
     (another column) does not."""
     gap = 0.6 * max(d.get("h", 0), 6)
     run = h["x"] - 1.5
-    for i in sorted((i for i, w in enumerate(pw) if i not in di and y_center(w) < dl - 3 and w[0][0] >= h["x"] - 1.5),
-                    key=lambda i: pw[i][0][0]):
+    # only the entry's own lines (the band `rw` uses): a full-width line above the head must not bridge a gutter
+    for i in sorted((i for i, w in enumerate(pw) if i not in di and h["y"] - 2 <= y_center(w) < dl - 3
+                     and w[0][0] >= h["x"] - 1.5), key=lambda i: pw[i][0][0]):
         if pw[i][0][0] > run + gap:
             break
         run = max(run, pw[i][0][2])
