@@ -19,17 +19,9 @@ from vitae.core.base import (
     is_placed,
     is_sec_placed,
 )
+from vitae.verify.columns import column_starts
 from vitae.verify.groups.proximity import KMark, _box, _dx, _group_row, _NextBlock
 from vitae.verify.groups.query import gnorm
-
-
-def column_starts_sorting(xs: list[float]) -> list[float]:
-    """The column edges of the head x's: x's within 60pt of the previous one are one column."""
-    out: list[float] = []
-    for i, x in enumerate(sorted(xs)):
-        if i == 0 or x - sorted(xs)[i - 1] > 60.0:
-            out.append(x)
-    return out
 
 
 def column_of_scanning(starts: list[float], x: float) -> float | None:
@@ -209,7 +201,8 @@ def section_rows_rebuilding(heads: list[HeadMark], secs: list[SecMark], pages_wo
             skipped += 1
             continue
         located.append((sc, words, srun))
-    starts: dict[int, list[float]] = {pg: list(v) for pg, v in xs.items()}
+    shared = {pg: column_starts([w[:4] for w in (pages_words[pg - 1] if 1 <= pg <= len(pages_words) else [])], v) for pg, v in xs.items()}
+    starts: dict[int, list[float]] = {pg: [*shared[pg], *v] for pg, v in xs.items()}
     for sc, _, srun in located:
         starts[sc["page"]].append(min(w[0] for w in srun))
     for sc, words, srun in located:
@@ -218,7 +211,7 @@ def section_rows_rebuilding(heads: list[HeadMark], secs: list[SecMark], pages_wo
         tx = min(w[0] for w in srun)
         if tx < bx - 5:
             continue                       # a rail title beside the body
-        col = column_of_scanning(column_starts_sorting(xs[pg]), tx)
+        col = column_of_scanning(shared[pg], tx)
         right = min((x for x in starts[pg] if x > tx + 60.0), default=None)
         left = col - 2 if col is not None and col > bx + 60.0 else bx - 2
         kept = [w for w in words if w[0] >= left and (right is None or w[0] < right - 2.0)]
@@ -256,7 +249,8 @@ def measure_groups_rebuilding(heads: list[Mark], secs: list[Mark], pages_words: 
     marks: list[KMark] = [KMark("h", h["text"], h["page"], h["y"], h["x"]) for h in placed]
     marks.extend(KMark("s", s["text"], s["page"], s["y"], s.get("x")) for s in placed_secs)
     for h in sorted(placed, key=lambda h: (h["page"], h["y"])):
-        starts = column_starts_sorting([m.x for m in marks if m.page == h["page"] and m.k == "h" and m.x is not None])
+        starts = column_starts([w[:4] for w in (pages_words[h["page"] - 1] if 1 <= h["page"] <= len(pages_words) else [])],
+                               [m.x for m in marks if m.page == h["page"] and m.k == "h" and m.x is not None])
         row, skip = measure_head_rebuilding(h, marks, pages_words, gap_fn, starts)
         skipped += skip
         if row is not None:

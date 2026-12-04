@@ -17,6 +17,7 @@ from vitae.core.base import Band, Box, WordBox
 from vitae.core.env import importable
 from vitae.core.level import Finding, Level
 from vitae.core.pixels import colour_counts, far_in_any_channel, gray_pixels
+from vitae.verify.columns import gutters
 from vitae.verify.fonts import classify_font_fallback, font_sources, requested_families
 from vitae.verify.page import (
     BOUNDARY_RATIO,
@@ -174,44 +175,39 @@ def check_text_clip(png: str, boxes: Sequence[WordBox] | None) -> list[str]:
     return out
 
 
-# Columns of a two-column page. A boundary row is white only where BOTH columns are blank, so the full-page row scan
-# misses a rule, bar or marker of one column. A gutter is a strip at least COLUMN_GUTTER of the page width that
-# (almost) no word box crosses; each column is then scanned alone, on a copy of the raster with everything outside it
-# painted as paper (same size, so every threshold keeps its absolute meaning).
-COLUMN_GUTTER = 0.025
-COLUMN_CROSS = 0.03       # share of word boxes allowed to cross a gutter (a full-width header line)
+# Columns of a multi-column page. A boundary row is white only where ALL columns are blank, so the full-page row scan
+# misses a rule, bar or marker of one column. The columns come from the shared model (verify/columns.py: the gutters of
+# the word boxes, computed once per page, the same one the proximity gate reads). The BODY column (the one with the most
+# words) is then scanned alone, on a copy of the raster with everything outside it painted as paper (same size, so every
+# threshold keeps its absolute meaning). Only the body's own devices count: two devices in a sidebar are no boundary
+# system when every body boundary is bare, and a band with ink in a gutter at its rows (a full-width header rule) belongs
+# to no column, so it is not a device of the body either.
 COLUMN_MIN_ROWS = 6       # a column needs this many white runs to be judged, as a whole page does
 
 
 def _column_spans(boxes: Sequence[Box], w: int) -> list[tuple[int, int]]:
-    """Pixel x-ranges of the page's text columns (one range for a single-column page), from the word boxes alone."""
+    """Pixel x-ranges of the page's text columns (one range for a single-column page), cut in the middle of each gutter."""
     sc = FURNITURE_SCALE
-    if len(boxes) < 20:
-        return [(0, w)]
-    cover = [0] * (w + 1)
-    for bx in boxes:
-        cover[max(0, int(bx[0] * sc))] += 1
-        cover[min(w, int(bx[2] * sc) + 1)] -= 1
-    lo = min(int(bx[0] * sc) for bx in boxes)
-    hi = max(int(bx[2] * sc) for bx in boxes)
-    limit = COLUMN_CROSS * len(boxes)
-    cuts: list[int] = []
-    run = 0
-    start: int | None = None
-    for x in range(w + 1):
-        run += cover[x]
-        if lo < x < hi and run <= limit:
-            start = x if start is None else start
-        elif start is not None:
-            if x - start >= COLUMN_GUTTER * w:
-                cuts.append((start + x) // 2)
-            start = None
-    edges = [0, *cuts, w]
+    edges = [0, *(int((a + b) / 2 * sc) for a, b in gutters(boxes)), w]
     return list(itertools.pairwise(edges))
 
 
+def _crosses_gutter(im: Image.Image, band: Band, strips: list[tuple[int, int]], paper: int) -> bool:
+    """True when a gutter is inked across its whole width at the rows of `band`: a rule or slab running across the
+    columns. A marker bar left of a body heading only touches the gutter's edge and does not count."""
+    for x0, x1 in strips:
+        rows = im.crop((x0, band[0], x1, band[1] + 1))
+        w, h = rows.size
+        if w and h:
+            px = rows.tobytes()
+            inked = sum(1 for x in range(w) if any(px[y * w + x] < paper - 40 for y in range(h)))
+            if inked >= 0.9 * w:
+                return True
+    return False
+
+
 def _column_union(path: str, boxes: Sequence[Box] | None, page_union: list[Band]) -> list[Band]:
-    """The devices found column by column when the page has several (summed over columns), else `page_union`."""
+    """The devices of the body column when the page has several, else `page_union`."""
     if not boxes:
         return page_union
     im = Image.open(path).convert("L")
@@ -221,25 +217,24 @@ def _column_union(path: str, boxes: Sequence[Box] | None, page_union: list[Band]
     import statistics
     paper = max(range(256), key=im.histogram().__getitem__)
     sc = FURNITURE_SCALE
-    out: list[Band] = []
+    strips = [(int(a * sc), int(b * sc) + 1) for a, b in gutters(boxes)]
+    cols = [(x0, x1, [bx for bx in boxes if x0 <= (bx[0] + bx[2]) / 2 * sc < x1]) for x0, x1 in spans]
+    x0, x1, mine = max(cols, key=lambda c: len(c[2]))
+    col = Image.new("L", im.size, paper)
+    col.paste(im.crop((x0, 0, x1, im.size[1])), (x0, 0))
     with tempfile.TemporaryDirectory() as tmp:
-        for x0, x1 in spans:
-            mine = [bx for bx in boxes if x0 <= (bx[0] + bx[2]) / 2 * sc < x1]
-            if not mine:
-                continue
-            col = Image.new("L", im.size, paper)
-            col.paste(im.crop((x0, 0, x1, im.size[1])), (x0, 0))
-            png = os.path.join(tmp, "col.png")
-            col.save(png)
-            scan = measure_fill.bands(png)
-            white = scan[1]
-            runs = [b - a for a, b in white]
-            if len(runs) < COLUMN_MIN_ROWS:
-                continue
-            med = statistics.median(runs)
-            if med <= 0:
-                continue
-            out.extend(_boundary_union(png, mine, scan, med, column=True))
+        png = os.path.join(tmp, "col.png")
+        col.save(png)
+        scan = measure_fill.bands(png)
+        runs = [b - a for a, b in scan[1]]
+        if len(runs) < COLUMN_MIN_ROWS:
+            return page_union
+        med = statistics.median(runs)
+        if med <= 0:
+            return page_union
+        off = int(scan[0] * 0.02)       # the bands are in the crop's frame (see _boundary_union)
+        out = [b for b in _boundary_union(png, mine, scan, med, column=True)
+               if not _crosses_gutter(im, (b[0] + off, b[1] + off), strips, paper)]
     return out if len(out) > len(page_union) else page_union
 
 
@@ -272,7 +267,7 @@ def _boundary_union(path: str, boxes: Sequence[Box] | None, scan: tuple[int, lis
             union.append(band)
     # An inline heading rule (heading text, then a rule to the right margin on the same line) is a boundary device
     # no white-run or proximity test can place: found from the heading line (page.inline_rule_bands).
-    for band in inline_rule_bands(path, boxes, all_ink, white, med):
+    for band in inline_rule_bands(path, boxes, (all_ink, white), med, column):
         if not any(_overlap(band, u) for u in union):
             union.append(band)
     # A short rule under a hanging title shares its rows with the body beside it: found from the title (page.hang_rule_bands).
