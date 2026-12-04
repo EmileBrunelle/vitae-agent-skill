@@ -149,6 +149,20 @@ def _next_head_word(pw: list[WordBox], recs: list[EntryRecord], ix: int, h: Head
     return first_word(pw, nxt["x"], nxt["y"], nxt["y"] + 40, x_end=n_end)
 
 
+def _inline_column_edge(pw: list[WordBox], di: list[int], h: HeadMark, d: HeadMark, dl: float, edge: float) -> float:
+    """Right edge of the entry's column for an inline date: the words of the lines above the date's line, chained
+    from the role's start by word gaps (a space, not a gutter), extend the date's end; a word beyond a gutter
+    (another column) does not."""
+    gap = 0.6 * max(d.get("h", 0), 6)
+    run = h["x"] - 1.5
+    for i in sorted((i for i, w in enumerate(pw) if i not in di and y_center(w) < dl - 3 and w[0][0] >= h["x"] - 1.5),
+                    key=lambda i: pw[i][0][0]):
+        if pw[i][0][0] > run + gap:
+            break
+        run = max(run, pw[i][0][2])
+    return max(edge, run + 1.5)
+
+
 def _read_order_failure(e: _DatedEntry, pw: list[WordBox], ix: _ReadIndices,
                         warn: Callable[[str], object]) -> str | None:
     """The FAIL message when the date is read out of order, else None (warning when the org line's
@@ -162,6 +176,10 @@ def _read_order_failure(e: _DatedEntry, pw: list[WordBox], ix: _ReadIndices,
     # the entry's own x-band only: a word that starts right of the date's end belongs to another column (a sidebar
     # beside the main column sits at the same height), never to this role
     col_right = d["x"] + d.get("w", 0) + 1.5
+    if d.get("inline"):
+        # an inline date sits inside the role: the role's words of an earlier line run on to the right of it, so the
+        # bound is the column's edge (words chained from the date by ordinary word gaps), not the date's end
+        col_right = _inline_column_edge(pw, di, h, d, dl, col_right)
     rw = [i for i, w in enumerate(pw) if i not in di and h["x"] - 1.5 <= w[0][0] < col_right
           and h["y"] - 2 <= y_center(w) <= dl + 3
           and (w[0][2] <= d["x"] - 1 if not d.get("inline") else
