@@ -32,7 +32,7 @@
 // Each header contact goes through `contact`, a #box[…~…] so the mark can never
 // be orphaned at a line end (`nb` is the untagged form, for Languages and skills) — and it drops the mark cleanly if the fetch
 // failed, leaving the URL as plain text.
-#import "../../lib.typ": contact-sep, marks, nb, contact, ghost, drawn-marker, list-marker, workday, wd-section, wd-page, entry as wd-entry, srow, masthead
+#import "../../lib.typ": contact-sep, marks, nb, contact, ghost, drawn-marker, list-marker, workday, wd-section, section as lib-section, wd-page, entry as wd-entry, srow, masthead
 // vertical rhythm: 1.000 as designed; a tuner stretches every pt gap through it
 #let rhythm = 0.978
 #let mk = marks(ic-col)
@@ -48,14 +48,17 @@
 #set par(justify: false, leading: 0.569em, spacing: 0.605em)
 
 // device: heading reversed out of a solid accent bar, no rules at all
-#let section(t, body, airy: false) = block(breakable: false,
-  above: if airy { 19pt * rhythm } else { 14pt * rhythm }, below: 0pt)[
-  #block(width: 100%, fill: accent, inset: (x: 6pt, y: 2.5pt))[
-    #text(font: dispf, size: 12.1pt, weight: "bold", fill: white)[#upper(t)]
+#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+  lib-section(t, body,
+    above: if airy { 19pt } else { 14pt }, below: 8pt, rhythm: rhythm, accent: accent,
+    title-st: it => text(font: dispf, size: 12.1pt, weight: "bold", fill: dark, upper(it)),
+    boundary: boundary, heading-case: heading-case, heading-place: heading-place,
+    device: (title, acc, h) => [
+  #block(width: 100%, fill: acc, inset: (x: 6pt, y: 2.5pt))[
+    #text(font: dispf, size: 12.1pt, weight: "bold", fill: white)[#upper(title)]
   ]
-  #v(8pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
+])
+}
 
 // lib.typ's `entry` sets the head (role, date, org line) — its measured
 // in-head spacing is what keeps the org line grouped with its own role.

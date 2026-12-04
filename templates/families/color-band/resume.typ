@@ -38,14 +38,18 @@
 #set par(justify: false, leading: 0.583em, spacing: 0.631em)
 
 // device: heading reversed out of a solid accent bar, no rules at all
-#let section(t, body, airy: false) = block(breakable: false,
-  above: if airy { 19pt * rhythm } else { 14pt * rhythm }, below: 0pt)[
-  #block(width: 100%, fill: accent, inset: (x: 6pt, y: 2.5pt))[
-    #text(font: dispf, size: 12.1pt, weight: "bold", fill: white)[#upper(t)]
+#let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
+#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+  lib-section(t, body,
+    above: if airy { 19pt } else { 14pt }, below: 8.5pt, rhythm: rhythm, accent: accent,
+    title-st: it => text(font: dispf, size: 12.1pt, weight: "bold", fill: dark, upper(it)),
+    boundary: boundary, heading-case: heading-case, heading-place: heading-place,
+    device: (title, acc, h) => [
+  #block(width: 100%, fill: acc, inset: (x: 6pt, y: 2.5pt))[
+    #text(font: dispf, size: 12.1pt, weight: "bold", fill: white)[#upper(title)]
   ]
-  #v(8.5pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
+])
+}
 
 #let job(role, org, dates, note, expected: false) = entry(role, org, dates, note, expected: expected,
   date-st: it => text(size: 9pt, fill: accent2, weight: "bold", it),
