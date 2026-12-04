@@ -74,7 +74,7 @@ executionEnvironments = [
 
 [tool.pytest.ini_options]
 # Unmarked tests are pure unit tests. `pytest tests/unit` runs everything; `-m "not integration and not lint"` is the fast loop.
-addopts = "--strict-markers"
+addopts = "--strict-markers --dist worksteal"
 markers = [
     "integration: spawns subprocesses, uses external binaries or real sockets",
     "lint: repo ratchet over the checked-in files (SKILL.md, Markdown, references), not over code behaviour",
