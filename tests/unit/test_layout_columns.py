@@ -264,6 +264,26 @@ def test_a_pale_full_width_rule_crosses_the_gutter_like_a_dark_one(tmp_path, lum
     assert failed and any("boundaries carry no ink" in m for m in msgs)
 
 
+@pytest.mark.parametrize("kind", ["dashed", "under_header_line"])
+def test_a_dashed_rule_and_a_rule_under_a_header_line_cross_the_gutter(tmp_path, kind):
+    # dashed: a 1 px gap every 100 px (1 %) in a 3 px rule; under_header_line: a solid rule whose rows all lie in the word box of
+    # a header line spanning both columns. Neither is a device of the body column, so the bare page still fails
+    im, d = _canvas()
+    boxes: list[Box] = []
+    _flow(d, boxes, 150, 420, y0=100, rows=5)
+    _flow(d, boxes, 600, 1100, y0=140, seed=2)
+    for y in (405, 700, 1000):
+        d.rectangle([150, y, 1100, y + 2], fill=20)
+        if kind == "dashed":
+            for x in range(200, 1100, 100):
+                d.rectangle([x, y, x, y + 2], fill=255)
+        else:
+            boxes.append((150 / FURNITURE_SCALE, (y - 12) / FURNITURE_SCALE, 1100 / FURNITURE_SCALE, (y + 3) / FURNITURE_SCALE))
+    im.save(tmp_path / "p.png")
+    failed, msgs = _verdict(str(tmp_path / "p.png"), boxes)
+    assert failed and any("boundaries carry no ink" in m for m in msgs)
+
+
 def test_crossing_is_measured_from_the_paper_in_both_directions():
     im = Image.new("L", (400, 100), 30)                          # a dark ground, a light rule across the gutter
     ImageDraw.Draw(im).rectangle([20, 10, 380, 12], fill=200)
@@ -340,18 +360,19 @@ def _date_gutter_page(tmp_path):
     return str(tmp_path / "p.png"), boxes
 
 
-def test_unknown_head_marks_cut_at_every_gutter_as_before(tmp_path):
-    # no `typst query` (head marks unknown): the narrow gutter cuts as it did before the marks were read, so the body's
-    # dashes (column floor) still count and the page passes; a page whose marks ARE known keeps the date-gutter rule
+def test_unknown_head_marks_never_cut_a_narrow_gutter(tmp_path):
+    # no `typst query` (head marks unknown): a narrow date gutter is no column (the pre-lot rule, never looser), so the
+    # body's dashes (column floor) do not count and the page fails as the one-column page it is
     png, boxes = _date_gutter_page(tmp_path)
-    assert len(column_gutters(boxes, None)) == len(gutters(boxes)) == 1
-    assert column_gutters(boxes, []) == []
+    assert len(gutters(boxes)) == 1
+    assert column_gutters(boxes, None) == column_gutters(boxes, []) == []
     failed, msgs = _verdict(png, boxes, head_xs=None)
-    assert not failed and any("boundary devices:" in m for m in msgs)
+    assert failed and any("boundaries carry no ink" in m for m in msgs)
     r = list(check_whitespace(png, boxes=boxes))                 # the default facts: marks unknown
-    assert not any(f for f, _ in r)
-    failed, _ = _verdict(png, boxes, head_xs=[444 / FURNITURE_SCALE])
-    assert failed
+    assert any(f for f, _ in r)
+    # with heads on both sides the same gutter cuts and the page passes
+    failed, _ = _verdict(png, boxes, head_xs=[250 / FURNITURE_SCALE, 444 / FURNITURE_SCALE])
+    assert not failed
     # verify reads "unknown" from a missing query only, not from a page without marks
     assert _head_xs(None, 1) is None
     assert _head_xs([HeadMark(text="A", page=2, x=50.0, y=100.0, kind="entry")], 1) == ()
@@ -414,9 +435,6 @@ def test_a_text_line_band_never_crosses_on_the_union_of_its_rows():
     assert not _crosses_gutter(im, (8, 24), crossings, 255)
     d.rectangle([330, 30, 470, 31], fill=20)                                    # a rule over the same strip
     assert _crosses_gutter(im, (30, 31), crossings, 255)
-    # a row inside a word box is text, whatever its ink: ink end to end there is no rule
-    assert not _crosses_gutter(im, (30, 31), crossings, 255, [(300 / FURNITURE_SCALE, 28 / FURNITURE_SCALE,
-                                                                  380 / FURNITURE_SCALE, 33 / FURNITURE_SCALE)])
 
 
 def test_no_word_in_any_column_leaves_the_page_reading(tmp_path):

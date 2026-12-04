@@ -42,12 +42,19 @@ def _raster(ink: tuple[int, int, int, int], w: int = 100, h: int = 40, luma: int
     return im
 
 
-def test_every_pixel_of_the_range_must_be_ink():
-    im = _raster((1, 10, 98, 11))                   # pixel 0 and pixel 99 stay paper
-    assert not _crosses_gutter(im, (10, 11), [(0, 99)], 255)
-    assert not _crosses_gutter(im, (10, 11), [(1, 99)], 255)
-    assert _crosses_gutter(im, (10, 11), [(1, 98)], 255)
-    assert _crosses_gutter(im, (10, 11), [(5, 5)], 255)                   # a one-pixel range is still a range
+def test_a_row_must_be_ink_over_ninety_eight_percent_of_the_range():
+    # range 0-99 = 100 px: 98 ink px cross, 97 do not (the gaps are spread: a dashed rule)
+    def dashed(gaps: int) -> Image.Image:
+        im = _raster((0, 10, 99, 10))
+        for x in range(gaps):
+            im.putpixel((x * 10 + 3, 10), 255)
+        return im
+    assert _crosses_gutter(dashed(0), (10, 10), [(0, 99)], 255)
+    assert _crosses_gutter(dashed(2), (10, 10), [(0, 99)], 255)             # 98 / 100
+    assert not _crosses_gutter(dashed(3), (10, 10), [(0, 99)], 255)         # 97 / 100
+    assert _crosses_gutter(_raster((1, 10, 98, 10)), (10, 10), [(0, 99)], 255)   # 98 ink, both ends paper
+    assert not _crosses_gutter(_raster((1, 10, 97, 10)), (10, 10), [(0, 99)], 255)
+    assert _crosses_gutter(_raster((5, 10, 5, 10)), (10, 10), [(5, 5)], 255)  # a one-pixel range is still a range
 
 
 def test_ink_is_more_than_rule_contrast_from_the_paper():
@@ -73,20 +80,9 @@ def test_an_empty_range_is_skipped_not_the_end():
     assert _crosses_gutter(_raster((0, 10, 99, 11)), (10, 11), [(50, 40), (0, 99)], 255)
 
 
-def test_a_row_through_a_word_box_in_the_range_is_text():
-    im = _raster((0, 10, 99, 12))                   # rows 10-12 ink end to end
-    on = [(0.0, 8.0, 20.0, 8.8)]                    # a word on rows 10-11 (8 pt = 10 px, 8.8 pt = 11 px)
-    assert _crosses_gutter(im, (10, 12), [(0, 99)], 255, on)                    # row 12 is free of words
-    assert not _crosses_gutter(im, (10, 11), [(0, 99)], 255, on)
-    top = [(0.0, 9.6, 20.0, 12.0)]                  # a word box starting exactly on row 12
-    assert not _crosses_gutter(im, (12, 12), [(0, 99)], 255, top)
-    bottom = [(0.0, 4.0, 20.0, 9.6)]                # ... and one ending exactly on it
-    assert not _crosses_gutter(im, (12, 12), [(0, 99)], 255, bottom)
-
-
-def test_only_words_in_the_range_make_text():
-    im = _raster((0, 10, 99, 12))
-    assert _crosses_gutter(im, (10, 12), [(20, 60)], 255, [(56.0, 8.0, 70.0, 9.6)])     # right of 60 px
-    assert _crosses_gutter(im, (10, 12), [(20, 60)], 255, [(0.0, 8.0, 15.0, 9.6)])      # left of 20 px
-    assert not _crosses_gutter(im, (10, 12), [(20, 60)], 255, [(48.0, 8.0, 70.0, 9.6)])  # starting on 60 px
-    assert not _crosses_gutter(im, (10, 12), [(20, 60)], 255, [(0.0, 8.0, 16.0, 9.6)])   # ending on 20 px
+def test_a_text_row_never_crosses_whatever_its_boxes():
+    im = Image.new("L", (100, 40), 255)
+    d = ImageDraw.Draw(im)
+    for x in range(0, 100, 9):                      # glyphs 6 px, spaces 3 px on every row of a line: 67 % ink
+        d.rectangle([x, 10, x + 5, 20], fill=40)
+    assert not _crosses_gutter(im, (8, 22), [(0, 99)], 255)
