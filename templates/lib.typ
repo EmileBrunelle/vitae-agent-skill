@@ -31,6 +31,17 @@
           above: auto, below: auto) = block(above: above, below: below,
   grid(columns: cols, column-gutter: gutter, align: align-cells, a, b))
 
+// contact-style — how contact items render. "icons" (DEFAULT): `contact(mark, value)` keeps its mark. "text": the mark is
+// dropped and `contact-sep` is " · " (no icon, no gap hack). Set once per document with `set-contact-style("text")` or
+// through `header-two-row(contact-style: "text")`; every `contact` after it follows. `contact-sep(gap)` is the family's
+// gap between items in icons mode (an `h(gap)`) and " · " in text mode.
+#let contact-style-state = state("contact-style", "icons")
+#let set-contact-style(style) = {
+  assert(style in ("icons", "text"), message: "contact-style must be \"icons\" or \"text\"")
+  contact-style-state.update(style)
+}
+#let contact-sep(gap) = context if contact-style-state.get() == "text" [ · ] else { h(gap) }
+
 // header-two-row — the two-zone header of swiss-grid / editorial-serif / keyline-corporate / clause-index.
 // `align` picks the layout (ATS tradeoff, references/design/core.md):
 //   "top" (DEFAULT, ATS-safe): the name on its OWN row (spanning both columns), then title left | contact block right.
@@ -42,9 +53,14 @@
 // Reading order in the content stream stays name, title, contact in both. The contact column takes the block's
 // natural width up to `cap` of the measure, so a long contact list wraps inside its column and never crushes the
 // title; the block declares its rows with `contact-rows(n)`, and the contact-line gate FAILs when it wraps past them.
-#let header-two-row(name, title, contact, row-gutter: 6pt, cap: 55%, gutter: 14pt, align: "top") = layout(size => {
+//   contact-align: "right" (DEFAULT) the contact block in the right column; "left": the contact block on its own row
+//     UNDER the title, left-aligned (emission order unchanged: name, title, contact). Only with align "top".
+//   contact-style: "icons" (DEFAULT) or "text": see `contact-style` below (items lose their mark, `contact-sep` is " · ").
+#let header-two-row-body(name, title, contact, row-gutter, cap, gutter, align, contact-align) = layout(size => {
   let w = calc.min(measure(contact).width, size.width * cap)
-  if align == "bottom" {
+  if contact-align == "left" {
+    grid(columns: 1fr, row-gutter: row-gutter, align: left + top, name, title, contact)
+  } else if align == "bottom" {
     // ONE row, two cells, both bottom-aligned: the left cell stacks name then title (the title is its last line), the
     // right cell is the contact block. Emission order stays name, title, contact (a rowspan would emit the contact
     // before the title). A contact block taller than the left column pulls the title down onto its last line.
@@ -62,6 +78,15 @@
       grid.cell(colspan: 2, name), title, contact)
   }
 })
+
+#let header-two-row(name, title, contact, row-gutter: 6pt, cap: 55%, gutter: 14pt, align: "top",
+                    contact-align: "right", contact-style: "icons") = {
+  assert(contact-align in ("right", "left"), message: "header-two-row: contact-align must be \"right\" or \"left\"")
+  assert(contact-style in ("icons", "text"), message: "header-two-row: contact-style must be \"icons\" or \"text\"")
+  assert(contact-align == "right" or align == "top", message: "header-two-row: contact-align \"left\" needs align \"top\"")
+  if contact-style != "icons" { set-contact-style(contact-style) }
+  header-two-row-body(name, title, contact, row-gutter, cap, gutter, align, contact-align)
+}
 
 // photo — a header photo, cropped to a box. Vector/raster image, emits no
 // text. Only families whose header has a right-hand cell take one, and only
@@ -95,7 +120,7 @@
   else { box[#tag#mark~#value] }
 }
 #let nb(mark, value) = nb-item([], mark, value)
-#let contact(mark, value) = nb-item(contact-mark, mark, value)
+#let contact(mark, value) = context nb-item(contact-mark, if contact-style-state.get() == "text" { none } else { mark }, value)
 
 // ------------------------------------------------------------ workday mode
 // `typst compile --input workday=1 resume.typ` builds the PARSE-ONLY copy for
@@ -366,7 +391,11 @@
            sep: [ — ], meta-size: 9pt, gap: 1.5pt,
            above: auto, lift: 0.1em, below: 5.5pt, rhythm: 1.0, expected: false,
            // date-inline: true forces the inline date (one consistent date style per document; inline is the extractor-safe form)
-           date-inline: false) = context {
+           date-inline: false,
+           // date-place: "right" (DEFAULT: the automatic right-flush / inline rule below) or "inline": the date follows the
+           // organisation on the org line after " · " (no right-flush column). Reading order: role, org, date.
+           date-place: "right") = context {
+  assert(date-place in ("right", "inline"), message: "entry: date-place must be \"right\" or \"inline\"")
   // `rhythm` (the family's `#let rhythm`) stretches the inter-block gaps of the entry (`above`,
   // `below`); `gap` and `lift` are font clearances inside it and stay as given.
   let below = below * rhythm
@@ -390,8 +419,9 @@
   // item gap above its leading.
   let ab = entry-above(above, clr, gap, lift)
   let dated = has-text(dates)
-  let line = [#org-st(org)#if note != none [#note-st([#sep#note])]]
-  let has-line = has-text(org) or has-text(note)
+  let org-dated = date-place == "inline" and dated
+  let line = [#org-st(org)#if org-dated [#if has-text(org) [ · ]#box[#part-mark("date", date-st(dates), extra: (inline: true))#date-st(dates)]]#if note != none [#note-st([#sep#note])]]
+  let has-line = has-text(org) or has-text(note) or org-dated
   // DATE ANCHOR. pdftotext — and the ATS extractors that cluster lines the
   // same way — reads a right-flushed date in place only when a text line set
   // under it overlaps its x-range; otherwise the date is a column of its own,
@@ -418,7 +448,7 @@
     else [#head-mark("entry", role, org: org, dated: dated, expected: expected, dates: dates)#role-st(role)],
     if inline { [] } else if dated [#date-mark(false)#date-st(dates)] else { date-st(dates) })
   let plain = block(above: ab, below: below, sticky: true)[
-    #block(spacing: 0pt, if not anchored { head(false) } else { layout(size => context {
+    #block(spacing: 0pt, if org-dated [#head-mark("entry", role, org: org, dated: dated, expected: expected, dates: dates)#role-st(role)] else if not anchored { head(false) } else { layout(size => context {
       // right-flushed only when, measured: the role fits its cell on ONE line
       // (a wrapped role sets the date beside its LAST line), and the org line
       // is ONE line (no wrap: its first line is all of it) that runs under the
