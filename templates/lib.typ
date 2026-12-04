@@ -47,6 +47,13 @@
     [#metadata((axis: axis, value: value)) <vitae-axis>]
   }
 }
+// date-place — the document-level default of `entry(date-place:)`: "right" (DEFAULT) or "inline". Set once with
+// `set-date-place("inline")`; an explicit `entry(date-place:)` still overrides it for that entry.
+#let date-place-state = state("date-place", "right")
+#let set-date-place(value) = {
+  assert(value in ("right", "inline"), message: "date-place must be \"right\" or \"inline\"")
+  date-place-state.update(value)
+}
 #let contact-style-state = state("contact-style", "icons")
 #let set-contact-style(style) = {
   assert(style in ("icons", "text"), message: "contact-style must be \"icons\" or \"text\"")
@@ -69,7 +76,8 @@
 // title; the block declares its rows with `contact-rows(n)`, and the contact-line gate FAILs when it wraps past them.
 //   contact-align: "right" (DEFAULT) the contact block in the right column; "left": the contact block on its own row
 //     UNDER the title, left-aligned (emission order unchanged: name, title, contact). Only with align "top".
-//   contact-style: "icons" (DEFAULT) or "text": see `contact-style` below (items lose their mark, `contact-sep` is " · ").
+//   contact-style: auto (DEFAULT: leave the document state alone, so a `#set-contact-style("text")` before the header holds),
+//   "icons" or "text": sets the state (items lose their mark in text, `contact-sep` is " · "); see `contact-style` above.
 #let header-two-row-body(name, title, contact, row-gutter, cap, gutter, align, contact-align) = layout(size => {
   let w = calc.min(measure(contact).width, size.width * cap)
   if contact-align == "left" {
@@ -94,11 +102,13 @@
 })
 
 #let header-two-row(name, title, contact, row-gutter: 6pt, cap: 55%, gutter: 14pt, align: "top",
-                    contact-align: "right", contact-style: "icons") = {
+                    contact-align: "right", contact-style: auto) = {
   assert(contact-align in ("right", "left"), message: "header-two-row: contact-align must be \"right\" or \"left\"")
-  assert(contact-style in ("icons", "text"), message: "header-two-row: contact-style must be \"icons\" or \"text\"")
+  assert(contact-style == auto or contact-style in ("icons", "text"),
+    message: "header-two-row: contact-style must be auto, \"icons\" or \"text\"")
   assert(contact-align == "right" or align == "top", message: "header-two-row: contact-align \"left\" needs align \"top\"")
-  set-contact-style(contact-style)
+  // auto: the state is left alone, but the style in effect is still recorded (<vitae-axis>)
+  if contact-style != auto { set-contact-style(contact-style) } else { context note-axis("contact-style", contact-style-state.get()) }
   note-axis("contact-align", contact-align)
   header-two-row-body(name, title, contact, row-gutter, cap, gutter, align, contact-align)
 }
@@ -407,10 +417,13 @@
            above: auto, lift: 0.1em, below: 5.5pt, rhythm: 1.0, expected: false,
            // date-inline: true forces the inline date (one consistent date style per document; inline is the extractor-safe form)
            date-inline: false,
-           // date-place: "right" (DEFAULT: the automatic right-flush / inline rule below) or "inline": the date always sits
-           // on the HEAD line after the role (same as `date-inline: true`; no right-flush column). Reading order: role, date, org.
-           date-place: "right") = context {
-  assert(date-place in ("right", "inline"), message: "entry: date-place must be \"right\" or \"inline\"")
+           // date-place: auto (DEFAULT: the document state, `set-date-place`, itself "right" by default), "right" (the
+           // automatic right-flush / inline rule below) or "inline": the date always sits on the HEAD line after the
+           // role (same as `date-inline: true`; no right-flush column). Reading order: role, date, org.
+           date-place: auto) = context {
+  assert(date-place == auto or date-place in ("right", "inline"),
+    message: "entry: date-place must be auto, \"right\" or \"inline\"")
+  let date-place = if date-place == auto { date-place-state.get() } else { date-place }
   // `rhythm` (the family's `#let rhythm`) stretches the inter-block gaps of the entry (`above`,
   // `below`); `gap` and `lift` are font clearances inside it and stay as given.
   let below = below * rhythm

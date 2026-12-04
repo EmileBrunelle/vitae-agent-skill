@@ -93,6 +93,16 @@ class TestFindRun:
         assert run is not None
         assert [w[4] for w in run] == ["Dev,", "Ops"]
 
+    def test_below_skips_a_match_above_the_marker_even_when_it_is_nearer(self):
+        words = [W(0, 90, 40, 100, "Profile"), W(0, 121, 40, 133, "Profile")]     # centres 95 and 127
+        nearest = PageIndex(words).find_run("Profile", 110.6)
+        assert nearest is not None and nearest[0][1] == 90                           # nearest: the one above
+        run = PageIndex(words).find_run("Profile", 110.6, below=True)
+        assert run is not None and run[0][1] == 121
+
+    def test_below_finds_nothing_when_every_match_is_above_the_marker(self):
+        assert PageIndex([W(0, 90, 40, 100, "Profile")]).find_run("Profile", 110.6, below=True) is None
+
     def test_pure_punctuation_words_are_skipped_inside_the_run(self):
         words = self._words("Dev", "|", "Ops")
         run = PageIndex(words).find_run("Dev Ops", 5)
@@ -277,6 +287,25 @@ class TestMeasureGroups:
         rows, _ = groups.measure_groups([head("A", 0)], [sec("EDU", 40)], [words])
         s = only_sec(rows)
         assert (s.before, s.after, s.ratio) == (18.0, 12.0, 1.5)
+
+    def test_title_word_repeated_in_a_contact_line_above_is_not_taken_for_the_title(self):
+        # swiss-grid with a left-aligned contact row: the mark sits at the top of the section block (its bar, y=110.6),
+        # the title "Profile" is 17pt below it, and the contact line "[profile or ..." 16.6pt above it is nearer
+        words = [line("Name", 30), line("[City]", 78), line("[profile", 90), line("Profile", 121, h=12.5),
+                 line("Item", 141)]
+        rows, _ = groups.measure_groups([head("A", 0)], [sec("Profile", 110.6)], [words])
+        s = only_sec(rows)
+        assert (s.before, s.after) == (21.0, 7.5)        # [profile (90-100) -> title top 121; title bottom 133.5 -> 141
+        assert s.ratio == 21.0 / 7.5
+
+    def test_section_title_with_a_really_tight_gap_above_still_fails(self):
+        # the block above ends 4pt over the title: closer to it than to its own first line, a true FAIL
+        words = [line("Name", 30), line("Last", 100), line("Profile", 114), line("Item", 146)]
+        rows, _ = groups.measure_groups([head("A", 0)], [sec("Profile", 112)], [words])
+        s = only_sec(rows)
+        assert (s.before, s.after) == (4.0, 22.0)
+        level, msg = proximity._section_finding([s])
+        assert level is Level.FAIL and '"Profile"' in msg
 
     def test_section_without_a_line_above_or_below_is_not_measured(self):
         heads = [head("A", 0)]

@@ -42,7 +42,7 @@ def lines_rebuilt(words: Sequence[Word], x_min: float) -> list[TextLine]:
     return out
 
 
-def find_run_scanning(words: Sequence[Word], text: str, ytyp: float) -> list[Word] | None:
+def find_run_scanning(words: Sequence[Word], text: str, ytyp: float, below: bool = False) -> list[Word] | None:
     """The words of `text` (first 4 tokens) nearest typst y `ytyp` -> list of
     word tuples, or None."""
     # Up to 4 tokens is enough to identify an entry head uniquely without crossing a line wrap.
@@ -65,6 +65,8 @@ def find_run_scanning(words: Sequence[Word], text: str, ytyp: float) -> list[Wor
                 break
         else:
             yc = (words[j][1] + words[j][3]) / 2
+            if below and yc < ytyp:      # a section title lies below its block-top marker
+                continue
             if best is None or abs(yc - ytyp) < best[0]:
                 best = (abs(yc - ytyp), run)
     # >30pt (~2 lines) from the <vitae-head> marker's y: a match that far away is a repeated word elsewhere on the page.
@@ -168,7 +170,7 @@ def section_rows_rebuilding(heads: list[HeadMark], secs: list[SecMark], pages_wo
         if not pg or pg - 1 >= len(pages_words) or pg not in xs:
             continue
         words = pages_words[pg - 1]
-        srun = find_run_scanning(words, sc["text"], sc["y"])
+        srun = find_run_scanning(words, sc["text"], sc["y"], below=True)
         bx = min(xs[pg])
         if srun is None or min(w[0] for w in srun) < bx - 5:
             continue                       # unlocated, or a rail title beside the body

@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 import typst
 from _paths import ROOT
+from vitae.core.base import DetailRow
 
 pytestmark = pytest.mark.skipif(shutil.which("pdftotext") is None, reason="poppler not installed")
 
@@ -193,7 +194,78 @@ def test_axis_metadata_includes_defaults_and_header_always_resets_style(tmp_path
     assert _axes(tmp_path, (HEADER % "") + ENTRY % (NOTE, "")) == [
         ("contact-align", "right"), ("contact-style", "icons"), ("date-place", "right"),
     ]
-    # a header after set-contact-style("text") with the default param puts the style back to icons
+    # a header after set-contact-style("text") with the default (auto) param leaves the state alone
     body = '#set-contact-style("text")\n' + HEADER % ""
-    assert ("contact-style", "icons") in _axes(tmp_path, body)
-    assert "·" not in _words(tmp_path, body)
+    assert ("contact-style", "text") in _axes(tmp_path, body)
+    assert "·" in _words(tmp_path, body)
+    # an explicit "icons" still resets it
+    explicit = '#set-contact-style("text")\n' + HEADER % ', contact-style: "icons"'
+    assert ("contact-style", "icons") in _axes(tmp_path, explicit)
+    assert "·" not in _words(tmp_path, explicit)
+
+
+def test_header_contact_style_auto_equals_the_default_and_the_state_holds(tmp_path):
+    assert _normalised(tmp_path, HEADER % "") == _normalised(tmp_path, HEADER % ", contact-style: auto")
+    items = HEADER % ""
+    assert _normalised(tmp_path, '#set-contact-style("text")\n' + items) == _normalised(
+        tmp_path, HEADER % ', contact-style: "text"')
+
+
+# --- set-date-place (document state) --------------------------------------------------------------------------------
+TWO = ENTRY % (NOTE, "") + ENTRY.replace("Developer", "Analyst").replace("Acme", "Initech") % (NOTE, "")
+
+
+def test_set_date_place_inline_applies_to_every_entry(tmp_path):
+    two_inline = (ENTRY % (NOTE, ', date-place: "inline"')
+                  + ENTRY.replace("Developer", "Analyst").replace("Acme", "Initech") % (NOTE, ', date-place: "inline"'))
+    stated = _normalised(tmp_path, '#set-date-place("inline")\n' + TWO)
+    assert stated == _normalised(tmp_path, two_inline)
+    assert stated != _normalised(tmp_path, TWO), "the state changes the layout"
+    w = _words(tmp_path, '#set-date-place("inline")\n' + TWO)
+    assert w["Present"][2] < 340 / 2 + 60, "no right-flush column"
+
+
+def test_set_date_place_explicit_entry_argument_overrides_the_state(tmp_path):
+    body = '#set-date-place("inline")\n' + ENTRY % (NOTE, ', date-place: "right"')
+    assert _normalised(tmp_path, body) == _normalised(tmp_path, ENTRY % (NOTE, ""))
+    body = '#set-date-place("right")\n' + ENTRY % (NOTE, ', date-place: "inline"')
+    assert _normalised(tmp_path, body) == _normalised(tmp_path, ENTRY % (NOTE, ', date-place: "inline"'))
+
+
+def test_date_place_auto_is_the_default_and_reads_the_state(tmp_path):
+    assert _normalised(tmp_path, ENTRY % (NOTE, ", date-place: auto")) == _normalised(tmp_path, ENTRY % (NOTE, ""))
+    assert _axes(tmp_path, '#set-date-place("inline")\n' + ENTRY % (NOTE, "")) == [("date-place", "inline")]
+
+
+def test_date_place_axis_metadata_reflects_mixed_use(tmp_path):
+    body = (ENTRY % (NOTE, "")) + '#set-date-place("inline")\n' + (ENTRY % (NOTE, "")) * 2 \
+        + ENTRY % (NOTE, ', date-place: "right"')
+    assert _axes(tmp_path, body) == [("date-place", "inline"), ("date-place", "right")]
+
+
+def test_set_date_place_rejects_unknown_values(tmp_path):
+    with pytest.raises(Exception, match="date-place must be"):
+        _words(tmp_path, '#set-date-place("left")\n' + ENTRY % (NOTE, ""))
+
+
+# --- the shipped swiss-grid with a left-aligned contact row passes the section-proximity gate --------------------------
+def test_swiss_grid_left_contact_row_section_proximity_measures_the_true_line_above(tmp_path):
+    from vitae.verify.groups.proximity import check_group_proximity
+
+    src = (ROOT / "templates" / "families" / "swiss-grid" / "resume.typ").read_text(encoding="utf-8")
+    assert "#header-two-row(" in src
+    for f in ("lib.typ", "icons.typ"):
+        shutil.copy(ROOT / "templates" / f, tmp_path / f)
+    typ = tmp_path / "t.typ"
+    typ.write_text(
+        src.replace('"../../lib.typ"', '"lib.typ"').replace("../../icons.typ", "icons.typ")
+        .replace("#header-two-row(", '#header-two-row(contact-align: "left", align: "top", '),
+        encoding="utf-8",
+    )
+    pdf = typ.with_suffix(".pdf")
+    typst.compile(str(typ), output=str(pdf), timestamp=_STAMP)
+    detail: list[DetailRow] = []
+    findings = check_group_proximity(str(typ), str(pdf), root=str(tmp_path), detail=detail)
+    profile = [d for d in detail if d["kind"] == "sec" and d["text"] == "Profile"]
+    assert len(profile) == 1 and profile[0]["before"] > 12.0, profile       # was 6.0: the contact line's own gap
+    assert not any(level.name == "FAIL" for level, _ in findings), findings

@@ -191,7 +191,7 @@ def _section_rows(heads: list[HeadMark], secs: list[SecMark], pages: list[PageIn
         idx = page_at(pages, pg)
         if idx is None or pg not in xs:
             continue
-        srun = idx.find_run(sc["text"], sc["y"])
+        srun = idx.find_run(sc["text"], sc["y"], below=True)
         bx = min(xs[pg])
         if srun is None or min(w[0] for w in srun) < bx - 5:
             continue                       # unlocated, or a rail title beside the body

@@ -274,8 +274,11 @@ class PageIndex:
         self._x0 = sorted(w[0] for w in words)
         self._lines_at: dict[int, LineSet] = {}
 
-    def find_run(self, text: str, ytyp: float) -> list[Word] | None:
-        """The words of `text` (first 4 tokens) nearest typst y `ytyp` -> list of word tuples, or None."""
+    def find_run(self, text: str, ytyp: float, below: bool = False) -> list[Word] | None:
+        """The words of `text` (first 4 tokens) nearest typst y `ytyp` -> list of word tuples, or None. `below`: the
+        marker sits at the TOP of the block holding the text (a section title's mark is above its bar), so a match
+        whose line centre is above `ytyp` is another occurrence of the word (a contact line "profile ..." above the
+        title "Profile") and is skipped."""
         toks = [t for t in (gnorm(w) for w in text.split()) if t][:_TOKENS]
         if not toks:
             return None
@@ -286,7 +289,7 @@ class PageIndex:
         best: tuple[float, list[int]] | None = None
         for j in starts:
             d = abs(centre[j] - ytyp)
-            if d > _NEAR or (best is not None and not d < best[0]):
+            if d > _NEAR or (below and centre[j] < ytyp) or (best is not None and not d < best[0]):
                 continue
             run, k = [j], j + 1
             for t in toks[1:]:
