@@ -21,6 +21,7 @@ pytestmark = pytest.mark.skipif(not (shutil.which("typst") and pdf_tool("pdftopp
 
 FROZEN = Path(__file__).parent / "frozen_sections"
 FAMILIES = (
+    "mono-technical",
     "margin-index",
     "swiss-grid",
     "humanist-quiet",
