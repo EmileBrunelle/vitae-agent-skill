@@ -10,6 +10,7 @@ exception inside the gate; the object carries `error`, the captured output goes 
 """
 from __future__ import annotations
 
+import argparse
 import io
 import json
 import re
@@ -22,7 +23,7 @@ from typing import TypeAlias
 from vitae.core.level import Level
 from vitae.verify import registry
 
-_UNSUPPORTED = ("--all", "--gates", "--render", "--text", "--tune")
+_UNSUPPORTED = ("all", "gates", "render", "text", "tune")
 _LINE = re.compile(r"^(OK|INFO|WARN|FAIL|NEXT) +(\S.*)$")
 _DUMP = "──── extraction"    # cv.py prints this line, then the raw PDF text, with no end marker
 _AFTER_DUMP = re.compile(r"^(OK|INFO|WARN|FAIL|NEXT)  \S")   # what cv.py prints after the dump uses two spaces
@@ -93,12 +94,16 @@ def _layout_review(text: str) -> str | None:
     return None
 
 
-def _positionals(argv: list[str]) -> list[str]:
-    rest = [a for a in argv if a not in ("--allow-placeholders", "--rebuild")]
-    if "--facts" in rest:
-        i = rest.index("--facts")
-        rest = rest[:i] + rest[i + 2:]
-    return rest
+def _parsed(argv: list[str]) -> tuple[str, argparse.Namespace | None]:
+    """(mode, namespace) of the command line by the one real parser; a command line it rejects gives ("", None): the
+    dispatch then reports the usage error itself."""
+    from vitae.verify import cli
+    try:
+        with redirect_stderr(io.StringIO()):
+            ns, mode = cli.parse_args(argv)
+    except SystemExit:
+        return "", None
+    return mode, ns
 
 
 def _emit(obj: dict[str, object]) -> None:
@@ -108,9 +113,9 @@ def _emit(obj: dict[str, object]) -> None:
 def run_json(argv: list[str], dispatch: Dispatch) -> tuple[int, None]:
     """Run `dispatch(argv)` (argv without --json), print the JSON object; returns (exit code, None) so `run_cli`
     prints no text footer."""
-    mode = next((a for a in argv if a in (*_UNSUPPORTED, "--doctor")), "")   # the mode flag, wherever it sits
+    mode, ns = _parsed(argv)
     if mode in _UNSUPPORTED:
-        msg = f"--json supports the one-file gate and --doctor, not {mode}"
+        msg = f"--json supports the one-file gate and --doctor, not --{mode}"
         print(msg, file=sys.stderr)
         _emit({"tool": "verify", "verdict": "ERROR", "exit_code": 2, "error": msg})
         return 2, None
@@ -121,7 +126,7 @@ def run_json(argv: list[str], dispatch: Dispatch) -> tuple[int, None]:
         try:
             rc, footer = dispatch(argv)
         except SystemExit as e:
-            if isinstance(e.code, int) and e.code in (0, 1) and mode == "--doctor":
+            if isinstance(e.code, int) and e.code in (0, 1) and mode == "doctor":
                 rc = e.code
             else:
                 bad, rc = True, 2
@@ -140,17 +145,16 @@ def run_json(argv: list[str], dispatch: Dispatch) -> tuple[int, None]:
         return 2, None
     sys.stderr.write(err.getvalue())
     checks, banner = _checks(out.getvalue(), sink, rec.dump_lines)
-    obj: dict[str, object] = {"tool": "doctor" if mode == "--doctor" else "verify"}
+    obj: dict[str, object] = {"tool": "doctor" if mode == "doctor" else "verify"}
     if (v := skill_version()) is not None:
         obj["version"] = v
-    if mode != "--doctor":
-        pos = _positionals(argv)
-        obj["file"] = pos[0] if pos else None
-        if len(pos) > 1 and pos[1].isdigit():
-            obj["pages_expected"] = int(pos[1])
-        if len(pos) > 3 and pos[2].isdigit() and pos[3].isdigit():
+    if mode != "doctor":
+        obj["file"] = ns.typ if ns else None
+        if ns and ns.pages is not None and ns.pages.isdigit():
+            obj["pages_expected"] = int(ns.pages)
+        if ns and ns.fill_min is not None and ns.fill_max is not None and ns.fill_min.isdigit() and ns.fill_max.isdigit():
             fills = [int(m.group(1)) for c in checks if c["check"] == "fill" for m in [_FILL.search(c["message"])] if m]
-            obj["fill"] = {"min": int(pos[2]), "max": int(pos[3]), "measured": max(fills) if fills else None}
+            obj["fill"] = {"min": int(ns.fill_min), "max": int(ns.fill_max), "measured": max(fills) if fills else None}
     obj.update(verdict="PASS" if rc == 0 else "FAIL", exit_code=rc, checks=checks,
                footer=footer if rc else None)   # as in text mode, the footer is only for a failure
     if banner:

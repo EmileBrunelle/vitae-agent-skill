@@ -182,7 +182,7 @@ def _checked(ap: argparse.ArgumentParser, ns: argparse.Namespace) -> str:
     return mode
 
 
-def _parse(argv: list[str]) -> tuple[argparse.Namespace, str]:
+def parse_args(argv: list[str]) -> tuple[argparse.Namespace, str]:
     """The namespace and the mode of a command line; -h/--help and every usage error exit here (argparse)."""
     ap = build_parser()
     ns = ap.parse_intermixed_args(argv)
@@ -204,7 +204,7 @@ def main() -> tuple[int, str | None]:
 
 def _dispatch(argv: list[str]) -> tuple[int, str | None]:
     """`main` on an explicit command line, without the --json wrapper."""
-    return _run(*_parse(argv))
+    return _run(*parse_args(argv))
 
 
 def _run(ns: argparse.Namespace, mode: str) -> tuple[int, str | None]:
