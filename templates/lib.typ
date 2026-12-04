@@ -931,6 +931,92 @@
 // The list marker (kinds dash, emdash, dot, square, mid, circle, bar), also reported as the `bullet` variation axis: a drawn marker tagged <vitae-bullet>. Only `#set list(marker: list-marker(..))` uses it.
 #let list-marker(kind, fill, bold: false) = drawn-marker(kind, fill, bold: bold, tag: true)
 
+// ------------------------------------------------------------ skills / languages blocks
+// `skills(groups, form:)` and `languages(pairs, form:)` are the shared skills and languages blocks. `groups` is an array of
+// (label, items) pairs (label `none` = unlabelled; items an array of content/strings). Each form also reports itself as the
+// `skills-form` / `languages-form` variation axis (<vitae-axis>). ATS: every multi-column form reads ROW-WISE in
+// pdftotext (a label then its own items, a language then its level): a row is ONE paragraph (a label box of fixed width,
+// then the items hanging under it), never two grid cells, so extraction cannot go column-wise. Label punctuation follows
+// the document language (`text.lang`): French " :" with a non-breaking space, otherwise ":".
+#let label-colon = context if text.lang == "fr" { [\u{a0}:] } else { [:] }
+#let current-marker = context {
+  let m = list.marker
+  if type(m) == array { m.first() } else if type(m) == function { m(0) } else { m }
+}
+#let _join-items(items, sep) = {
+  let items = if type(items) == array { items } else { (items,) }
+  items.map(i => box[#i]).join(sep)
+}
+#let _skills-forms = ("grid", "run", "table", "inline-label", "list", "marked-grid")
+#let skills(groups, form: "grid") = {
+  assert(form in _skills-forms, message: "skills form must be one of " + _skills-forms.join(", "))
+  let groups = groups.filter(g => g.at(1).len() > 0)
+  let has-labels = groups.any(g => g.at(0) != none)
+  let body = if groups.len() == 0 { none }
+  else if form == "grid" {
+    context {
+      let w = calc.max(..groups.map(g => if g.at(0) == none { 0pt } else { measure(strong(g.at(0))).width })) + 1em.to-absolute()
+      for g in groups {
+        par(hanging-indent: if g.at(0) == none { 0pt } else { w },
+          [#if g.at(0) != none { box(width: w, strong(g.at(0))) }#_join-items(g.at(1), [, ])])
+      }
+    }
+  } else if form == "run" {
+    par(groups.map(g => _join-items(g.at(1), [ · ])).join([ · ]))
+  } else if form == "inline-label" {
+    for g in groups {
+      par[#if g.at(0) != none [#strong[#g.at(0)#label-colon] ]#_join-items(g.at(1), [, ])]
+    }
+  } else if form == "list" {
+    for g in groups { for i in g.at(1) { par(i) } }
+  } else if form == "table" {
+    // 3 equal columns, filled column by column in reading order; with labels a column holds whole groups, each
+    // starting with its small bold label; without, the items are spread over the columns.
+    let units = if has-labels { groups.map(g => (label: g.at(0), items: g.at(1))) }
+      else { groups.map(g => g.at(1)).flatten().map(i => (label: none, items: (i,))) }
+    let per = calc.ceil(units.len() / 3)
+    let cols = range(3).map(c => units.slice(calc.min(c * per, units.len()), calc.min((c + 1) * per, units.len())))
+    // pdftotext joins the lines of columns that share baselines (all the labels, then all the first items): column
+    // k is moved down k pt (2 pt at most, a move leaves the layout alone) so each column is read whole, in order.
+    grid(columns: (1fr, 1fr, 1fr), column-gutter: 1em,
+      ..cols.enumerate().map(((k, col)) => move(dy: k * 1pt, stack(spacing: 0.5em, ..col.map(u =>
+        (if u.label != none { (par(text(size: 0.85em, strong(u.label))),) } else { () })
+          + u.items.map(i => par(i))).flatten()))))
+  } else {   // marked-grid: row-wise cells (marker + item)
+    let items = groups.map(g => g.at(1)).flatten()
+    for r in items.chunks(3) {
+      grid(columns: (1fr, 1fr, 1fr), column-gutter: 1em, row-gutter: 0.4em,
+        ..r.map(i => par(hanging-indent: 1em, [#box(width: 1em, current-marker)#i])))
+    }
+  }
+  [#note-axis("skills-form", form)#body]
+}
+
+#let _lang-item(p) = if p.len() < 2 or p.at(1) == none { p.at(0) } else { [#p.at(0) (#p.at(1))] }
+#let _languages-forms = ("inline", "lines", "table", "in-skills")
+#let languages(pairs, form: "inline", label: none) = {
+  assert(form in _languages-forms, message: "languages form must be one of " + _languages-forms.join(", "))
+  if form == "in-skills" {
+    let items = pairs.map(_lang-item)
+    // the axis note rides on the first item (no visible content); nothing to carry it when there is no language
+    if items.len() > 0 { items.at(0) = [#note-axis("languages-form", form)#items.at(0)] }
+    (label, items)
+  } else if form == "inline" {
+    [#note-axis("languages-form", form)#pairs.map(p => box(_lang-item(p))).join([#h(8pt)#drawn-marker("dot", auto)#h(8pt)])]
+  } else if form == "lines" {
+    [#note-axis("languages-form", form)#for p in pairs {
+      par[#p.at(0)#if p.len() > 1 and p.at(1) != none [ — #p.at(1)]]
+    }]
+  } else {   // table: language | level, one paragraph per row so each language is read with its level
+    [#note-axis("languages-form", form)#context {
+      let w = if pairs.len() == 0 { 0pt } else { calc.max(..pairs.map(p => measure(p.at(0)).width)) + 1.5em.to-absolute() }
+      for p in pairs {
+        par(hanging-indent: w, [#box(width: w, p.at(0))#if p.len() > 1 and p.at(1) != none { p.at(1) }])
+      }
+    }]
+  }
+}
+
 // masthead — full-bleed header band that GROWS with its content. A fixed-height
 // `place(rect(height: ..))` behind a flow block clips the last contact line as
 // soon as the header gets taller (a longer contact row, a tuned leading, a font
