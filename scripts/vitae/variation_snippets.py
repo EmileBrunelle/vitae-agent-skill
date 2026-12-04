@@ -73,7 +73,7 @@ def lib_code(picks: dict[str, str], family: str | None = None, dates: Sequence[s
     if "boundary" in picks:
         out["boundary"] = f'#let section = section.with(boundary: "{picks["boundary"]}")'
     if "meta-style" in picks:
-        out["meta-style"] = f'#let entry = entry.with(meta-style: "{picks["meta-style"]}")'
+        out["meta-style"] = f'#set-meta-style("{picks["meta-style"]}")'
     if "heading-face" in picks:
         out["heading-face"] = f'#let dispf = ("{picks["heading-face"]}", dispf).flatten()'
     if "contact-style" in picks:
@@ -82,17 +82,16 @@ def lib_code(picks: dict[str, str], family: str | None = None, dates: Sequence[s
         out["contact-layout"] = f'header-two-row(name, title, contact, contact-layout: "{picks["contact-layout"]}")'
     if "date-place" in picks:
         place = picks["date-place"]
-        out["date-place"] = (f'#set-date-place("gutter"); #let entry = entry.with(gutter-width: {gutter_width_cm(dates):.1f}cm)'
+        out["date-place"] = (f'#set-date-place("gutter"); #set-gutter-width({gutter_width_cm(dates):.1f}cm)'
                              if place == "gutter" else f'#set-date-place("{place}")')
     return {**out, **_blocks(picks), **_page(picks)}
 
 
 _WHERE = {
-    "accent-role": "once, after the palette lets; the family's explicit date-st / stroke / title-st win over the role, "
-                   "drop the ones that should follow it",
+    "accent-role": "once, after the palette lets (the role also recolours the family's own date-st / stroke / title-st)",
     "boundary": "right after the family's own `#let section`, before `wd-section` and any call (the family's section "
                 "delegates to lib section())",
-    "meta-style": "directly after the lib import, before the family's `job` / `edu` wrappers capture `entry`",
+    "meta-style": "once, after the lib import (also restyles the family's own org-st / note-st)",
     "languages-form": "in the body, in place of the family's languages block (`pairs` = (language, level) pairs)",
     "skills-form": "in the body, in place of the family's skills rows (`groups` = (label, items) pairs)",
     "heading-face": "after the family's own `#let dispf`: the drawn face first, the family's chain behind it",
@@ -100,7 +99,7 @@ _WHERE = {
     "contact-layout": "the family's header call (header-two-row); `contact` must be an ARRAY of `contact(..)` items",
     "layout": "the body: `head`, `side` (skills, languages, contact) and `main` (experience, education) as content",
     "margins": "after the family's `#set page`",
-    "date-place": "directly after the lib import, before the family's wrappers capture `entry`",
+    "date-place": "once, after the lib import",
 }
 
 

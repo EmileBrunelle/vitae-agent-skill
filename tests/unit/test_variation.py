@@ -226,7 +226,7 @@ def test_gutter_width_follows_the_longest_date_word_within_bounds() -> None:
 def test_gutter_snippet_carries_the_sized_width_and_says_where_it_came_from() -> None:
     p = {"v": "3", "seed": "abc", "date-place": "gutter"}
     long = snippets(p, None, ["Anschliessend-September 2023"])["date-place"]
-    assert f"gutter-width: {gutter_width_cm(['Anschliessend-September']):.1f}cm" in long and "23-character" in long
+    assert f"set-gutter-width({gutter_width_cm(['Anschliessend-September']):.1f}cm)" in long and "23-character" in long
     none = snippets(p)["date-place"]
     assert f"{gutter_width_cm([]):.1f}cm" in none and "assumed: no --date given" in none
     assert "gutter-width" not in snippets({**p, "date-place": "inline"})["date-place"]

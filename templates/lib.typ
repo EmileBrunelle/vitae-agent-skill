@@ -78,6 +78,25 @@
 // the colour a helper uses for `part` when the caller gave none: the role's, once `set-accent-role` was called, else none
 // (the helper keeps its own default). Call inside a `context`.
 #let accent-auto(part) = if accent-role-state.get().used { accent-on(part) } else { none }
+// the colour a DOCUMENT-LEVEL accent role forces on `part`, or none: the accent when the role carries `part`, else the ink
+// when one was given. A style a family passes (`date-st`, `title-st`, `stroke`) is recoloured with it: the axis set for the
+// whole document wins over the family's explicit styles, wherever the setter sits relative to the family's wrappers.
+#let accent-force(part) = {
+  let s = accent-role-state.get()
+  if not s.used { none } else if part in accent-roles.at(s.role) and s.accent != none { s.accent } else if s.ink != auto { s.ink } else { none }
+}
+// `st` (a style function) with `part`'s forced colour laid INSIDE it: the innermost fill wins over the style's own
+#let force-colour(st, part) = { let c = accent-force(part); if c == none { st } else { it => st(text(fill: c, it)) } }
+// meta-style / gutter-width — document-level defaults of `entry(meta-style:, gutter-width:)`, like `date-place`.
+// `set-meta-style` also wins over the org-st / note-st a family wrapper passes (an explicit `entry(meta-style:)` does not).
+#let meta-styles = ("family", "muted", "italic", "plain")
+#let meta-style-state = state("meta-style", "family")
+#let set-meta-style(value) = {
+  assert(value in meta-styles, message: "meta-style must be \"family\", \"muted\", \"italic\" or \"plain\"")
+  meta-style-state.update(value)
+}
+#let gutter-width-state = state("gutter-width", 2.6cm)
+#let set-gutter-width(value) = gutter-width-state.update(value)
 // name-fill — the document name in the colour its accent role gives it (a family sets size and face around it).
 #let name-fill(body) = context { let c = accent-auto("name"); if c == none { body } else { text(fill: c, body) } }
 // contact-sep-style — the glyph between header contact items: "dot" (DEFAULT: today's rendering: a gap in icons mode,
@@ -462,9 +481,13 @@
     // stroke / title-st auto: the lib default, or the colour the accent role gives the rule / heading (`set-accent-role`);
     // the device and the bar / band / tick take the role's rule colour once `set-accent-role` was called
     let role = accent-role-state.get().used
-    let stroke = if stroke != auto { stroke } else {
+    let stroke = if stroke != auto {
+      let c = accent-force("rule")
+      if c == none or stroke == none { stroke } else {
+        let s0 = std.stroke(stroke); std.stroke(paint: c, thickness: s0.thickness, cap: s0.cap, join: s0.join, dash: s0.dash) }
+    } else {
       let c = accent-auto("rule"); if c == none { 0.6pt + luma(190) } else { 0.6pt + c } }
-    let title-st = if title-st != auto { title-st } else {
+    let title-st = if title-st != auto { force-colour(title-st, "heading") } else {
       let c = accent-auto("heading"); if c == none { it => text(weight: "bold", it) } else { it => text(weight: "bold", fill: c, it) } }
     let hang = heading-place == "hang"
     // the rule that is really drawn: `boundary` overrides `rule` unless it is "family"; "inline" cannot hang
@@ -633,23 +656,29 @@
            // meta-style: how the org/note line looks when the caller passes no org-st / note-st: "family" (DEFAULT: the
            // lib's own), "muted" (grey), "italic" (body colour, italic) or "plain" (body colour, roman).
            // body: content set after the lines (in the right column with "gutter"); none = the caller sets it after.
-           entry-order: "role-first", meta-style: "family", gutter-width: 2.6cm, body: none) = context {
+           entry-order: "role-first", meta-style: auto, gutter-width: auto, body: none) = context {
   assert(date-place == auto or date-place in ("right", "inline", "above", "gutter"),
     message: "entry: date-place must be auto, \"right\", \"inline\", \"above\" or \"gutter\"")
   assert(entry-order in ("role-first", "org-first"), message: "entry: entry-order must be \"role-first\" or \"org-first\"")
-  assert(meta-style in ("family", "muted", "italic", "plain"),
+  assert(meta-style == auto or meta-style in meta-styles,
     message: "entry: meta-style must be \"family\", \"muted\", \"italic\" or \"plain\"")
+  // auto: the document state (`set-meta-style`), which then also recolours / restyles the family's org-st / note-st
+  let meta-doc = meta-style == auto and meta-style-state.get() != "family"
+  let meta-style = if meta-style == auto { meta-style-state.get() } else { meta-style }
+  let gutter-width = if gutter-width == auto { gutter-width-state.get() } else { gutter-width }
   let date-place = if date-place == auto { date-place-state.get() } else { date-place }
   // style defaults: the lib's own, the accent role's date colour (once `set-accent-role` was called), `meta-style`'s grey /
   // italic / roman for the org and note lines; a function the caller passes always wins
-  let date-st = if date-st != auto { date-st } else {
+  let date-st = if date-st != auto { force-colour(date-st, "date") } else {
     let c = accent-auto("date")
     if c == none { it => text(size: 9pt, weight: "bold", it) } else { it => text(size: 9pt, weight: "bold", fill: c, it) } }
   let meta(weight) = if meta-style == "muted" { it => text(weight: weight, fill: luma(110), it) }
     else if meta-style == "italic" { it => text(weight: weight, style: "italic", it) }
     else { it => text(weight: weight, style: "normal", it) }
-  let org-st = if org-st != auto { org-st } else if meta-style == "family" { it => text(weight: "semibold", it) } else { meta("semibold") }
-  let note-st = if note-st != auto { note-st } else if meta-style == "family" { it => it } else { meta("regular") }
+  let meta-wrap(st) = if not meta-doc { st } else if meta-style == "muted" { it => st(text(fill: luma(110), it)) }
+    else if meta-style == "italic" { it => st(text(style: "italic", it)) } else { it => st(text(style: "normal", it)) }
+  let org-st = if org-st != auto { meta-wrap(org-st) } else if meta-style == "family" { it => text(weight: "semibold", it) } else { meta("semibold") }
+  let note-st = if note-st != auto { meta-wrap(note-st) } else if meta-style == "family" { it => it } else { meta("regular") }
   // `rhythm` (the family's `#let rhythm`) stretches the inter-block gaps of the entry (`above`,
   // `below`); `gap` and `lift` are font clearances inside it and stay as given.
   let below = below * rhythm
