@@ -26,8 +26,8 @@ LEADING_MIN, LEADING_MAX = 0.1, 5.0
 
 # --- input file sizes ------------------------------------------------------------------------------------------
 MIB = 1024 * 1024
-# Largest shipped .typ: templates/lib.typ, 48 020 B. 4 MiB is ~87x that.
-MAX_TYP_BYTES = 4 * MIB
+# Largest shipped .typ: templates/lib.typ, ~90 kB. 8 MiB is ~90x that.
+MAX_TYP_BYTES = 8 * MIB
 # Largest shipped PDF: templates/resume.pdf, 44 569 B. 16 MiB is ~376x that.
 MAX_PDF_BYTES = 16 * MIB
 # Largest shipped TOML: templates/academic/academic.example.toml, 15 225 B. 1 MiB is ~69x that.
