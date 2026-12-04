@@ -316,8 +316,13 @@ def _boundary_gap(band: Band, white: list[Band], ends: list[int], med: float) ->
     return out
 
 
-def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band], med: float) -> list[Band]:
-    """Bands (crop frame, as `fill.bands` reports them) of the marks sitting left of a section heading, repeated."""
+def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band], med: float,
+                         column: bool = False) -> list[Band]:
+    """Bands (crop frame, as `fill.bands` reports them) of the marks sitting left of a section heading, repeated.
+
+    `column`: the scan is of ONE column of a multi-column page. Its topmost marked heading follows the page header,
+    not a section boundary, so its gap is under the top tier without being list decoration: it is exempt from that
+    test (every other heading is judged as on a single-column page)."""
     if not boxes:
         return []
     im = Image.open(png).convert("L")
@@ -381,10 +386,11 @@ def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band
                 and abs((n[3] - n[1]) - (m[3] - m[1])) <= max(1.0, MARKER_SIZE_TOL * (m[3] - m[1]))
                 and abs(n[0] - m[0]) <= max(2.0, 0.02 * w))
 
+    lead = min(n[4] for n in found) if column else None
     out: list[Band] = []
     for m in found:
         like = [n for n in found if same(m, n)]
-        if any(n[4] not in tier for n in like):
+        if any(n[4] not in tier and n[4] != lead for n in like):
             continue                   # the mark (or its twin) is below section level: list decoration
         marked = {n[4] for n in like}
         if len(marked) >= MARKER_MIN_REPEAT and len(marked) >= MARKER_COVERAGE * len(tier):
