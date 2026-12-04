@@ -41,18 +41,6 @@ KNOWN: dict[tuple[str, str], tuple[str, ...]] = {
     ('gutter-rail', 'layout=sidebar-left'): (
         'FAIL  section proximity: 1/6 titles sit closer to the block above than to their own first line (worst "Skills": gap above 9.1pt, gap below 14.4pt, ratio 0.63; need >= 0.7) — fix the family\'s `section` (its `above` and the gap under the title), not the content file',
     ),
-    ('mono-technical', 'layout=sidebar-left'): (
-        'FAIL  boundaries carry no ink: 0 rule/bar/slab AT a section boundary, need 2 (0 wide dark run(s) on the page — an underline, a table rule or a single flourish under the name is not a boundary system) — add the family\'s device at each boundary, or a thin `soft` hairline above each section (core.md § Boundaries carry ink by default); if the gap is doing the work instead, give it back to body leading. If the design is whitespace-only by intent, every section says so with `boundary: "none"`',
-    ),
-    ('mono-technical', 'layout=sidebar-right'): (
-        'FAIL  boundaries carry no ink: 0 rule/bar/slab AT a section boundary, need 2 (0 wide dark run(s) on the page — an underline, a table rule or a single flourish under the name is not a boundary system) — add the family\'s device at each boundary, or a thin `soft` hairline above each section (core.md § Boundaries carry ink by default); if the gap is doing the work instead, give it back to body leading. If the design is whitespace-only by intent, every section says so with `boundary: "none"`',
-    ),
-    ('quiet-luxury', 'layout=sidebar-left'): (
-        'FAIL  boundaries carry no ink: 1 rule/bar/slab AT a section boundary, need 2 (5 wide dark run(s) on the page — an underline, a table rule or a single flourish under the name is not a boundary system) — add the family\'s device at each boundary, or a thin `soft` hairline above each section (core.md § Boundaries carry ink by default); if the gap is doing the work instead, give it back to body leading. If the design is whitespace-only by intent, every section says so with `boundary: "none"`',
-    ),
-    ('quiet-luxury', 'layout=sidebar-right'): (
-        'FAIL  boundaries carry no ink: 1 rule/bar/slab AT a section boundary, need 2 (5 wide dark run(s) on the page — an underline, a table rule or a single flourish under the name is not a boundary system) — add the family\'s device at each boundary, or a thin `soft` hairline above each section (core.md § Boundaries carry ink by default); if the gap is doing the work instead, give it back to body leading. If the design is whitespace-only by intent, every section says so with `boundary: "none"`',
-    ),
 }
 
 

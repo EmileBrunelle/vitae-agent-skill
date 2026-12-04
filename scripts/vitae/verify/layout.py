@@ -5,6 +5,9 @@ No `import verify`.
 from __future__ import annotations
 
 import importlib
+import itertools
+import os
+import tempfile
 from collections.abc import Iterator, Sequence
 
 from PIL import Image
@@ -171,31 +174,80 @@ def check_text_clip(png: str, boxes: Sequence[WordBox] | None) -> list[str]:
     return out
 
 
-def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str | None = None,
-                     degraded: bool = False, declared_none: bool = False) -> Iterator[tuple[bool, str]]:
-    """Yield (is_fail, message) for one rendered page: the whitespace structure between sections.
+# Columns of a two-column page. A boundary row is white only where BOTH columns are blank, so the full-page row scan
+# misses a rule, bar or marker of one column. A gutter is a strip at least COLUMN_GUTTER of the page width that
+# (almost) no word box crosses; each column is then scanned alone, on a copy of the raster with everything outside it
+# painted as paper (same size, so every threshold keeps its absolute meaning).
+COLUMN_GUTTER = 0.025
+COLUMN_CROSS = 0.03       # share of word boxes allowed to cross a gutter (a full-width header line)
+COLUMN_MIN_ROWS = 6       # a column needs this many white runs to be judged, as a whole page does
 
-    Catches a page whose section boundaries carry no ink (whitespace alone is the separator), a
-    boundary gap wildly out of proportion to the rest, and white runs tall enough to read as a
-    hole. Ratios and devices are WARN/OK text or FAIL as the individual yields below say.
 
-    `boxes` is this page's pdftotext word-box list (from `word_boxes`), used
-    to see furniture the old rule/bar scan is blind to (a tick or side bar
-    typeset ON a heading's own line — no white row above it). `family` is
-    the family named by the CV's FAMILY line; a DEVICELESS one needs no device quorum, and neither does a
-    document that declares `declared_none` (boundary "none" in its <vitae-axis> metadata): both say
-    that whitespace is the separator on purpose, reported as INFO, never FAIL.
-    """
+def _column_spans(boxes: Sequence[Box], w: int) -> list[tuple[int, int]]:
+    """Pixel x-ranges of the page's text columns (one range for a single-column page), from the word boxes alone."""
+    sc = FURNITURE_SCALE
+    if len(boxes) < 20:
+        return [(0, w)]
+    cover = [0] * (w + 1)
+    for bx in boxes:
+        cover[max(0, int(bx[0] * sc))] += 1
+        cover[min(w, int(bx[2] * sc) + 1)] -= 1
+    lo = min(int(bx[0] * sc) for bx in boxes)
+    hi = max(int(bx[2] * sc) for bx in boxes)
+    limit = COLUMN_CROSS * len(boxes)
+    cuts: list[int] = []
+    run = 0
+    start: int | None = None
+    for x in range(w + 1):
+        run += cover[x]
+        if lo < x < hi and run <= limit:
+            start = x if start is None else start
+        elif start is not None:
+            if x - start >= COLUMN_GUTTER * w:
+                cuts.append((start + x) // 2)
+            start = None
+    edges = [0, *cuts, w]
+    return list(itertools.pairwise(edges))
+
+
+def _column_union(path: str, boxes: Sequence[Box] | None, page_union: list[Band]) -> list[Band]:
+    """The devices found column by column when the page has several (summed over columns), else `page_union`."""
+    if not boxes:
+        return page_union
+    im = Image.open(path).convert("L")
+    spans = _column_spans(boxes, im.size[0])
+    if len(spans) < 2:
+        return page_union
     import statistics
-    h, white, all_ink = measure_fill.bands(path)
-    runs = [b - a for a, b in white]
-    if len(runs) < 6:
-        return                              # not a text page: nothing to judge
-    med = statistics.median(runs)
-    top = max(runs)
-    if med <= 0:
-        return
-    ratio = top / med
+    paper = max(range(256), key=im.histogram().__getitem__)
+    sc = FURNITURE_SCALE
+    out: list[Band] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for x0, x1 in spans:
+            mine = [bx for bx in boxes if x0 <= (bx[0] + bx[2]) / 2 * sc < x1]
+            if not mine:
+                continue
+            col = Image.new("L", im.size, paper)
+            col.paste(im.crop((x0, 0, x1, im.size[1])), (x0, 0))
+            png = os.path.join(tmp, "col.png")
+            col.save(png)
+            scan = measure_fill.bands(png)
+            white = scan[1]
+            runs = [b - a for a, b in white]
+            if len(runs) < COLUMN_MIN_ROWS:
+                continue
+            med = statistics.median(runs)
+            if med <= 0:
+                continue
+            out.extend(_boundary_union(png, mine, scan, med, column=True))
+    return out if len(out) > len(page_union) else page_union
+
+
+def _boundary_union(path: str, boxes: Sequence[Box] | None, scan: tuple[int, list[Band], list[Band]], med: float,
+                    column: bool = False) -> list[Band]:
+    """The ink bands at a section boundary of one raster (`column`: it is one column of a multi-column page): the row scan plus every device found from word boxes.
+    `scan` is what `measure_fill.bands` reports for it: (page height, white runs, ink bands)."""
+    h, white, all_ink = scan
     ink = boundary_ink(white, all_ink, med)
     furniture = furniture_ink(path, boxes)
     # furniture_ink scans the whole PNG; measure_fill.bands reports rows of
@@ -229,9 +281,40 @@ def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str 
             union.append(band)
     # A compact mark left of each heading (a gutter bar, a numbered pastille) is under every row floor and is ink at
     # every boundary all the same: found from the heading line, counted once per heading, repeated or not at all.
-    for band in heading_marker_bands(path, boxes, white, med):
+    for band in heading_marker_bands(path, boxes, white, med, column):
         if not any(_overlap(band, u) for u in union):
             union.append(band)
+    return union
+
+
+def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str | None = None,
+                     degraded: bool = False, declared_none: bool = False) -> Iterator[tuple[bool, str]]:
+    """Yield (is_fail, message) for one rendered page: the whitespace structure between sections.
+
+    Catches a page whose section boundaries carry no ink (whitespace alone is the separator), a
+    boundary gap wildly out of proportion to the rest, and white runs tall enough to read as a
+    hole. Ratios and devices are WARN/OK text or FAIL as the individual yields below say.
+
+    `boxes` is this page's pdftotext word-box list (from `word_boxes`), used
+    to see furniture the old rule/bar scan is blind to (a tick or side bar
+    typeset ON a heading's own line — no white row above it). `family` is
+    the family named by the CV's FAMILY line; a DEVICELESS one needs no device quorum, and neither does a
+    document that declares `declared_none` (boundary "none" in its <vitae-axis> metadata): both say
+    that whitespace is the separator on purpose, reported as INFO, never FAIL.
+    """
+    import statistics
+    h, white, all_ink = measure_fill.bands(path)
+    runs = [b - a for a, b in white]
+    if len(runs) < 6:
+        return                              # not a text page: nothing to judge
+    med = statistics.median(runs)
+    top = max(runs)
+    if med <= 0:
+        return
+    ratio = top / med
+    union = _boundary_union(path, boxes, (h, white, all_ink), med)
+    if len(union) < DEVICE_QUORUM:
+        union = _column_union(path, boxes, union)
 
     if ratio < BOUNDARY_RATIO:
         yield False, (f"section separation: biggest internal gap {top}px is "
