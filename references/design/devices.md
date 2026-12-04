@@ -1,262 +1,51 @@
-# Heading and header devices
+# What `scripts/vary.py` emits (vary v3)
 
-Portable Typst for every value `scripts/vary.py` draws on the `heading` and `header` axes. Paste the snippet IN PLACE OF the family's own `#let section(t, body, airy: false) = ...` definition (heading; the `section.with(...)` snippets build on lib's `section`, which the family's own definition would shadow, so delete it) or header block (header). Every snippet uses only names each `cv.typ` preamble defines: `accent`, `dark`, `soft`, `ink`, `dispf`, `rhythm` (plus `doc-name` and lib's `contact`, `contact-sep`, `contact-rows`, `masthead`, `header-two-row`). Heading snippets define `section(t, body, airy: false)`, the signature `wd-section` and the rest of the file expect. Each was compiled in a real CV and passes the separation and proximity gates (`tests/integration/test_devices_catalogue.py`). The device, not the numbers, is the contract: change sizes, weights and colour jobs freely, keep the boundary mark.
+v3 draws no device borrowed from another family: every axis is one `lib.typ` call, and lib reports it as `<vitae-axis>` metadata so `verify` compares the `// VARIATION:` banner with what the document really applied. Run `vary.py`, paste each printed line where its note says, keep the banner on line 2. The family's own look (its `section` body, header, palette) stays; the picks only change the primitives below. `heading-case`, `contact-sep` and `entry-order` are manual lib options, never drawn.
 
-Header snippets take `hd-title` (the title line, content) and `hd-contact` (the contact line: `#contact(..)[..]` items joined by `contact-sep`). Move the cv's existing title and contact content into those two `#let`s. Contact marks stay a free choice (`mk.*`, `ic.*` or `none`).
+**Precedence.** An axis set at document level (`set-accent-role`, `set-date-place`, `set-contact-style`, `section.with(boundary:)`, `entry.with(meta-style:)`) wins over the styles a family wrapper passes (its explicit `date-st`, `stroke`, `title-st`). Where the snippet sits relative to the wrappers does not matter. Drop a wrapper's explicit style only when it should not follow the pick.
 
-Compatibility: `tick` and `lozenge` are centred devices, draw them under a `centred` header; `band` never under `masthead` (two bands stacked); a `centred` header takes `tick`, `lozenge`, `rule-above`, `kicker` or `underline`. Conservative markets: no `slab`, `band`, `masthead`.
+A value that is lib's default (`boundary` family, `meta-style` family, `contact-layout` line, `layout` single, `margins` family) is not drawn and not reported. `gutter-rail` gets no `boundary`. `--conservative` removes `boundary` band and both sidebars. `contact-layout` is drawn only for families whose header is `header-two-row` (clause-index, editorial-serif, keyline-corporate, swiss-grid) and needs `contact` to be an array of `contact(..)` items.
 
-## Headings
+## accent-role
 
-## heading-keyline
+`#set-accent-role("<value>", accent: accent)` (`accent2` for `name-dates` on a duotone family). `decor`: accent on rules, bullets, labels. `text`: accent on the name and headings, rules and bullets in ink. `name-dates`: accent on the name and the dates only.
 
-Hairline across the page, then the title with a thick accent bar on its left (keyline-corporate).
+## boundary
 
-```typ
-#let section(t, body, airy: false) = block(breakable: false,
-  above: if airy { 20.5pt * rhythm } else { 16.5pt * rhythm }, below: 0pt)[
-  #block(above: 0pt, below: 5pt * rhythm)[#line(length: 100%, stroke: 0.6pt + soft)]
-  #box(inset: (left: 11pt), stroke: (left: 4pt + accent))[
-    #text(font: dispf, size: 13pt, weight: "bold", fill: dark)[#t]
-  ]
-  #v(11.5pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
-```
+`#let section = section.with(boundary: "<value>")`. `family` (the family's own), `rule-above`, `rule-below`, `bar` (short bar above the title), `band` (tinted block behind the title), `tick` (left tick), `none`.
 
-## heading-underline
+## meta-style
 
-Uppercase title with a heavy rule under its own width only (bold-display).
+`#let entry = entry.with(meta-style: "<value>")`: look of the org/note line. `family`, `muted` (grey), `italic`, `plain`.
 
-```typ
-#let section(t, body, airy: false) = block(breakable: false,
-  above: if airy { 21.5pt * rhythm } else { 16.5pt * rhythm }, below: 0pt)[
-  #box(inset: (bottom: 3pt), stroke: (bottom: 2.5pt + accent))[
-    #text(font: dispf, size: 13pt, weight: "bold", fill: dark)[#upper(t)]
-  ]
-  #v(10.5pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
-```
+## languages-form
 
-## heading-slab
+`#languages(pairs, form: "<value>")`, `pairs` = (language, level). `inline` (one run, dot-separated), `lines` (one per line), `table` (language | level), `in-skills` (no separate block: the call becomes `languages(pairs, form: "in-skills", label: "Languages")` as one more group of `skills`).
 
-Uppercase white title knocked out of a solid dark slab as wide as the text (hard-edge).
+## skills-form
 
-```typ
-#let section(t, body, airy: false) = block(width: 100%, breakable: false,
-  above: if airy { 26.5pt * rhythm } else { 21.5pt * rhythm }, below: 0pt)[
-  #box(fill: dark, inset: (x: 6pt, y: 2.5pt),
-    text(font: dispf, size: 12.1pt, weight: "bold", fill: white)[#upper(t)])
-  #v(12.5pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
-```
+`#skills(groups, form: "<value>")`, `groups` = (label, items). `grid` (hanging labels), `run` (items only, dot-separated), `table` (one group per row, small bold label), `inline-label` (`Label: items`), `list` (one item per line), `marked-grid` (3 columns with the list marker; dropped in a sidebar layout).
 
-## heading-band
+## heading-face
 
-Full-width accent band, white uppercase title inside (color-band).
+`#let dispf = ("<face>", dispf).flatten()`: an installed display face from another family's pool (never monospaced), the family's own chain kept as fallback. No metadata.
 
-```typ
-#let section(t, body, airy: false) = block(breakable: false,
-  above: if airy { 19pt * rhythm } else { 14pt * rhythm }, below: 0pt)[
-  #block(width: 100%, fill: accent, inset: (x: 6pt, y: 2.5pt))[
-    #text(font: dispf, size: 12.1pt, weight: "bold", fill: white)[#upper(t)]
-  ]
-  #v(8.5pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
-```
+## contact-style
 
-## heading-kicker
+`#set-contact-style("<value>")`: `icons` or `text`.
 
-Short thick accent dash above the title (editorial-serif).
+## contact-layout
 
-```typ
-#let section(t, body, airy: false) = block(breakable: false,
-  above: if airy { 20pt * rhythm } else { 15pt * rhythm }, below: 0pt)[
-  #line(length: 46pt, stroke: 3.5pt + accent)
-  #v(3pt * rhythm)
-  #text(font: dispf, size: 13pt, weight: "bold", fill: dark)[#t]
-  #v(8pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
-```
+`header-two-row(name, title, contact, contact-layout: "<value>")`: `line` (default, not drawn), `stacked-right` (one item per line, right-aligned beside the name), `two-lines` (items over two left-aligned lines under the title).
 
-## heading-rule-above
+## layout
 
-Heavy full-width accent rule over the title (swiss-grid).
+`#page-frame(layout: "<value>", head: head, side: side, main: main)`: `single` (default, not drawn), `sidebar-left` or `sidebar-right`; `head` = name block, `side` = skills, languages, contact, `main` = experience, education (content). Reading order follows the layout. Passes `margins:` too when drawn.
 
-```typ
-#let section(t, body, airy: false) = block(breakable: false,
-  above: if airy { 19.5pt * rhythm } else { 14.5pt * rhythm }, below: 0pt)[
-  #line(length: 100%, stroke: 2.5pt + accent)
-  #v(4pt * rhythm)
-  #text(font: dispf, size: 12.5pt, weight: "bold", fill: dark)[#t]
-  #v(10.5pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
-```
+## margins
 
-## heading-rule-inline
+`#set page(margin: page-margins("<value>"))`, plus `#margins-axis("<value>")` when no `page-frame` records it. `family` (default, not drawn), `narrow` 1.4 cm all round, `regular` 2 cm, `wide` 2.6 cm sides / 1.8 cm top and bottom, `asym` 3.4 cm left / 1.6 cm right.
 
-Title, then a rule filling the rest of its own line; nothing above (lib `section(rule: "inline")`; clause-index adds numbers, not needed here).
+## date-place
 
-```typ
-#let section = section.with(rule: "inline", stroke: 1pt + accent, above: 16.5pt, below: 9pt, rhythm: rhythm,
-  title-st: it => text(font: dispf, size: 12.5pt, weight: "bold", fill: dark, it))
-```
-
-## heading-mark-square
-
-Small accent square before the title; the repeated mark is the boundary device (mono-technical, one hue).
-
-```typ
-#let section(t, body, airy: false) = block(breakable: false,
-  above: if airy { 32pt * rhythm } else { 27pt * rhythm }, below: 0pt)[
-  #box(width: 8pt, height: 8pt, fill: accent, baseline: 0pt)
-  #h(5pt)
-  #text(font: dispf, size: 12.3pt, weight: "bold", fill: dark)[#t]
-  #v(10pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
-```
-
-## heading-mark-dot
-
-Round accent dot before the title (lib `section(mark:)`; no family draws it).
-
-```typ
-#let section = section.with(rule: none, mark: circle(radius: 3.5pt, fill: accent, stroke: none), mark-gap: 6pt,
-  above: 24pt, below: 10pt, rhythm: rhythm,
-  title-st: it => text(font: dispf, size: 12.5pt, weight: "bold", fill: dark, it))
-```
-
-## heading-tick
-
-Centred title followed by a short thick accent tick on the same line (quiet-luxury, centred).
-
-```typ
-#let section(t, body, airy: false) = block(width: 100%, breakable: false,
-  above: if airy { 31pt * rhythm } else { 26pt * rhythm }, below: 0pt)[
-  #align(center)[
-    #text(font: dispf, size: 12.5pt, weight: "bold", fill: dark)[#t]
-    #h(7pt)
-    #box(baseline: -3pt, line(length: 34pt, stroke: 2pt + accent))
-  ]
-  #v(9pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
-```
-
-## heading-lozenge
-
-Small accent lozenge centred above a centred title (engraved-card).
-
-```typ
-#let section(t, body, airy: false) = block(width: 100%, breakable: false,
-  above: if airy { 20pt * rhythm } else { 15pt * rhythm }, below: 0pt)[
-  #align(center, box(width: 5pt, height: 5pt,
-    rotate(45deg, rect(width: 4.4pt, height: 4.4pt, fill: accent))))
-  #v(2pt * rhythm)
-  #align(center, text(font: dispf, size: 12.1pt, weight: "semibold", fill: dark)[#t])
-  #v(11pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
-```
-
-## Headers
-
-Emission order stays name, title, contact in every value: the contact line never comes before the name in the source except in `contacts-first`, which is a deliberate letterhead.
-
-## header-left-stacked
-
-Name, title, contact lines, all left (bold-display, humanist-quiet).
-
-```typ
-#block(above: 0pt, below: 12pt * rhythm)[
-  #set par(leading: 0.665em, spacing: 0.765em)
-  #text(font: dispf, size: 24pt, weight: "bold")[#doc-name]
-  #v(-3pt)
-  #text(size: 10.5pt)[#hd-title]
-  #v(-4pt)
-  #text(size: 9pt, fill: ink)[#contact-rows(2)#hd-contact]
-]
-```
-
-## header-two-row-right
-
-Name row, then title left and a contact block in a right column (keyline-corporate, swiss-grid; lib `header-two-row`).
-
-```typ
-#block(above: 0pt, below: 12pt * rhythm)[
-  #header-two-row(
-    text(font: dispf, size: 24pt, weight: "bold")[#doc-name],
-    text(size: 10.5pt, weight: "medium")[#hd-title],
-    text(size: 9pt, fill: ink)[#set par(leading: 0.42em); #contact-rows(2)#hd-contact],
-    row-gutter: 6pt * rhythm,
-  )
-]
-```
-
-## header-two-row-left
-
-The same grid with the contact block on its own row under the title, left-aligned (`contact-align: "left"`).
-
-```typ
-#block(above: 0pt, below: 12pt * rhythm)[
-  #header-two-row(
-    text(font: dispf, size: 24pt, weight: "bold")[#doc-name],
-    text(size: 10.5pt, weight: "medium")[#hd-title],
-    text(size: 9pt, fill: ink)[#contact-rows(2)#hd-contact],
-    contact-align: "left",
-    row-gutter: 6pt * rhythm,
-  )
-]
-```
-
-## header-centred
-
-Centred lockup: name, short hairline, title, contacts (engraved-card). `width: 100%` is load-bearing: without it the block centres on its widest line, not on the page.
-
-```typ
-#block(width: 100%, above: 0pt, below: 13pt * rhythm)[
-  #align(center)[
-    #text(font: dispf, size: 23pt, weight: "bold")[#doc-name]
-    #v(3pt * rhythm)
-    #line(length: 56pt, stroke: 0.6pt + accent)
-    #v(4pt * rhythm)
-    #text(size: 11pt, style: "italic")[#hd-title]
-    #v(1pt * rhythm)
-    #text(size: 9pt, fill: ink)[#hd-contact]
-  ]
-]
-```
-
-## header-masthead
-
-Full-bleed accent band holding name, title and contacts in white, page 1 only (color-band; lib `masthead`). Not with a `band` heading, not in a conservative market.
-
-```typ
-#masthead(accent, rhythm: rhythm)[
-  #text(font: dispf, size: 24pt, weight: "bold", fill: white)[#doc-name]
-  #v(-4pt)
-  #text(size: 10.5pt, fill: white, weight: "medium")[#hd-title]
-  #v(0pt)
-  #text(size: 9pt, fill: white)[#hd-contact]
-]
-```
-
-## header-contacts-first
-
-Contact line as a letterhead above the name, then the title (quiet-luxury).
-
-```typ
-#block(above: 0pt, below: 14pt * rhythm)[
-  #text(size: 8.5pt, fill: ink)[#hd-contact]
-  #v(3pt * rhythm)
-  #text(font: dispf, size: 22pt, weight: "bold")[#doc-name]
-  #v(-4pt)
-  #text(size: 10.5pt, fill: ink)[#hd-title]
-]
-```
+`#set-date-place("<value>")`: `right` (flush right, the lib default), `inline` (after the role), `above` (own small line above the entry), `gutter` (dates in a left column; right-aligned, long dates wrap between words). `gutter` also emits `#let entry = entry.with(gutter-width: <n>cm)`, sized from the longest word of the `--date "<text>"` strings given (repeatable; none: a 12-character word is assumed), within 2.6 to 5.0 cm.
