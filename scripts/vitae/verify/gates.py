@@ -31,6 +31,7 @@ from vitae.verify.groups import (
     check_duplicate_names,
     check_group_proximity,
     typst_marks_and_contact,
+    typst_values,
 )
 from vitae.verify.layout import check_font_fallback
 from vitae.verify.name_line import check_name_line
@@ -242,7 +243,7 @@ def _name_line(ctx: VerifyContext) -> list[Finding]:
 
 
 def _variation(ctx: VerifyContext) -> list[Finding]:
-    return check_variation(ctx.src)
+    return check_variation(ctx.src, typst_values(ctx.typ, "<vitae-axis>", ctx.root) if ctx.can_query else None)
 
 
 def _source_text(ctx: VerifyContext) -> list[Finding]:
