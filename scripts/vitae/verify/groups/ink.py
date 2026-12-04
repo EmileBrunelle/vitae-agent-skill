@@ -15,7 +15,7 @@ from vitae.verify.pdf import pdfium_render
 _K = INK_DPI / 72.0     # pixels per point
 
 
-def _render_page(pdf: str, page: int) -> Image.Image | None:
+def render_page(pdf: str, page: int) -> Image.Image | None:
     """Page `page` of `pdf` as a 300 dpi gray raster, or None when it cannot be rendered."""
     try:
         if pdf_backend() == "pdfium":
@@ -141,7 +141,7 @@ def page_ink_gap(pdf: str) -> GapFn:
 
     def img(page: int) -> Image.Image | None:
         if page not in cache:
-            cache[page] = _render_page(pdf, page)
+            cache[page] = render_page(pdf, page)
         return cache[page]
 
     def page_bg(page: int, im: Image.Image) -> int:

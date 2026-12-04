@@ -11,7 +11,7 @@ import pytest
 import typst
 from _paths import ROOT
 
-SCALE = 8.0  # px per pt
+SCALE = 8  # px per pt
 INSTALLED = {f.lower() for f in typst.Fonts(include_system_fonts=True).families()}
 # installed faces that no marker-ink key names (checked below), plus Libertinus for `square`, which the table lacks
 OUTSIDE = ["Geist", "Montserrat", "Fira Sans", "Chivo", "Hanken Grotesk", "Instrument Sans", "Caladea"]
@@ -60,3 +60,10 @@ def test_marker_ink_exists_and_is_sized_to_x_height(tmp_path, font, kind):
 
 def test_enough_fonts_outside_the_table():
     assert sum(f.lower() in INSTALLED for f in OUTSIDE) >= 3
+
+
+@pytest.mark.parametrize("kind", ["dash", "emdash", "dot", "square", "mid", "circle", "bar"])
+@pytest.mark.parametrize("font", ["Libertinus Serif", "Geist", "Caladea"])
+def test_every_kind_draws_ink_on_every_font(tmp_path, font, kind):
+    pdf, _ = _doc(tmp_path, font, kind)
+    assert _ink_box(pdf) is not None, f"{font}/{kind}: no ink"

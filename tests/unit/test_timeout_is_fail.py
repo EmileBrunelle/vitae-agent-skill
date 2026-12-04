@@ -102,7 +102,7 @@ def test_hung_pdftoppm_fails_the_ink_gap(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(proc, "POPPLER_S", LIMIT)
     monkeypatch.setattr(ink, "pdf_backend", lambda: "poppler")
     with pytest.raises(SystemExit) as ei:
-        proc.guarded(lambda: ink._render_page(str(tmp_path / "x.pdf"), 1))
+        proc.guarded(lambda: ink.render_page(str(tmp_path / "x.pdf"), 1))
     assert ei.value.code == 1
     _fail_line(capsys, "pdftoppm")
 
