@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from typing import ClassVar
 
 import pytest
-from vitae.core.base import DetailRow, EntryRecord, GroupMeasure, Mark, Measure, SecMeasure, TextLine, WordBox
+from vitae.core.base import DetailRow, EntryRecord, GroupMeasure, HeadMark, Mark, Measure, SecMeasure, TextLine, WordBox
 from vitae.core.level import Level
 from vitae.verify import groups
 from vitae.verify.groups import dates, proximity, query
@@ -564,8 +564,8 @@ class TestSectionProximity:
 
 # ---------------------------------------------------------------- entry_records
 
-def mk(kind: str, text: str = "") -> Mark:
-    return Mark(kind=kind, text=text, page=1, x=0.0, y=0.0)
+def mk(kind: str, text: str = "") -> HeadMark:
+    return HeadMark(kind=kind, text=text, page=1, x=0.0, y=0.0)
 
 
 class TestEntryRecords:

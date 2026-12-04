@@ -7,7 +7,7 @@ from _raster_ref import RgbPixels
 from PIL import Image
 from vitae import palette as P
 from vitae.core import env
-from vitae.core.base import is_placed, is_sec_placed
+from vitae.core.base import Mark, is_placed, is_sec_placed
 from vitae.core.pdfium import PdfiumDoc
 from vitae.core.pixels import colour_counts, gray_pixels
 from vitae.design.tables import is_audacity
@@ -68,11 +68,13 @@ class TestMarkNarrowing:
     def test_placed_head_passes(self):
         assert is_placed({"text": "x", "page": 1, "x": 1.0, "y": 2.0})
 
-    @pytest.mark.parametrize("missing", ["page", "x", "y"])
-    def test_head_missing_a_coordinate_is_not_placed(self, missing):
-        m = {"text": "x", "page": 1, "x": 1.0, "y": 2.0}
-        del m[missing]
-        assert not is_placed(m)   # type: ignore[arg-type]  # a plain dict built to drop one key
+    @pytest.mark.parametrize("m", [
+        Mark(text="x", x=1.0, y=2.0),
+        Mark(text="x", page=1, y=2.0),
+        Mark(text="x", page=1, x=1.0),
+    ], ids=["no-page", "no-x", "no-y"])
+    def test_head_missing_a_coordinate_is_not_placed(self, m: Mark):
+        assert not is_placed(m)
 
     def test_section_needs_page_and_y_only(self):
         assert is_sec_placed({"text": "x", "page": 1, "y": 2.0})

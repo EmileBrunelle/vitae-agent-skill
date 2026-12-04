@@ -5,6 +5,7 @@ import json
 import sys
 
 import pytest
+from vitae.core.context import VerifyContext
 from vitae.core.level import Level
 from vitae.verify import jsonout, registry
 
@@ -304,14 +305,14 @@ def test_without_a_recorded_dump_length_only_the_two_space_shape_counts_after_th
 
 
 def test_run_gates_fails_when_any_line_fails_even_if_later_lines_pass(capsys):
-    ctx = object()
+    ctx = VerifyContext(typ="x.typ", pdf="x.pdf", txt="", src="", backend=None)
     gates = [
         registry.FnGate("a", lambda c: [(Level.OK, "fine")]),
         registry.FnGate("b", lambda c: [(Level.FAIL, "bad"), (Level.OK, "after")]),
         registry.FnGate("c", lambda c: [(Level.WARN, "late")]),
     ]
-    assert registry.run_gates(gates, ctx) == 1  # type: ignore[arg-type]  # a bare object() stands in for the context: these gates never read it
-    assert registry.run_gates(gates[:1] + gates[2:], ctx) == 0  # type: ignore[arg-type]  # same stand-in context
+    assert registry.run_gates(gates, ctx) == 1
+    assert registry.run_gates(gates[:1] + gates[2:], ctx) == 0
     assert "FAIL  bad" in capsys.readouterr().out
 
 

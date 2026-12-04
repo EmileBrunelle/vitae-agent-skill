@@ -119,9 +119,10 @@ class TestBuild:
         with pytest.raises(SystemExit):
             P.build("no-such-family", "s")
 
-    def test_unknown_audacity_exits(self):
+    def test_unknown_audacity_exits(self, monkeypatch):
+        monkeypatch.setattr("sys.argv", ["gen_palette", "--family", "swiss-grid", "--seed", "s", "--audacity", "loud"])
         with pytest.raises(SystemExit):
-            P.build("swiss-grid", "s", "loud")  # type: ignore[arg-type]  # "loud" is not an Audacity on purpose: build() must exit
+            P.main()   # "loud" is not an Audacity on purpose: the real entry point rejects it
 
     @pytest.mark.parametrize("level", sorted(P.DIAL))
     def test_accent_stays_outside_muddy_yellow_zone(self, level):

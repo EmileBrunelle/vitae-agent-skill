@@ -41,9 +41,13 @@ class FakeFonts:
         return ["ApiFont"]
 
 
-API = types.ModuleType("typst")
-API.Compiler = FakeCompiler   # type: ignore[attr-defined]
-API.Fonts = FakeFonts         # type: ignore[attr-defined]
+class _FakeTypst(types.ModuleType):
+    """Stands for the `typst` module: the two classes the probes read."""
+    Compiler = FakeCompiler
+    Fonts = FakeFonts
+
+
+API = _FakeTypst("typst")
 
 
 @pytest.fixture
