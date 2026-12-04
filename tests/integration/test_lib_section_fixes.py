@@ -121,3 +121,19 @@ def test_accent_role_wins_over_section_accent(toolchain: str, tmp_path: Path, ex
     colours = {p for row in grid(png) for p in row}
     assert ((0, 255, 0) in colours) == explicit            # the role's ink colour draws the bar
     assert (RED in colours) == (not explicit)
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+@pytest.mark.parametrize("role,sec", [
+    ("decor", '#section("HEAD", stroke: 1pt + rgb("#ff0000"))[BODY]'),
+    ("text", '#section("HEAD", title-st: it => text(size: 20pt, fill: rgb("#ff0000"), it))[BODY]'),
+])
+def test_accent_role_wins_over_section_stroke_and_title_st(toolchain: str, tmp_path: Path, role: str, sec: str,
+                                                           explicit: bool) -> None:
+    """Contract: a document-level accent role recolours the `stroke` (role decor) and `title-st` (role text) a family
+    wrapper passes."""
+    line = f'#set-accent-role("{role}", accent: rgb("#0000ff"))\n'
+    png = compile_doc(tmp_path, (line if explicit else "") + sec, fmt="png")
+    colours = {p for row in grid(png) for p in row}
+    assert any(r < 40 and g < 40 and b > 200 for r, g, b in colours) == explicit    # (pdfium rounds channels)
+    assert any(r > 200 and g < 40 and b < 40 for r, g, b in colours) == (not explicit)
