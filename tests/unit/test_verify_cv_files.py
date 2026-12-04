@@ -851,7 +851,7 @@ def test_whitespace_gate_gets_the_family_line_of_a_cv_anywhere(env):
 def test_whitespace_gate_is_told_when_the_cv_declares_boundary_none(env, monkeypatch, axes, declared):
     monkeypatch.setattr(cv, "make_context", lambda *a, **k: types.SimpleNamespace(axis_values=axes))
     env.run(fmin="90", fmax="99")
-    assert _bound_all(env, "check_whitespace", real_layout.check_whitespace)[-1]["declared_none"] is declared
+    assert _bound_all(env, "check_whitespace", real_layout.check_whitespace)[-1]["facts"].declared_none is declared
 
 
 def test_without_word_boxes_the_dependent_gates_degrade_with_one_notice(env, monkeypatch):
