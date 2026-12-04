@@ -192,9 +192,7 @@ def section_rows_rebuilding(heads: list[HeadMark], secs: list[SecMark], pages_wo
         tx = min(w[0] for w in srun)
         if tx < bx - 5:
             continue                       # a rail title beside the body
-        others = [h["x"] for h in heads if h["page"] == pg] + \
-            [min(w[0] for w in r) for s2, _, r in located if s2["page"] == pg and r is not srun]
-        in_column = any(abs(x - tx) <= 5.0 for x in others)
+        in_column = any(abs(h["x"] - tx) <= 5.0 for h in heads if h["page"] == pg)
         right = min((x for x in starts[pg] if x > tx + 60.0), default=None)
         left = tx - 2 if tx > bx + 60.0 and in_column else bx - 2
         kept = [w for w in words if w[0] >= left and (right is None or w[0] < right)]

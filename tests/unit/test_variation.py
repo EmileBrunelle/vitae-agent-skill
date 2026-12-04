@@ -93,7 +93,7 @@ def test_picks_are_lib_vocabulary_and_silent_defaults_are_absent(conservative: b
             assert set(p) == {"v", "seed", *axes}, "no borrowed axis (header, heading, bullet, hue, date-style) is drawn"
             for axis, value in axes.items():
                 assert axis == "heading-face" or value in OPTIONS[axis], (axis, value)
-                assert SILENT.get(axis) != value, (axis, value)   # lib reports nothing for its default
+                assert SILENT.get(axis) != value, (axis, value)   # the banner omits lib's silent default
             assert {"accent-role", "languages-form", "skills-form", "contact-style", "date-place"} <= set(axes)
 
 
@@ -285,7 +285,10 @@ def test_the_banner_axes_are_exactly_what_lib_reports(tmp_path: Path, seed: str,
     for axis, value in drawn_axes(picks).items():
         if axis != "heading-face":
             assert (axis, value) in got, (axis, value, sorted(got))
-    assert {a for a, _ in got} - {"contact-style", "contact-align", "contact-sep", "bullet"} <= set(drawn_axes(picks)) | {"date-place"}
+    # lib now reports boundary=family for every section; the banner omits an axis at its silent default (SILENT), so that
+    # entry is the default on the lib side and must not count as an undrawn axis.
+    reported = {(a, v) for a, v in got if (a, v) != ("boundary", SILENT["boundary"])}
+    assert {a for a, _ in reported} - {"contact-style", "contact-align", "contact-sep", "bullet"} <= set(drawn_axes(picks)) | {"date-place"}
 
 
 def test_sidebar_and_margins_are_reported_by_page_frame(tmp_path: Path) -> None:

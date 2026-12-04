@@ -409,6 +409,16 @@ class TestMeasureGroups:
         s = only_sec(groups.measure_groups([head("A", 0)], [sec("Centred", 62, x=100)], [words])[0])
         assert (s.before, s.after, s.ratio) == (12.0, 12.0, 1.0)
 
+    def test_two_centred_titles_of_equal_width_are_not_a_right_hand_column(self):
+        # "SKILLS" and "AWARDS" centred in a single column start at the same x (equal width): each is the other's
+        # "title at its x", but with no head or title left of them there is no column break, so both are measured over
+        # the body column (12 / 12), never clipped to x >= title
+        words = [line("A", 0), line("B", 12), line("Last", 40), line("SKILLS", 62, x=100), line("Item", 84),
+                 line("More", 96), line("AWARDS", 140, x=100), line("Item2", 162)]
+        rows = groups.measure_groups([head("A", 0)], [sec("SKILLS", 62, x=100), sec("AWARDS", 140, x=100)], [words])[0]
+        s = [r for r in rows if isinstance(r, SecMeasure)]
+        assert [(r.before, r.after) for r in s] == [(12.0, 12.0), (34.0, 12.0)]
+
     # a left-sidebar page: sidebar at x=10 with its own head, main column at x=300
     def _left_sidebar(self, title_y, main_title):
         """`main_title`: the measured title is the main column's, else the sidebar's. The other column has a taller
