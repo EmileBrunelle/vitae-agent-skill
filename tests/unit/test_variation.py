@@ -287,7 +287,9 @@ def test_the_banner_axes_are_exactly_what_lib_reports(tmp_path: Path, seed: str,
             assert (axis, value) in got, (axis, value, sorted(got))
     # lib now reports boundary=family for every section; the banner omits an axis at its silent default (SILENT), so that
     # entry is the default on the lib side and must not count as an undrawn axis.
-    reported = {(a, v) for a, v in got if (a, v) != ("boundary", SILENT["boundary"])}
+    # `entry` likewise reports the family defaults of meta-style and accent-role (the value "family").
+    defaults = {("boundary", SILENT["boundary"]), ("meta-style", SILENT["meta-style"]), ("accent-role", "family")}
+    reported = {(a, v) for a, v in got if (a, v) not in defaults}
     assert {a for a, _ in reported} - {"contact-style", "contact-align", "contact-sep", "bullet"} <= set(drawn_axes(picks)) | {"date-place"}
 
 

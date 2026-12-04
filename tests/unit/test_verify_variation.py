@@ -196,7 +196,7 @@ def test_every_banner_axis_matches_mismatches_and_absence(axis: str, want: str, 
     assert Level.FAIL not in _levels(check_variation(src, _meta((axis, other))))
 
 
-@pytest.mark.parametrize(("axis", "default"), [("boundary", "family"), ("meta-style", "family"), ("contact-layout", "line"),
+@pytest.mark.parametrize(("axis", "default"), [("boundary", "family"), ("contact-layout", "line"),
                                                ("layout", "single"), ("margins", "family"), ("contact-style", "icons")])
 def test_a_banner_naming_the_silent_default_matches_absent_metadata(axis: str, default: str) -> None:
     assert _levels(check_variation(_v3(**{axis: default}), _meta(("bullet", "dot")))) == [Level.INFO]
@@ -259,3 +259,23 @@ def test_setter_axes_do_not_blame_the_call_order(axis: str) -> None:
     want, other = ("muted", "italic") if axis == "meta-style" else ("inline", "above")
     (w,) = _warns(check_variation(_v3(**{axis: want}), _meta((axis, other))))
     assert "not pasted" in w and "placed after" not in w and "captured" not in w
+
+
+def test_meta_style_family_recorded_by_every_entry_matches_and_a_late_setter_is_mixed() -> None:
+    src = _v3(**{"meta-style": "family"})
+    assert _levels(check_variation(src, _meta(("meta-style", "family"), ("bullet", "dot")))) == [Level.INFO]
+    (w,) = _warns(check_variation(src, _meta(("meta-style", "family"), ("meta-style", "muted"), ("bullet", "dot"))))
+    assert "mixed meta-style values (family, muted)" in w
+    (w,) = _warns(check_variation(src, _meta(("bullet", "dot"))))      # no entry reported: the family default is not assumed
+    assert "applied none" in w
+
+
+def test_the_in_skills_fix_is_the_real_languages_call_not_a_comment() -> None:
+    (w,) = _warns(check_variation(_v3(**{"languages-form": "in-skills"}), _meta(("languages-form", "inline"))))
+    fix = w.split("apply: ")[1]
+    assert fix.startswith('languages(pairs, form: "in-skills", label: "Languages")') and not fix.startswith("//")
+
+
+def test_the_gutter_fix_does_not_claim_a_missing_date_flag() -> None:
+    (w,) = _warns(check_variation(_v3(**{"date-place": "gutter"}), _meta(("date-place", "inline"))))
+    assert "set-gutter-width(" in w and "--date" not in w and "assumed" not in w

@@ -181,7 +181,8 @@ def _axes(tmp_path: Path, body: str) -> list[tuple[str, str]]:
     ).stdout
     import json
 
-    return sorted((d["axis"], d["value"]) for d in json.loads(out))
+    # every `entry` also reports the family defaults of meta-style / accent-role (tests/integration/test_accent_role_outside_parts.py)
+    return sorted((d["axis"], d["value"]) for d in json.loads(out) if d["value"] != "family")
 
 
 def test_axis_metadata_reports_what_was_applied_once_per_value(tmp_path):
