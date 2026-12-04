@@ -120,7 +120,7 @@ def section_titles(source: str, secs: Sequence[Mark] | None, native: Sequence[Ma
     return titles or SECTION_CALL_RE.findall(source)
 
 
-_NUMERAL_RE = re.compile(r"(?:\d{1,3}|[ivxlcdmIVXLCDM]{1,6})[.)]?")
+_NUMERAL_RE = re.compile(r"(?:\d{1,3}|[IVXLCDM]{1,6}|[ivxlcdm]{1,6})[.)]?")
 
 
 def _opens_section(line: str, headings: set[str], loose: Sequence[frozenset[str]]) -> bool:
