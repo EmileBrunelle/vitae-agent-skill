@@ -52,6 +52,8 @@
 #let date-place-state = state("date-place", "right")
 // set by `page-frame(layout: "sidebar-right")`: a main column beside a right sidebar never right-flushes an entry's date (see `entry`)
 #let sidebar-right-state = state("sidebar-right", false)
+// set by `page-frame` with a sidebar layout: narrow columns wrap their rows (see `srow`)
+#let narrow-columns-state = state("narrow-columns", false)
 #let set-date-place(value) = {
   assert(value in ("right", "inline", "above", "gutter"),
     message: "date-place must be \"right\", \"inline\", \"above\" or \"gutter\"")
@@ -590,16 +592,22 @@
   // measured: with the sidebar on the right, pdftotext (plain) reads a right-flushed date of the main column apart from
   // its role (after the bullets), though the org line runs under it; `entry` then sets every date inline
   if layout == "sidebar-right" { sidebar-right-state.update(true) }
+  // measured: a column this narrow wraps its skills rows, so the gap between two rows must exceed the gap between the
+  // wrapped lines of one row (`srow`)
+  if layout != "single" { narrow-columns-state.update(true) }
   let in-side = layout != "single" and head-in == "side"
   if head != none and not in-side { block(above: 0pt, below: head-gap, width: 100%, head) }
   if layout == "single" { main } else {
     let s = if in-side { { block(above: 0pt, below: head-gap, width: 100%, head); side } } else { side }
     let sw = side-width
-    if layout == "sidebar-left" {
+    // a block's leading spacing is dropped at the top of a grid cell, so the first section of each column would lose the
+    // gap above it that every section has in a single column: the grid itself keeps 1.4em under the head (the larger
+    // of that and the head's own `below` applies)
+    block(above: 1.4em, below: 0pt, width: 100%, if layout == "sidebar-left" {
       grid(columns: (sw, 1fr), column-gutter: gutter, align: top, s, main)
     } else {
       grid(columns: (1fr, sw), column-gutter: gutter, align: top, main, s)
-    }
+    })
   }
 }
 
@@ -960,7 +968,7 @@
   } else if above == auto {
     // `auto`: the gap to the row above is the body leading (+ `lift`), so a
     // row's own wrapped lines never sit farther apart than two rows do.
-    context block(above: par.leading.to-absolute() + lift,
+    context block(above: if narrow-columns-state.get() { calc.max(par.leading.to-absolute() + lift, 2.2 * par.leading.to-absolute()) } else { par.leading.to-absolute() + lift },
       below: if below == none { auto } else { below }, row)
   } else {
     block(above: if above == none { auto } else { above },
