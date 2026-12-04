@@ -159,7 +159,10 @@ def _read_order_failure(e: _DatedEntry, pw: list[WordBox], ix: _ReadIndices,
     di, oi, ni, bi = ix.date, ix.org, ix.next_head, ix.below
     last = max(di)
     dl = sum(y_center(pw[i]) for i in di) / len(di)
-    rw = [i for i, w in enumerate(pw) if i not in di and w[0][0] >= h["x"] - 1.5
+    # the entry's own x-band only: a word that starts right of the date's end belongs to another column (a sidebar
+    # beside the main column sits at the same height), never to this role
+    col_right = d["x"] + d.get("w", 0) + 1.5
+    rw = [i for i, w in enumerate(pw) if i not in di and h["x"] - 1.5 <= w[0][0] < col_right
           and h["y"] - 2 <= y_center(w) <= dl + 3
           and (w[0][2] <= d["x"] - 1 if not d.get("inline") else
                (y_center(w) < dl - 3 or w[0][2] <= d["x"] - 1))]

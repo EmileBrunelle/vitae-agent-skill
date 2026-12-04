@@ -761,6 +761,18 @@ class TestCheckDateAdjacency:
         (msg,) = fails
         assert "read in the middle of its role" in msg and 'before "Dev"' in msg
 
+    def test_word_of_another_column_read_after_an_inline_date_is_not_the_role(self):
+        h: Mark = H                              # a wrapped role: first line at y 0..10, last line + inline date at y 20..30
+        d: Mark = {**D, "x": 40.0, "y": 20.0, "inline": True}
+        role_first = WB(10, 0, 30, 10, "Senior")
+        side = WB(300, 0, 340, 10, "Side")       # a sidebar word on the role's first line, right of the date's end
+        last = WB(10, 20, 30, 30, "Dev")
+        date = WB(40, 20, 70, 30, "2020")
+        fails, _, _ = adj([h, d], [role_first, last, date, side])
+        assert fails == []
+        fails, _, _ = adj([h, d], [side, date, role_first, last])      # the role's own word after the date: still a FAIL
+        assert any("read in the middle of its role" in f for f in fails)
+
     def test_date_read_after_the_next_entry_starts_fails(self):
         h2: Mark = {**H, "text": "Ops", "y": 50.0}
         words = [DEV, ACME, WB(10, 50, 30, 60, "Ops"), DATE]

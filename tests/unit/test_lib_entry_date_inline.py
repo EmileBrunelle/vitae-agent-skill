@@ -44,3 +44,25 @@ def test_date_inline_true_sets_the_date_right_after_the_role(tmp_path):
 
 def test_date_inline_true_matches_what_auto_already_does_for_a_short_note(tmp_path):
     assert _date_xmax(tmp_path, NOTE_SHORT, ", date-inline: true") == _date_xmax(tmp_path, NOTE_SHORT, "")
+
+
+def _frame_date_xmax(tmp_path, layout):
+    for f in ("lib.typ", "icons.typ"):
+        shutil.copy(ROOT / "templates" / f, tmp_path / f)
+    typ = tmp_path / "f.typ"
+    layout_arg = f', layout: "{layout}"' if layout else ""
+    typ.write_text('#import "lib.typ": *\n#set text(size: 10pt)\n#set page(width: 20cm, height: auto, margin: 1cm)\n'
+                   f'#page-frame(side: [Side], main: [#entry("Developer", "Acme Corp", "Jan 2023 – Present", [{NOTE} elit sed do])]{layout_arg})\n',
+                   encoding="utf-8")
+    pdf = typ.with_suffix(".pdf")
+    typst.compile(str(typ), output=str(pdf))
+    xml = subprocess.run(["pdftotext", "-bbox", str(pdf), "-"], capture_output=True, text=True, check=True).stdout
+    m = re.search(r'xMax="([\d.]+)" yMax="[\d.]+">Present</word>', xml)
+    assert m
+    return float(m.group(1))
+
+
+def test_right_sidebar_sets_the_date_inline_where_the_left_sidebar_right_flushes_it(tmp_path):
+    left, right = _frame_date_xmax(tmp_path, "sidebar-left"), _frame_date_xmax(tmp_path, "sidebar-right")
+    assert left > 20 / 2.54 * 72 - MARGIN - 5        # not touched: flushed to the page's right margin
+    assert right < 250                                # inline after the role (flushed beside the sidebar it would end at ~360)
