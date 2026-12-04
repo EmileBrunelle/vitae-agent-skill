@@ -9,7 +9,7 @@ import sys
 import pytest
 from _paths import ROOT
 from vitae.core.env import PdfCheck
-from vitae.verify import cli, jsonout, placeholders
+from vitae.verify import cli, placeholders
 
 TEMPLATE = str(ROOT / "templates" / "resume.typ")   # rebound per test to the tmp_path copy below
 
@@ -86,9 +86,13 @@ def test_fill_range_and_measure_are_reported(monkeypatch, capsys):
     assert json.loads(out)["fill"] == {"min": 10, "max": 95, "measured": 90}
 
 
-@pytest.mark.parametrize("mode", jsonout._UNSUPPORTED)
+_MODE_ARGV = {"--all": ("--all", "d"), "--gates": ("--gates", "a.typ", "a.pdf"), "--render": ("--render", "a.pdf"),
+              "--text": ("--text", "a.pdf"), "--tune": ("--tune", "x.typ", "2", "10", "95")}
+
+
+@pytest.mark.parametrize("mode", _MODE_ARGV)
 def test_every_unsupported_mode_is_json_with_exit_2(monkeypatch, capsys, mode):
-    rc, _, out, err = _run(monkeypatch, capsys, mode, "x", "--json")
+    rc, _, out, err = _run(monkeypatch, capsys, *_MODE_ARGV[mode], "--json")
     d = json.loads(out)
     assert rc == 2 and d["verdict"] == "ERROR" and d["exit_code"] == 2 and mode in d["error"] and mode in err
 

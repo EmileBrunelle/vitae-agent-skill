@@ -109,9 +109,9 @@ def test_no_positional_means_file_null_and_no_pages_or_fill(capsys):
     assert d["file"] is None and "pages_expected" not in d and "fill" not in d
 
 
-def test_only_a_file_gives_no_pages_and_no_fill(capsys):
-    _, d, _ = _run(capsys, ["x.typ"], _ok)
-    assert d["file"] == "x.typ" and "pages_expected" not in d and "fill" not in d
+def test_pages_without_fill_gives_no_fill(capsys):
+    _, d, _ = _run(capsys, ["x.typ", "2"], _ok)
+    assert d["file"] == "x.typ" and d["pages_expected"] == 2 and "fill" not in d
 
 
 def test_non_numeric_pages_are_not_reported(capsys):
@@ -120,7 +120,7 @@ def test_non_numeric_pages_are_not_reported(capsys):
 
 
 def test_fill_needs_both_bounds_to_be_numbers(capsys):
-    for argv in (["x.typ", "2", "10"], ["x.typ", "2", "abc", "95"], ["x.typ", "2", "10", "abc"]):
+    for argv in (["x.typ", "2", "10"], ["x.typ", "2", "abc", "95"], ["x.typ", "2", "10", "abc"]):   # the last two: the parser lets text through
         _, d, _ = _run(capsys, argv, _ok)
         assert "fill" not in d, argv
 
@@ -210,11 +210,31 @@ def test_gate_stderr_is_passed_through(capsys):
     assert "a warning" in err
 
 
+@pytest.mark.parametrize("argv, file, pages", [
+    (["--facts=f.md", "cv.typ", "1"], "cv.typ", 1),         # --opt=value is one token, not the file
+    (["--", "cv.typ", "1"], "cv.typ", 1),                   # "--" is not the file
+    (["cv.typ", "--allow-placeholders", "1"], "cv.typ", 1),  # flags anywhere
+    (["cv.typ", "3", "80", "95"], "cv.typ", 3)])
+def test_file_and_pages_come_from_the_real_parser(capsys, argv, file, pages):
+    _, d, _ = _run(capsys, argv, _ok)
+    assert d["file"] == file and d["pages_expected"] == pages
+
+
+def test_render_with_equals_is_an_unsupported_mode(capsys):
+    rc, d, _ = _run(capsys, ["--render=cv.pdf"], _ok)
+    assert rc == 2 and "--render" in d["error"]
+
+
 # --- error objects ----------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("mode", jsonout._UNSUPPORTED)
+_UNSUPPORTED_ARGV = {"--all": ["--all", "d"], "--gates": ["--gates", "a.typ", "a.pdf"], "--render": ["--render=a.pdf"],
+                     "--text": ["--text", "a.pdf"], "--tune": ["--tune", "x.typ", "2", "10", "95"]}
+
+
+@pytest.mark.parametrize("mode", _UNSUPPORTED_ARGV)
 def test_unsupported_mode_object_is_exact(capsys, mode):
-    rc, d, err = _run(capsys, [mode], _ok)
+    assert {m[2:] for m in _UNSUPPORTED_ARGV} == set(jsonout._UNSUPPORTED)
+    rc, d, err = _run(capsys, _UNSUPPORTED_ARGV[mode], _ok)
     msg = f"--json supports the one-file gate and --doctor, not {mode}"
     assert rc == 2 and d == {"tool": "verify", "verdict": "ERROR", "exit_code": 2, "error": msg} and msg in err
 
