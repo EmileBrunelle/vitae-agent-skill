@@ -49,6 +49,7 @@ from vitae.verify.source import (
     section_titles,
 )
 from vitae.verify.text import check_bullet_chars, check_facts_coverage, check_hidden_text
+from vitae.verify.variation import check_variation
 
 # ONE `typst query` for every label the gates read from the lib: the entry/bullet marks and the contact labels.
 # The section titles (<vitae-sec>) ride the same query: they are the only marks without a `kind`.
@@ -240,6 +241,10 @@ def _name_line(ctx: VerifyContext) -> list[Finding]:
     return check_name_line(ctx.src, ctx.pdf)
 
 
+def _variation(ctx: VerifyContext) -> list[Finding]:
+    return check_variation(ctx.src)
+
+
 def _source_text(ctx: VerifyContext) -> list[Finding]:
     return [(Level.FAIL, msg) for msg in check_forced_linebreak(ctx.src) + check_literal_tilde(ctx.src)]
 
@@ -301,6 +306,7 @@ LAYOUT_GATES: tuple[FnGate, ...] = (
     FnGate("spacing-rhythm", _spacing_rhythm, _can_query),
     FnGate("contact-line", _contact_line, _can_query),
     FnGate("name-line", _name_line),
+    FnGate("variation", _variation),
     FnGate("source-text", _source_text),
     FnGate("duplicate-names", _duplicate_names, _can_query),
 )
