@@ -41,7 +41,10 @@ import argparse
 import os
 import shutil
 import sys
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn
+
+if TYPE_CHECKING:
+    from _typeshed import SupportsWrite
 
 from vitae.core import limits, proc, profiling
 from vitae.core.env import preflight
@@ -52,6 +55,9 @@ from vitae.verify.review_record import asked_report_lines, check_review_record, 
 
 class _UsageParser(argparse.ArgumentParser):
     """Any usage error prints the old hand-written usage text and exits 2."""
+
+    def print_help(self, file: SupportsWrite[str] | None = None) -> None:
+        print(_usage(), file=file or sys.stdout)
 
     def error(self, message: str) -> NoReturn:
         print(_usage(), file=sys.stderr)
@@ -65,18 +71,12 @@ def _usage() -> str:
 
 
 def main() -> None:
-    ap = _UsageParser(add_help=False, allow_abbrev=False)
+    ap = _UsageParser(usage=_usage()[len("usage: "):], allow_abbrev=False)
     ap.add_argument("--doctor", action="store_true")
+    ap.add_argument("--rebuild", action="store_true")
     ap.add_argument("paths", nargs="*")
-    argv = sys.argv[1:]
-    if argv[:1] in (["-h"], ["--help"]):
-        print(_usage())
-        sys.exit(0)
-    # as the old manual argv: only argv[0] is a mode flag (the rest is
-    # ignored then); otherwise every argument is a positional, even "-x"
-    rebuild = "--rebuild" in argv
-    argv = argv[:1] if argv and argv[0] == "--doctor" else ["--"] + [a for a in argv if a != "--rebuild"]
-    args = ap.parse_args(argv)
+    args = ap.parse_intermixed_args()
+    rebuild = args.rebuild
 
     if args.doctor:
         ok = preflight().ok

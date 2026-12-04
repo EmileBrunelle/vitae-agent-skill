@@ -21,7 +21,10 @@ import sys
 import tempfile
 from collections import Counter
 from collections.abc import Sequence
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn
+
+if TYPE_CHECKING:
+    from _typeshed import SupportsWrite
 
 from vitae.core import limits, proc
 from vitae.core.base import Mark
@@ -116,6 +119,9 @@ def check_guide(typ: str) -> tuple[bool, list[tuple[bool, str]]]:
 
 
 class _UsageParser(argparse.ArgumentParser):
+    def print_help(self, file: SupportsWrite[str] | None = None) -> None:
+        print(_usage(), file=file or sys.stdout)
+
     def error(self, message: str) -> NoReturn:
         print(_usage(), file=sys.stderr)
         sys.exit(2)
@@ -126,16 +132,9 @@ def _usage() -> str:
 
 
 def main() -> None:
-    ap = _UsageParser(add_help=False, allow_abbrev=False)
-    ap.add_argument("args", nargs="*")
-    argv = sys.argv[1:]
-    if argv[:1] in (["-h"], ["--help"]):
-        print(_usage())
-        sys.exit(0)
-    parsed = ap.parse_args(["--", *argv])
-    if len(parsed.args) != 1:
-        ap.error("expected guide.typ")
-    typ = parsed.args[0]
+    ap = _UsageParser(usage=_usage()[len("usage: "):], allow_abbrev=False)
+    ap.add_argument("typ")
+    typ = ap.parse_args().typ
     limits.check_size(typ, limits.MAX_TYP_BYTES)
     ok, msgs = proc.guarded(lambda: check_guide(typ))
     for is_fail, msg in msgs:

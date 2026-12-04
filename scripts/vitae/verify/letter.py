@@ -28,7 +28,10 @@ import argparse
 import os
 import sys
 import tempfile
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn
+
+if TYPE_CHECKING:
+    from _typeshed import SupportsWrite
 
 from vitae.core import limits, proc
 from vitae.core.env import preflight
@@ -100,6 +103,9 @@ def check_letter(typ: str, employer: str, job_title: str,
 class _UsageParser(argparse.ArgumentParser):
     """Any usage error prints the old hand-written usage text and exits 2."""
 
+    def print_help(self, file: SupportsWrite[str] | None = None) -> None:
+        print(_usage(), file=file or sys.stdout)
+
     def error(self, message: str) -> NoReturn:
         print(_usage(), file=sys.stderr)
         sys.exit(2)
@@ -111,23 +117,16 @@ def _usage() -> str:
 
 
 def main() -> None:
-    ap = _UsageParser(add_help=False, allow_abbrev=False)
-    ap.add_argument("args", nargs="*")
-    argv = sys.argv[1:]
-    if argv[:1] in (["-h"], ["--help"]):
-        print(_usage())
-        sys.exit(0)
-    allow_placeholders = "--allow-placeholders" in argv
-    argv = [a for a in argv if a != "--allow-placeholders"]
-    # as the old manual argv: only argv[0] is a mode flag (the rest is
-    # ignored then); otherwise every argument is a positional, even "-x"
-    argv = ["--", *argv]
-    parsed = ap.parse_args(argv)
-
-    if len(parsed.args) != 3:
-        ap.error("expected letter.typ EMPLOYER JOB_TITLE")
-
-    typ, employer, job_title = parsed.args
+    # -h/--help anywhere before a "--" prints the usage (argparse); a positional that
+    # starts with "-" needs "--" before it
+    ap = _UsageParser(usage=_usage()[len("usage: "):], allow_abbrev=False)
+    ap.add_argument("typ")
+    ap.add_argument("employer")
+    ap.add_argument("job_title")
+    ap.add_argument("--allow-placeholders", action="store_true")
+    parsed = ap.parse_args()
+    typ, employer, job_title = parsed.typ, parsed.employer, parsed.job_title
+    allow_placeholders = parsed.allow_placeholders
     limits.check_size(typ, limits.MAX_TYP_BYTES)
     ok, msgs = proc.guarded(lambda: check_letter(typ, employer, job_title, allow_placeholders))
     for is_fail, msg in msgs:

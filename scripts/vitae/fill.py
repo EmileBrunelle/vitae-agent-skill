@@ -24,7 +24,6 @@ import math
 import sys
 import warnings
 from collections.abc import Callable
-from typing import NoReturn
 
 from PIL import Image
 
@@ -157,23 +156,11 @@ def gaps(path: str, thr: int = 150) -> tuple[int, list[int]]:
     return h, [b - a for a, b in white]
 
 
-class _DocParser(argparse.ArgumentParser):
-    """A usage error prints the module docstring on stderr and exits 2."""
-
-    def error(self, message: str) -> NoReturn:
-        print(__doc__, file=sys.stderr)
-        sys.exit(2)
-
-
 def main() -> None:
-    if any(a in ("-h", "--help") for a in sys.argv[1:]):
-        print(__doc__)
-        sys.exit(0)
-    ap = _DocParser(add_help=False, allow_abbrev=False)
-    ap.add_argument("paths", nargs="*")
-    args = ap.parse_args(["--", *sys.argv[1:]])   # any other argument is a positional, even "-x"
-    if not args.paths:
-        ap.error("no image given")
+    ap = argparse.ArgumentParser(description="Measure the vertical ink coverage of rendered CV pages (PNG).",
+                                 epilog="a path starting with '-' needs '--' before it", allow_abbrev=False)
+    ap.add_argument("paths", nargs="+", metavar="page.png", help="a rendered page image")
+    args = ap.parse_args()
     for path in args.paths:
         limits.check_size(path, limits.MAX_PNG_BYTES)
     for path in args.paths:

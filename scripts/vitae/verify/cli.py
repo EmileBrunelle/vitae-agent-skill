@@ -148,7 +148,8 @@ def main() -> tuple[int, str | None]:
     gate modes, which return (exit code, footer): the footer is the NEXT line `run_cli` prints last
     on a non-zero exit, None until the mode's preflight passed."""
     argv = sys.argv[1:]
-    if [a for a in argv if a != "--json"][:1] in (["-h"], ["--help"]):   # before --json: help is not a usage error
+    before_dashes = argv[:argv.index("--")] if "--" in argv else argv   # after a "--" every word is a positional
+    if "-h" in before_dashes or "--help" in before_dashes:   # before --json: help is not a usage error
         print(_usage(os.path.basename(sys.argv[0])))
         sys.exit(0)
     if "--json" in argv:

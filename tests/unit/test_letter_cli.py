@@ -80,10 +80,12 @@ def test_help_prints_usage_on_stdout_and_exits_0(monkeypatch, calls, capsys, fla
     assert out.out == 'usage: verify_letter.py letter.typ EMPLOYER "EXACT JOB TITLE" [--allow-placeholders]\n' and out.err == ""
 
 
-def test_a_dash_argument_after_the_first_is_a_positional(monkeypatch, tmp_path, calls):
+def test_a_dash_argument_needs_double_dash_to_be_a_positional(monkeypatch, tmp_path, calls, capsys):
     typ = tmp_path / "l.typ"
     typ.write_text("x", encoding="utf-8")
-    assert _run(monkeypatch, str(typ), "-Acme", "-h") == 0
+    assert _run(monkeypatch, str(typ), "-Acme", "x") == 2 and calls == []      # unknown option
+    capsys.readouterr()
+    assert _run(monkeypatch, str(typ), "--", "-Acme", "-h") == 0
     assert calls[0][1:3] == ("-Acme", "-h")
 
 

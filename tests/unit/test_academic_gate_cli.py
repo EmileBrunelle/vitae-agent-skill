@@ -355,9 +355,9 @@ def test_the_review_layout_line_is_read_for_the_cv_given(cli_env, monkeypatch):
     assert run(typ, toml) == 0 and seen == [typ]
 
 
-def test_help_is_only_a_mode_flag_in_first_position(cli_env, capsys):
+def test_help_after_double_dash_is_a_path(cli_env, capsys):
     typ, *_, run = cli_env
-    assert run(typ, "-h") == 0          # `-h` later is a path (the gate is faked), never the help text
+    assert run(typ, "--", "-h") == 0    # a path starting with "-" needs "--"; the gate is faked
     assert "usage:" not in capsys.readouterr().out
 
 
