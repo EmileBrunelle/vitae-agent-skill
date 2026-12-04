@@ -213,9 +213,9 @@ def test_boundary_family_on_every_section_is_consistent_with_an_omitted_boundary
     assert _levels(check_variation(_v3(), _meta(("boundary", "family"), ("boundary", "family")))) == [Level.INFO]
 
 
-def test_a_boundary_overridden_by_a_wrapper_names_the_wrapper_cause() -> None:
+def test_a_boundary_mismatch_names_the_call_order_and_the_section_override() -> None:
     (w,) = _warns(check_variation(_v3(boundary="bar"), _meta(("boundary", "family"))))
-    assert "applied family" in w and "wrapper" in w and '#let section = section.with(boundary: "bar")' in w
+    assert "applied family" in w and "before it" in w and "boundary:" in w and "wrapper" not in w
 
 
 def test_heading_face_has_no_metadata_and_is_skipped() -> None:
@@ -245,7 +245,7 @@ def test_a_real_vary_snippet_compiled_through_lib_gives_no_warn_and_an_altered_o
         pytest.skip("typst query unavailable")
     assert _warns(check_variation(src, values)) == []
     other = "tick" if picks["boundary"] != "tick" else "bar"
-    altered = src.replace(f'section.with(boundary: "{picks["boundary"]}")', f'section.with(boundary: "{other}")')
+    altered = src.replace(f'#set-boundary("{picks["boundary"]}")', f'#set-boundary("{other}")')
     assert altered != src
     bad = typ.with_name("bad.typ")
     bad.write_text(altered, encoding="utf-8")

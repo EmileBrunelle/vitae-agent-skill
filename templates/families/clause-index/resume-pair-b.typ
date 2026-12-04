@@ -61,7 +61,7 @@
 #let clause = counter("clause")
 #let sub = counter("sub")     // sub-clause index, reset by every section
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
-#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+#let section(t, body, airy: false, boundary: auto, heading-case: "normal", heading-place: "above") = {
   clause.step()
   sub.update(1)   // display() reads the value BEFORE this row’s step, so 1-based
   lib-section(t, body,

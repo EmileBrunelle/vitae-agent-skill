@@ -33,7 +33,7 @@
 // its own content. Single-ROW grid per section (safe: ats.md), title cell first
 // so the extraction order stays heading → body.
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
-#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "hang") = {
+#let section(t, body, airy: false, boundary: auto, heading-case: "normal", heading-place: "hang") = {
   let above = if airy { 36pt } else { 28pt }
   let title-st = it => text(size: 10.5pt, weight: "bold", fill: accent, it)
   if workday {

@@ -42,7 +42,7 @@
 // keyline marks the title and is invisible to a horizontal boundary scan,
 // which is why this family used to buy separation with empty space alone.
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
-#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+#let section(t, body, airy: false, boundary: auto, heading-case: "normal", heading-place: "above") = {
   lib-section(t, body,
     above: if airy { 21.5pt } else { 17.5pt }, below: 12.5pt, rhythm: rhythm, accent: accent,
     title-st: it => text(font: dispf, size: 13pt, weight: "bold", fill: dark, it),

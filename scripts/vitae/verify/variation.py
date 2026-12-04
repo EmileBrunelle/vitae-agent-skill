@@ -29,8 +29,7 @@ CHECKED_DEFAULTS: dict[str, str | None] = {
 
 # Likely causes of a mismatch, per axis: where the banner's call goes (variation_snippets._WHERE says it in full).
 CAUSES: dict[str, str] = {
-    "boundary": "snippet not pasted, or a family wrapper of `section` overriding it (put it right after the family's own "
-                "`#let section`)",
+    "boundary": "snippet not pasted, or placed after the first section (put it before it), or a section passing its own `boundary:`",
     "meta-style": "snippet not pasted (a document-level setter wins over the family's wrappers, wherever it sits)",
     "date-place": "snippet not pasted (a document-level setter wins over the family's wrappers, wherever it sits)",
 }

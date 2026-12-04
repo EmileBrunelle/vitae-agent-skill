@@ -54,7 +54,7 @@
 // emits no text, so the bar costs nothing in the layout and nothing in the
 // extraction.
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
-#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+#let section(t, body, airy: false, boundary: auto, heading-case: "normal", heading-place: "above") = {
   lib-section(t, body,
     above: if airy { 23.5pt } else { 18.5pt }, below: 10pt, rhythm: rhythm, accent: accent,
     title-st: it => text(font: dispf, size: 12.5pt, weight: "bold", fill: dark, upper(it)),
