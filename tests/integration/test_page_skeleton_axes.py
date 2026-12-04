@@ -22,6 +22,11 @@ HEAD = '#import "lib.typ": *\n#set page(width: 15cm, height: 12cm, margin: 1cm)\
 WORD = re.compile(r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)</word>')
 
 
+def gp(im: Image.Image, xy: tuple[int, int]) -> int:
+    """The gray level at (x, y) of an "L" image, as an int (Image.getpixel is typed as a union)."""
+    return im.tobytes()[xy[1] * im.width + xy[0]]
+
+
 def build(tmp: Path, body: str) -> Path:
     for f in ("lib.typ", "icons.typ"):
         shutil.copy(ROOT / "templates" / f, tmp)
@@ -52,8 +57,7 @@ def min_luma(tmp: Path, y_frac: tuple[float, float] = (0.0, 1.0)) -> int:
     subprocess.run(["pdftoppm", "-r", "72", "-png", "-singlefile", str(tmp / "t.pdf"), str(tmp / "p")], check=True)
     im = Image.open(tmp / "p.png").convert("L")
     w, h = im.size
-    lo, _ = im.crop((0, int(h * y_frac[0]), w, int(h * y_frac[1]))).getextrema()
-    return lo
+    return min(im.crop((0, int(h * y_frac[0]), w, int(h * y_frac[1]))).tobytes())
 
 
 # ---------------- layout ----------------
@@ -174,7 +178,7 @@ def test_band_is_visibly_tinted_for_every_hue(tmp_path: Path, hue: str) -> None:
     build(tmp_path, sec(f'boundary: "band", accent: rgb("{hue}")', title=" "))
     subprocess.run(["pdftoppm", "-r", "72", "-png", "-singlefile", str(tmp_path / "t.pdf"), str(tmp_path / "p")], check=True)
     im = Image.open(tmp_path / "p.png").convert("L")
-    luma = im.getpixel((im.width - 40, int(1 * 72 / 2.54) + 6))   # inside the band, right of any text
+    luma = gp(im, (im.width - 40, int(1 * 72 / 2.54) + 6))   # inside the band, right of any text
     assert luma <= 255 - 25, f"band luma {luma} is under 25 levels below white"   # fill gate: RULE_CONTRAST = 20
     assert luma >= 120, "the band stays a tint"
 
@@ -184,7 +188,7 @@ def test_band_sits_behind_the_title_across_the_width_and_tick_is_a_narrow_bar(tm
     subprocess.run(["pdftoppm", "-r", "72", "-png", "-singlefile", str(tmp_path / "t.pdf"), str(tmp_path / "p")], check=True)
     im = Image.open(tmp_path / "p.png").convert("L")
     y = int(words(tmp_path)["Experience"][1] + 4)
-    row = [im.getpixel((x, y)) for x in range(im.width)]
+    row = [gp(im, (x, y)) for x in range(im.width)]
     tinted = [x for x, v in enumerate(row) if v < 230]
     assert tinted and tinted[-1] - tinted[0] > 0.8 * (15 - 2) * 72 / 2.54
 
@@ -198,15 +202,15 @@ def test_tick_is_a_2pt_bar_as_tall_as_the_title(tmp_path: Path) -> None:
     t = words(tmp_path)["Experience"]
     x_lim = int(t[0] * scale)
     mid = int((t[1] + t[3]) / 2 * scale)
-    row = [x for x in range(max(0, x_lim - 60), x_lim) if im.getpixel((x, mid)) < 140]
+    row = [x for x in range(max(0, x_lim - 60), x_lim) if gp(im, (x, mid)) < 140]
     assert row, "no tick left of the title"
     width = row[-1] - row[0] + 1
     assert 7 <= width <= 9, f"tick is {width / scale:.2f}pt wide, not 2pt"
     col = row[0] + 1
     top = bot = mid   # the contiguous dark run through the middle of the title, in the tick's own column
-    while im.getpixel((col, top - 1)) < 140:
+    while gp(im, (col, top - 1)) < 140:
         top -= 1
-    while im.getpixel((col, bot + 1)) < 140:
+    while gp(im, (col, bot + 1)) < 140:
         bot += 1
     height = bot - top + 1
     title_h = (t[3] - t[1]) * scale

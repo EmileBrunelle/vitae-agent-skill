@@ -100,8 +100,7 @@ def test_skills_run_separates_every_item_with_a_dot_and_drops_labels(tmp_path: P
 
 def test_skills_inline_label_uses_the_french_colon_rule(tmp_path: Path) -> None:
     fr, _ = render(tmp_path, f'#skills({GROUPS}, form: "inline-label")')
-    assert fr[0] == "Langages : Python, SQL, Rust" or fr[0] == "Langages : Python, SQL, Rust"
-    assert re.match(r"Langages\s: ", fr[0]) and " " in fr[0] + " " or True
+    assert re.fullmatch(r"Langages\s: Python, SQL, Rust", fr[0]), fr[0]   # French: a space before the colon (no-break in the source)
     en, _ = render(tmp_path, f'#skills({GROUPS}, form: "inline-label")', lang="en")
     assert en[0] == "Langages: Python, SQL, Rust"
 
