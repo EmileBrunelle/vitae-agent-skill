@@ -28,7 +28,6 @@ CASES = [("boundary", b) for b in BOUNDARIES] + [("date-place", "gutter")]
 # fixed (or a gate changes) the test says so and the entry goes.
 KNOWN = {
     ("color-band", "date-place", "gutter"): "group proximity ratio 0.65 < 0.7 (role/employer gap inside an entry exceeds the gap to the next entry)",
-    ("margin-index", "boundary", "rule-below"): "boundaries carry no ink: 1 rule at a section boundary, need 2 (rule-below under the hanging heading)",
     ("margin-index", "date-place", "gutter"): "no-split: the 2.6cm gutter narrows the body, page 2 opens mid-section (group proximity 0.63 too)",
 }
 

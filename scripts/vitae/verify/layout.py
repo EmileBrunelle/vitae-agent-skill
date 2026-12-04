@@ -20,6 +20,7 @@ from vitae.verify.page import (
     FURNITURE_SCALE,
     boundary_ink,
     furniture_ink,
+    hang_rule_bands,
     heading_marker_bands,
     inline_rule_bands,
     near_boundary,
@@ -220,6 +221,10 @@ def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str 
     # An inline heading rule (heading text, then a rule to the right margin on the same line) is a boundary device
     # no white-run or proximity test can place: found from the heading line (page.inline_rule_bands).
     for band in inline_rule_bands(path, boxes, all_ink, white, med):
+        if not any(_overlap(band, u) for u in union):
+            union.append(band)
+    # A short rule under a hanging title shares its rows with the body beside it: found from the title (page.hang_rule_bands).
+    for band in hang_rule_bands(path, boxes, all_ink, white, med):
         if not any(_overlap(band, u) for u in union):
             union.append(band)
     # A compact mark left of each heading (a gutter bar, a numbered pastille) is under every row floor and is ink at
