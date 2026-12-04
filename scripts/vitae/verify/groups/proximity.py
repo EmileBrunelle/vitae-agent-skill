@@ -29,6 +29,9 @@ from vitae.verify.groups.ink import page_ink_gap
 from vitae.verify.groups.query import LineSet, PageIndex, gnorm, typst_query
 from vitae.verify.pdf import boxes_unavailable, word_boxes
 
+# a mark this far right of a title starts another column (the same 60pt the next-block search calls a column)
+_COLUMN_DX = 60.0
+
 
 @dataclass(frozen=True, slots=True)
 class KMark:
@@ -188,6 +191,7 @@ def _section_rows(heads: list[HeadMark], secs: list[SecMark], pages: list[PageIn
     xs: dict[int, list[float]] = {}
     for h in heads:
         xs.setdefault(h["page"], []).append(h["x"])
+    located: list[tuple[SecMark, PageIndex, list[Word]]] = []
     for sc in secs:
         pg = sc["page"]
         idx = page_at(pages, pg)
@@ -197,10 +201,22 @@ def _section_rows(heads: list[HeadMark], secs: list[SecMark], pages: list[PageIn
         if idx is None or srun is None:
             skipped += 1                   # unlocated: counted, never silently dropped
             continue
+        located.append((sc, idx, srun))
+    # where each page's other columns start: the heads' x and the located titles' x
+    starts: dict[int, list[float]] = {pg: list(v) for pg, v in xs.items()}
+    for sc, _, srun in located:
+        starts[sc["page"]].append(min(w[0] for w in srun))
+    for sc, idx, srun in located:
+        pg = sc["page"]
         bx = min(xs[pg])
-        if min(w[0] for w in srun) < bx - 5:
+        tx = min(w[0] for w in srun)
+        if tx < bx - 5:
             continue                       # a rail title beside the body
-        lines = idx.lines(bx - 2)
+        # the title's own column ends where the next column starts (a sidebar to the right): a line of that column at
+        # the same height must not merge into the body line and become "the block above" the title
+        right = min((x for x in starts[pg] if x > tx + _COLUMN_DX), default=None)
+        left = tx - 2 if tx > bx + _COLUMN_DX else bx - 2     # a title in a right-hand column: its column starts at it
+        lines = idx.lines(left, right)
         i = lines.line_index(srun)
         if i is None or i < 1 or i + 1 >= len(lines.lines):
             continue

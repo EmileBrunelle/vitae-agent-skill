@@ -29,6 +29,11 @@ def applied_axes(values: list[object]) -> dict[str, set[str]]:
     return out
 
 
+def declares_boundary_none(values: list[object]) -> bool:
+    """True when the document declared `#metadata((axis: \"boundary\", value: \"none\"))<vitae-axis>`: whitespace-only sections."""
+    return "none" in applied_axes(values).get("boundary", set())
+
+
 def _fix(axis: str, want: str, family: str | None = None) -> str:
     if axis == "bullet":
         hue = "accent2" if family in DUOTONE else "accent"   # a duotone family's markers belong to hue B

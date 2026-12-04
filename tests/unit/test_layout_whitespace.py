@@ -98,7 +98,20 @@ class TestDeviceQuorum:
     def test_deviceless_family_is_exempt_from_the_fail(self, monkeypatch):
         r = run_gate(monkeypatch, self.RUNS, family="humanist-quiet")
         assert fails(r) == []
-        assert any("EXEMPT" in m for _, m in r)
+        assert any(m.startswith(layout.WHITESPACE_ONLY_NOTE) for _, m in r)
+
+    def test_declared_none_is_not_a_fail_and_says_so(self, monkeypatch):
+        r = run_gate(monkeypatch, self.RUNS, declared_none=True)
+        assert fails(r) == []
+        assert any(m.startswith(layout.WHITESPACE_ONLY_NOTE) and "declares" in m for _, m in r)
+
+    def test_undeclared_without_ink_still_fails_and_names_the_declaration(self, monkeypatch):
+        r = run_gate(monkeypatch, self.RUNS, family="swiss-grid")
+        assert any("boundaries carry no ink" in m and "vitae-axis" in m for m in fails(r))
+
+    def test_declared_none_keeps_the_other_gates(self, monkeypatch):
+        r = run_gate(monkeypatch, [10, 10, 10, 10, 10, 10, 80], h=1000, declared_none=True)
+        assert any("canyon" in m for m in fails(r))
 
     def test_missing_pdftotext_reports_but_never_fails(self, monkeypatch):
         r = run_gate(monkeypatch, self.RUNS, degraded=True)

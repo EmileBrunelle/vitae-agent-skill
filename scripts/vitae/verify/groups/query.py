@@ -272,7 +272,7 @@ class PageIndex:
         self._centre = centre
         self._by_centre = sorted(range(len(words)), key=centre.__getitem__)          # stable: ties keep word order
         self._x0 = sorted(w[0] for w in words)
-        self._lines_at: dict[int, LineSet] = {}
+        self._lines_at: dict[tuple[int, int], LineSet] = {}
 
     def find_run(self, text: str, ytyp: float, below: bool = False) -> list[Word] | None:
         """The words of `text` (first 4 tokens) nearest typst y `ytyp` -> list of word tuples, or None. `below`: the
@@ -312,12 +312,14 @@ class PageIndex:
         got = best or above
         return None if got is None else [words[k] for k in got[1]]
 
-    def lines(self, x_min: float) -> LineSet:
-        """The text lines of the words at or right of x_min, computed once per distinct set of such words."""
-        # two x_min with as many words left of them select the same words: that count is the memo key
-        k = bisect_left(self._x0, x_min)
+    def lines(self, x_min: float, x_max: float | None = None) -> LineSet:
+        """The text lines of the words starting at or right of x_min (and left of x_max, when given: one column),
+        computed once per distinct set of such words."""
+        # two bounds with as many words left of them select the same words: those counts are the memo key
+        k = (bisect_left(self._x0, x_min), -1 if x_max is None else bisect_left(self._x0, x_max))
         got = self._lines_at.get(k)
         if got is None:
             words = self.words
-            got = self._lines_at[k] = LineSet(cluster([words[i] for i in self._by_centre if words[i][0] >= x_min]))
+            got = self._lines_at[k] = LineSet(cluster([words[i] for i in self._by_centre
+                                                       if words[i][0] >= x_min and (x_max is None or words[i][0] < x_max)]))
         return got
