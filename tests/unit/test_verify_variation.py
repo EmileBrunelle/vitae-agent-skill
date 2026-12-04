@@ -9,7 +9,7 @@ from _paths import ROOT
 from vitae.core.level import Level
 from vitae.verify.gates import LAYOUT_GATES, make_context
 from vitae.verify.groups import typst_values
-from vitae.verify.variation import check_variation
+from vitae.verify.variation import check_variation, declares_boundary_none
 
 V2 = ("// VARIATION: v=2 seed=0123456789ab header=centred heading=tick bullet=circle hue=teal display=Lora body=Carlito "
       "date-style=bold-ink contact-style=text\n")
@@ -152,3 +152,19 @@ def test_make_context_reads_the_bullet_axis_in_the_batched_query(tmp_path: Path)
         pytest.skip("typst query unavailable")
     assert {"axis": "bullet", "value": "circle"} in ctx.axis_values
     assert ctx.mark_notes == ()
+
+
+def _boundary(*values: str) -> list[object]:
+    return [{"axis": "boundary", "value": v} for v in values]
+
+
+@pytest.mark.parametrize("values, declared", [
+    (_boundary("none"), True),                          # every section says none
+    (_boundary("none", "rule-below"), False),           # one none among others: the others should carry ink
+    (_boundary("none", "family"), False),               # a section left at the family default is not whitespace-only
+    (_boundary("family"), False),
+    ([], False),                                        # nothing recorded declares nothing
+    ([{"axis": "bullet", "value": "none"}], False),     # only the boundary axis counts
+])
+def test_boundary_none_is_declared_only_when_it_covers_the_document(values: list[object], declared: bool) -> None:
+    assert declares_boundary_none(values) is declared

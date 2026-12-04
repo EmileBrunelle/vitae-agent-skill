@@ -264,8 +264,8 @@ def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str 
                " — add the family's device at each boundary, or a thin `soft` "
                "hairline above each section (core.md § Boundaries carry ink "
                "by default); if the gap is doing the work instead, give it "
-               "back to body leading, or declare a whitespace-only boundary "
-               "with #metadata((axis: \"boundary\", value: \"none\"))<vitae-axis>"))
+               "back to body leading. If the design is whitespace-only by "
+               "intent, every section says so with `boundary: \"none\"`"))
     else:
         yield False, (f"boundary devices: {len(union)} ink band(s) at a section "
                       f"boundary, of {len(all_ink)} on the page "
