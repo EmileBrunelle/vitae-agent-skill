@@ -1,0 +1,148 @@
+"""verify.py behaviour snapshot: every mode and the usage-error cases through the real script, stdout / stderr / exit code.
+
+The reference is tests/unit/verify_cli_snapshot.json (regenerate with UPDATE_SNAPSHOT=1 -n0 after an INTENDED change, and
+review the diff). The "unk-*" cases (unknown or extra arguments, silently ignored or half-handled before) and the exit-1
+usage errors (err-all-none, err-facts-missing, err-gates-one, err-render-none, err-text-none, err-tune-fill, ...)
+are the ones the argparse rewrite changes on purpose: unknown arguments and every usage error become exit 2.
+"""
+from __future__ import annotations
+
+import fcntl
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import pytest
+from _paths import ROOT
+
+SNAPSHOT = Path(__file__).with_name("verify_cli_snapshot.json")
+T = "{T}"
+CV = f"{T}/resume.typ"
+PDF = f"{T}/resume.pdf"
+CVR = "{ROOT}/templates/resume.typ"   # the shipped template itself: --allow-placeholders is refused on any other path
+
+# (name, args, needs the template fonts)
+CASES: list[tuple[str, list[str], bool]] = [
+    # one-file gate
+    ("gate-1p", [CVR, "1", "--allow-placeholders"], True),
+    ("gate-fill", [CVR, "1", "90", "93", "--allow-placeholders"], True),
+    ("gate-flag-first", ["--allow-placeholders", CVR, "1"], True),
+    ("gate-facts", [CVR, "1", "--facts", f"{T}/facts.txt", "--allow-placeholders"], True),
+    ("gate-rebuild", [CVR, "1", "--rebuild", "--allow-placeholders"], True),
+    ("gate-wrong-pages", [CVR, "3", "--allow-placeholders"], True),
+    ("gate-json", [CVR, "1", "--allow-placeholders", "--json"], True),
+    ("gate-json-first", ["--json", CVR, "1", "--allow-placeholders"], True),
+    ("gate-dashdash", ["--allow-placeholders", "--", CVR, "1"], True),
+    # other modes
+    ("text", ["--text", PDF], False),
+    ("render", ["--render", PDF, "--out", f"{T}/png", "--ppi", "40"], False),
+    ("render-crops", ["--render", PDF, "--out", f"{T}/png2", "--ppi", "40", "--crops"], False),
+    ("render-tmp", ["--render", PDF, "--ppi", "40"], False),
+    ("gates", ["--gates", CV, PDF, "--root", T], False),
+    ("gates-noroot", ["--gates", CV, PDF], False),
+    ("all", ["--all", f"{T}/only"], True),
+    ("all-flags", ["--all", f"{T}/only", "--allow-placeholders", "--rebuild"], True),
+    ("tune", ["--tune", f"{T}/tune.typ", "1", "94", "96"], True),
+    ("tune-bounds", ["--tune", f"{T}/tune2.typ", "1", "94", "96", "0.5", "1.5"], True),
+    ("tune-allow-refused", ["--tune", f"{T}/tune3.typ", "1", "94", "96", "--allow-placeholders"], True),
+    ("doctor-json", ["--doctor", "--json"], False),
+    # help
+    ("help", ["-h"], False),
+    ("help-long", ["--help"], False),
+    ("help-last", [CV, "1", "-h"], False),
+    ("help-json", ["--json", "--help"], False),
+    # usage errors
+    ("err-none", [], False),
+    ("err-no-pages", [CV], False),
+    ("err-pages-zero", [CV, "0"], False),
+    ("err-pages-word", [CV, "x"], False),
+    ("err-pages-huge", [CV, "99999"], False),
+    ("err-fill-one", [CV, "1", "90"], False),
+    ("err-facts-missing", [CV, "1", "--facts"], False),
+    ("err-all-none", ["--all"], False),
+    ("err-gates-one", ["--gates", CV], False),
+    ("err-render-none", ["--render"], False),
+    ("err-render-ppi", ["--render", PDF, "--ppi", "1"], False),
+    ("err-render-ppi-word", ["--render", PDF, "--ppi", "x"], False),
+    ("err-render-missing", ["--render", f"{T}/nope.pdf"], False),
+    ("err-text-none", ["--text"], False),
+    ("err-text-missing", ["--text", f"{T}/nope.pdf"], False),
+    ("err-tune-few", ["--tune", CV, "1"], False),
+    ("err-tune-fill", ["--tune", CV, "1", "96", "94"], False),
+    ("err-tune-leading", ["--tune", CV, "1", "94", "96", "99", "100"], False),
+    ("err-json-all", ["--json", "--all", T], False),
+    ("err-json-none", ["--json"], False),
+    ("err-json-pages", ["--json", CV, "0"], False),
+    ("err-json-text", ["--json", "--text", PDF], False),
+    ("err-missing-typ", [f"{T}/nope.typ", "1"], False),
+    # unknown arguments: ignored or errors before the rewrite; all usage errors (exit 2) after it
+    ("unk-gate", [CVR, "1", "--bogus", "--allow-placeholders"], False),
+    ("unk-gate-extra", [CVR, "1", "90", "93", "7", "--allow-placeholders"], False),
+    ("unk-all", ["--all", f"{T}/only", "--bogus"], False),
+    ("unk-all-extra", ["--all", f"{T}/only", "extra"], False),
+    ("unk-doctor", ["--doctor", "extra"], False),
+    ("unk-render", ["--render", PDF, "--bogus"], False),
+    ("unk-render-extra", ["--render", PDF, "extra"], False),
+    ("unk-text-extra", ["--text", PDF, "extra"], False),
+    ("unk-gates-extra", ["--gates", CV, PDF, "extra"], False),
+    ("unk-tune-extra", ["--tune", CV, "1", "94", "96", "1", "2", "3"], False),
+    ("unk-tune-flag", ["--tune", CV, "1", "94", "96", "--bogus"], False),
+    ("unk-dash", [CV, "1", "-x"], False),
+]
+
+
+def _scratch(tmp: Path) -> Path:
+    work = tmp / "w"
+    shutil.copytree(ROOT / "templates", work)
+    (work / "facts.txt").write_text("Founded in 2020.\n", encoding="utf-8")
+    only = work / "only"
+    only.mkdir()
+    for name in ("resume.typ", "lib.typ", "icons.typ"):
+        shutil.copy(ROOT / "templates" / name, only / name)
+    shutil.copy(work / "resume.typ", work / "tune.typ")
+    shutil.copy(work / "resume.typ", work / "tune2.typ")
+    shutil.copy(work / "resume.typ", work / "tune3.typ")
+    (only / "lib.typ").write_text((work / "lib.typ").read_text(encoding="utf-8"), encoding="utf-8")
+    return work
+
+
+def _norm(text: str, work: Path) -> str:
+    text = text.replace(str(work), T).replace(str(ROOT), "{ROOT}")
+    return re.sub(r"/tmp/vitae-render-\w+|/tmp/[^\s]*vitae-render-\w+", "{RENDER}", text)
+
+
+def _run(args: list[str], work: Path) -> dict[str, object]:
+    argv = [a.replace(T, str(work)).replace("{ROOT}", str(ROOT)) for a in args]
+    env = {**os.environ, "PYTHONHASHSEED": "0"}
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "verify.py"), *argv], capture_output=True, text=True,
+                       check=False, cwd=work, env=env, timeout=300)
+    return {"code": r.returncode, "stdout": _norm(r.stdout, work), "stderr": _norm(r.stderr, work)}
+
+
+@pytest.fixture(scope="module")
+def scratch(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return _scratch(tmp_path_factory.mktemp("snap"))
+
+
+@pytest.mark.parametrize("name, args, fonts", CASES, ids=[c[0] for c in CASES])
+def test_verify_cli_snapshot(name, args, fonts, scratch, request):
+    if fonts:
+        request.getfixturevalue("template_fonts")
+    if CVR in args:         # the gate writes its PDF next to the shipped template: one run at a time across xdist workers
+        with open(Path(tempfile.gettempdir()) / "vitae-snapshot-templates.lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            got = _run(args, scratch)
+    else:
+        got = _run(args, scratch)
+    if os.environ.get("UPDATE_SNAPSHOT"):
+        data = json.loads(SNAPSHOT.read_text(encoding="utf-8")) if SNAPSHOT.exists() else {}
+        data[name] = got
+        SNAPSHOT.write_text(json.dumps(dict(sorted(data.items())), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        return
+    want = json.loads(SNAPSHOT.read_text(encoding="utf-8"))[name]
+    assert got == want

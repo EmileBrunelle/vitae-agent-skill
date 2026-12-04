@@ -63,7 +63,7 @@ def test_a_wrong_argument_count_is_a_usage_error(monkeypatch, calls, capsys, arg
     assert _run(monkeypatch, *argv) == 2
     out = capsys.readouterr()
     assert out.out == "" and calls == []
-    assert out.err == 'usage: verify_letter.py letter.typ EMPLOYER "EXACT JOB TITLE" [--allow-placeholders]\n'
+    assert out.err.startswith("usage: verify_letter.py [-h]") and "error:" in out.err
 
 
 def test_the_usage_names_the_program_by_its_base_name(monkeypatch, calls, capsys):
@@ -77,23 +77,18 @@ def test_the_usage_names_the_program_by_its_base_name(monkeypatch, calls, capsys
 def test_help_prints_usage_on_stdout_and_exits_0(monkeypatch, calls, capsys, flag):
     assert _run(monkeypatch, flag) == 0
     out = capsys.readouterr()
-    assert out.out == 'usage: verify_letter.py letter.typ EMPLOYER "EXACT JOB TITLE" [--allow-placeholders]\n' and out.err == ""
+    assert out.out.startswith("usage: verify_letter.py [-h]") and "letter.typ" in out.out and out.err == ""
 
 
-def test_a_dash_argument_after_the_first_is_a_positional(monkeypatch, tmp_path, calls):
+def test_a_dash_argument_needs_double_dash_to_be_a_positional(monkeypatch, tmp_path, calls, capsys):
     typ = tmp_path / "l.typ"
     typ.write_text("x", encoding="utf-8")
-    assert _run(monkeypatch, str(typ), "-Acme", "-h") == 0
+    assert _run(monkeypatch, str(typ), "-Acme", "x") == 2 and calls == []      # unknown option
+    capsys.readouterr()
+    assert _run(monkeypatch, str(typ), "--", "-Acme", "-h") == 0
     assert calls[0][1:3] == ("-Acme", "-h")
 
 
-def test_usage_parser_error_prints_usage_ignoring_the_message(monkeypatch, capsys):
-    monkeypatch.setattr("sys.argv", ["x/vl.py"])
-    with pytest.raises(SystemExit) as ei:
-        vl._UsageParser().error("boom")
-    assert ei.value.code == 2
-    out = capsys.readouterr()
-    assert out.out == "" and out.err.startswith("usage: vl.py ") and "boom" not in out.err
 
 
 def test_an_oversize_file_is_refused_before_the_gate(monkeypatch, tmp_path, calls):

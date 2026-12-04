@@ -39,7 +39,6 @@ import re
 import sys
 import unicodedata
 import urllib.request
-from typing import NoReturn
 
 from vitae.core.narrow import is_object_dict
 
@@ -161,24 +160,12 @@ def usable(var: str, name: str, icon: object) -> str | None:
 # and a build with no network gets no marks at all. Ceiling: fine at one CV per
 # session. If builds get frequent or offline-first matters, cache the last good
 # icons.typ under ~/.cache/vitae/ and copy it in when the fetch fails.
-class _DocParser(argparse.ArgumentParser):
-    """Any usage error prints the module docstring and exits 1, as the old
-    hand-rolled `sys.exit(__doc__)` did."""
-
-    def error(self, message: str) -> NoReturn:
-        sys.exit(__doc__)
-
-
 def main() -> None:
-    if sys.argv[1:2] in (["-h"], ["--help"]) and len(sys.argv) == 2:
-        print(__doc__)   # only as the sole argument; a folder named "--help" is "./--help"
-        sys.exit(0)
-    ap = _DocParser(add_help=False, allow_abbrev=False)
-    ap.add_argument("folder", nargs="*")
-    args = ap.parse_args(["--", *sys.argv[1:]])   # any argument is a positional, even "-x"
-    if len(args.folder) != 1:
-        sys.exit(__doc__)
-    out = args.folder[0].rstrip("/") + "/icons.typ"
+    ap = argparse.ArgumentParser(description="Write icons.typ (the icon set the templates import) into a folder.",
+                                 epilog="a folder starting with '-' needs '--' before it", allow_abbrev=False)
+    ap.add_argument("folder", help="the folder icons.typ is written into")
+    args = ap.parse_args()
+    out = args.folder.rstrip("/") + "/icons.typ"
 
     by_prefix: dict[str, list[tuple[str, str]]] = {}
     for var, ref in ICONS.items():

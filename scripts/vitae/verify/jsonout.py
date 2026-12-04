@@ -108,7 +108,7 @@ def _emit(obj: dict[str, object]) -> None:
 def run_json(argv: list[str], dispatch: Dispatch) -> tuple[int, None]:
     """Run `dispatch(argv)` (argv without --json), print the JSON object; returns (exit code, None) so `run_cli`
     prints no text footer."""
-    mode = argv[0] if argv else ""
+    mode = next((a for a in argv if a in (*_UNSUPPORTED, "--doctor")), "")   # the mode flag, wherever it sits
     if mode in _UNSUPPORTED:
         msg = f"--json supports the one-file gate and --doctor, not {mode}"
         print(msg, file=sys.stderr)

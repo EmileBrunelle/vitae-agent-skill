@@ -35,7 +35,7 @@ jobs:
       - name: Python dependencies
         # Collection imports every test module, so the wheels the other modules import must be present
         # (typst-py and pypdfium2 are wheels, no CLI); the marked tests themselves need pyyaml + hypothesis.
-        run: pip install Pillow pypdf pyyaml==6.0.4 pytest==9.2.0 pytest-xdist==3.8.0 hypothesis==6.170.23 pypdfium2 "typst==0.15.2"
+        run: pip install Pillow pypdf pyyaml==6.0.4 pytest==9.2.0 pytest-xdist==3.8.0 hypothesis==6.170.28 pypdfium2 "typst==0.15.2"
 
       - name: Markdown tests
         run: python -m pytest -q -rs -n auto -m markdown tests

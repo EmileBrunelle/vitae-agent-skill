@@ -126,7 +126,7 @@ def test_pages_bounds_accepted(monkeypatch: pytest.MonkeyPatch, stub_gates: None
 def test_pages_out_of_range_is_exit_2(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
                                       stub_gates: None, pages: int) -> None:
     why = f"{pages} is out of range, must be {limits.PAGES_MIN}..{limits.PAGES_MAX}"
-    _exit2(monkeypatch, capsys, ["cv.typ", str(pages)], f"argument expected: {why}")
+    _exit2(monkeypatch, capsys, ["cv.typ", str(pages)], f"argument pages: {why}")
     _exit2(monkeypatch, capsys, ["--tune", "cv.typ", str(pages), "90", "96"], f"argument pages: {why}")
 
 

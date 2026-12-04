@@ -16,8 +16,8 @@ Usage:
          verify.py --tune cv.typ 1 94 96
 
 --gates (the new gates alone on a compiled PDF), --render (one PNG per page) and --text (the text the gates read)
-are agent-facing helpers; their usage text is in main(). That function also owns the usage text of every
-mode: it is what a usage error and --help print, and this docstring is not printed anywhere.
+are agent-facing helpers. `_parser` is the one argparse parser of every mode (`verify.py -h` prints it); a usage error,
+an unknown argument or an option that does not apply to the mode is exit 2, never 1 (which means "the gate failed").
 
 Gate order for one CV (`check_cv`; every line is printed as OK, WARN, FAIL or INFO, and the exit code is 1 if any
 was a FAIL): dependency preflight, lib.typ integrity, compile, page count, then per rendered page the fill, the
@@ -97,180 +97,179 @@ from vitae.verify.tune import FillTarget, LeadingBounds, tune
 
 
 class _Parser(argparse.ArgumentParser):
-    """An ArgumentParser that fails the way the hand-rolled argv code did: the
-    usage text this script always printed, with the exit code it always used
-    (argparse's own message and its exit 2 are never shown). `plain` is the old
-    `sys.exit("usage: ...")` shape (stderr, exit 1); otherwise the text is
-    printed to stderr and the script exits `code`. Every mode builds its own parser
-    with its own usage text; main() is the one place those strings live."""
-
-    def __init__(self, usage_text: str, code: int = 2, plain: bool = False) -> None:
-        super().__init__(add_help=False, allow_abbrev=False)
-        self._usage_text, self._code, self._plain = usage_text, code, plain
+    """The one parser of verify.py. A usage error is exit 2 (never 1, which means "the gate failed"); a limit error from a
+    `type=` validator is the single `verify.py: error: ...` line of `limits.fail`, without the usage."""
 
     def error(self, message: str) -> NoReturn:
         if limits.is_limit_error(message):
             limits.fail(message)
-        if self._plain:
-            sys.exit(self._usage_text)
-        print(self._usage_text, file=sys.stderr)
-        sys.exit(self._code)
+        super().error(message)
 
 
-def _usage(prog: str) -> str:
-    """The usage text of the one-file gate, which also lists every other mode: a usage error and --help print it."""
-    return (f"usage: {prog} cv.typ EXPECTED_PAGES [FILL_MIN FILL_MAX] [--facts facts.md] [--allow-placeholders] [--rebuild]\n"
-            f"         --facts: WARN on every year / numeric month+year / number in the CV absent from the facts file\n"
-            f"         --allow-placeholders: skip the template-placeholder gate; for checking the shipped templates themselves, never a real CV\n"
-            f"         --rebuild: skip ONLY the review-record check, for the candidate's rebuild.py; never the agent's final verify\n"
-            f"         --json: ONE JSON object on stdout, diagnostics on stderr; also for --doctor, other modes exit 2\n"
-            f"           {{tool, version, file, pages_expected, fill:{{min,max,measured}}, verdict PASS|FAIL, exit_code,\n"
-            f"            checks:[{{level, check, message}}], footer}}; a usage error is {{verdict:ERROR, exit_code:2, error}}\n"
-            f"       {prog} --tune cv.typ PAGES FILL_MIN FILL_MAX [LO HI] [--allow-placeholders]\n"
-            f"       {prog} --all DIR [--allow-placeholders] [--rebuild]\n"
-            f"       {prog} --doctor                                  diagnose dependencies, read-only\n"
-            f"       {prog} --text cv.pdf                             print the text the gates read\n"
-            f"       {prog} --render cv.pdf [--out DIR] [--ppi N] [--crops]   one PNG per page\n"
-            f"         --out: output folder (default: a new temp folder); --ppi: resolution, default {HIDDEN_PPI}\n"
-            f"         --crops: also 300 ppi crops of the fills and icons\n"
-            f"       {prog} --gates cv.typ cv.pdf [--root DIR]        the typst-query layout gates only, on a compiled PDF\n"
-            f"         --root: typst root when the CV imports the repo's templates\n"
-            f"       --profile: maintainers; cProfile around the run, top functions on stderr")
+# the mode flags, and per mode the other options it accepts: anything else given is a usage error, not ignored
+_MODES = ("all", "gates", "render", "text", "doctor", "tune")
+_ACCEPTS: dict[str, frozenset[str]] = {
+    "gate": frozenset({"typ", "pages", "fill_min", "fill_max", "facts", "allow_placeholders", "rebuild", "json"}),
+    "all": frozenset({"allow_placeholders", "rebuild", "json"}),
+    "gates": frozenset({"root", "json"}),
+    "render": frozenset({"out", "ppi", "crops", "json"}),
+    "text": frozenset({"json"}),
+    "doctor": frozenset({"json"}),
+    "tune": frozenset({"typ", "pages", "fill_min", "fill_max", "lo", "hi", "allow_placeholders", "json"}),
+}
+_FLAG = {"typ": "cv.typ", "pages": "PAGES", "fill_min": "FILL_MIN", "fill_max": "FILL_MAX", "lo": "LEADING_LO", "hi": "LEADING_HI"}
+
+
+def _parser() -> _Parser:
+    ap = _Parser(description="One-command gate for the mechanical subset of the CV checks: cv.typ EXPECTED_PAGES [FILL_MIN FILL_MAX] "
+                             "(the default mode), or one of the modes below. Exit 0 PASS, 1 gate FAIL, 2 usage error.",
+                 epilog="a positional starting with '-' needs '--' before it", allow_abbrev=False)
+    ap.add_argument("typ", nargs="?", help="the CV source")
+    ap.add_argument("pages", nargs="?", type=limits.digits_in(limits.PAGES_MIN, limits.PAGES_MAX),
+                    help="the expected page count (--tune: the page count to keep)")
+    ap.add_argument("fill_min", nargs="?", type=limits.digits_in(limits.FILL_MIN_PCT, limits.FILL_MAX_PCT),
+                    help="page fill target, lower bound in percent")
+    ap.add_argument("fill_max", nargs="?", type=limits.digits_in(limits.FILL_MIN_PCT, limits.FILL_MAX_PCT),
+                    help="page fill target, upper bound in percent")
+    ap.add_argument("lo", nargs="?", type=limits.number_text_in(limits.LEADING_MIN, limits.LEADING_MAX),
+                    help="--tune: lower bound of the leading search (a pair with LEADING_HI)")
+    ap.add_argument("hi", nargs="?", type=limits.number_text_in(limits.LEADING_MIN, limits.LEADING_MAX),
+                    help="--tune: upper bound of the leading search")
+    ap.add_argument("--facts", metavar="facts.md", help="WARN on every year, numeric month+year and number in the CV absent from the facts file")
+    ap.add_argument("--allow-placeholders", action="store_true",
+                    help="skip the template-placeholder gate; for the shipped templates themselves, never a real CV")
+    ap.add_argument("--rebuild", action="store_true",
+                    help="skip ONLY the review-record check, for the candidate's rebuild.py; never the agent's final verify")
+    ap.add_argument("--json", action="store_true",
+                    help="ONE JSON object on stdout, diagnostics on stderr; only the one-file gate and --doctor")
+    modes = ap.add_mutually_exclusive_group()
+    modes.add_argument("--all", metavar="DIR", help="check every deliverable .typ in DIR")
+    modes.add_argument("--gates", nargs=2, metavar=("cv.typ", "cv.pdf"),
+                       help="the typst-query layout gates only, on a compiled PDF")
+    modes.add_argument("--render", metavar="cv.pdf", help="one PNG per page, <stem>-p<N>.png")
+    modes.add_argument("--text", metavar="cv.pdf", help="print the text the gates read")
+    modes.add_argument("--doctor", action="store_true", help="diagnose the dependencies, read-only")
+    modes.add_argument("--tune", action="store_true",
+                       help="bisect `#let rhythm` (all block gaps) before leading to the page-fill target: "
+                            "cv.typ PAGES FILL_MIN FILL_MAX [LEADING_LO LEADING_HI]")
+    ap.add_argument("--root", metavar="DIR", help="--gates: typst root when the CV imports the repo's templates")
+    ap.add_argument("--out", metavar="DIR", help="--render: output folder (default: a new temp folder)")
+    ap.add_argument("--ppi", type=limits.int_in(limits.PPI_MIN, limits.PPI_MAX), default=HIDDEN_PPI,
+                    help=f"--render: resolution, default {HIDDEN_PPI}")
+    ap.add_argument("--crops", action="store_true", help="--render: also 300 ppi crops of the fills and icons")
+    ap.add_argument("--profile", action="store_true", help="maintainers: cProfile around the run, top functions on stderr")
+    return ap
+
+
+def _mode(ns: argparse.Namespace) -> str:
+    return next((m for m in _MODES if getattr(ns, m)), "gate")
+
+
+def _checked(ap: argparse.ArgumentParser, ns: argparse.Namespace) -> str:
+    """The mode of a parsed command line, after the checks a parser cannot make: what that mode requires, and that
+    nothing it does not use was given."""
+    mode, defaults = _mode(ns), ap.parse_intermixed_args([])
+    for dest in vars(ns):
+        if dest in _MODES or dest == "profile" or dest in _ACCEPTS[mode] or getattr(ns, dest) == getattr(defaults, dest):
+            continue
+        flag = f"--{dest.replace('_', '-')}" if dest not in _FLAG else f"the argument {getattr(ns, dest)!r}"
+        ap.error(f"{flag} does not apply to {'the one-file gate' if mode == 'gate' else '--' + mode}")
+    need = ("typ", "pages") if mode == "gate" else ("typ", "pages", "fill_min", "fill_max") if mode == "tune" else ()
+    for dest in need:
+        if getattr(ns, dest) is None:
+            ap.error("expected " + " ".join(_FLAG[d] for d in need))
+    return mode
+
+
+def _parse(argv: list[str]) -> tuple[argparse.Namespace, str]:
+    """The namespace and the mode of a command line; -h/--help and every usage error exit here (argparse)."""
+    ap = _parser()
+    ns = ap.parse_intermixed_args(argv)
+    return ns, _checked(ap, ns)
 
 
 def main() -> tuple[int, str | None]:
-    """Mode dispatch, and the owner of every usage text (what a usage error and --help print).
+    """Parse the command line (one parser, `_parser`) and run the mode.
 
-    The first argument picks the mode, checked in this order: --all, --gates, --render/--text,
-    --doctor, --tune; anything else is the one-file gate. Modes that need no
-    cv.typ (--doctor, --render, --text) come before the positional parsing, which
-    would otherwise reject them for a missing `typ`. Every mode ends in sys.exit, except the
-    gate modes, which return (exit code, footer): the footer is the NEXT line `run_cli` prints last
-    on a non-zero exit, None until the mode's preflight passed."""
+    Every mode ends in sys.exit, except the gate modes, which return (exit code, footer): the footer is the NEXT
+    line `run_cli` prints last on a non-zero exit, None until the mode's preflight passed. Under --json the run is
+    wrapped by `jsonout.run_json`, which turns it into one JSON object."""
     argv = sys.argv[1:]
-    if [a for a in argv if a != "--json"][:1] in (["-h"], ["--help"]):   # before --json: help is not a usage error
-        print(_usage(os.path.basename(sys.argv[0])))
-        sys.exit(0)
-    if "--json" in argv:
+    if "--json" in argv and not {"-h", "--help"} & set(argv):   # -h is the usage, never a JSON object
         from vitae.verify.jsonout import run_json
         return run_json([a for a in argv if a != "--json"], _dispatch)
     return _dispatch(argv)
 
 
 def _dispatch(argv: list[str]) -> tuple[int, str | None]:
-    prog = os.path.basename(sys.argv[0])
+    """`main` on an explicit command line, without the --json wrapper."""
+    return _run(*_parse(argv))
 
-    if argv and argv[0] == "--all":
-        ap = _Parser("usage: verify.py --all DIR [--allow-placeholders] [--rebuild]", code=1, plain=True)
-        ap.add_argument("dir")
-        allow = "--allow-placeholders" in argv
-        rebuild = "--rebuild" in argv
-        # "--" first: every later word is a positional, as before; extras are ignored
-        flags = ("--allow-placeholders", "--rebuild")
-        sys.exit(check_all(ap.parse_known_args(["--"] + [a for a in argv[1:] if a not in flags])[0].dir, allow, rebuild))
-    if argv and argv[0] == "--gates":
-        # the typst-query gates only, on an already compiled PDF: --gates cv.typ cv.pdf [--root DIR]
-        # (the test fixtures import ../../templates, so they need the repo as root)
-        ap = _Parser("usage: verify.py --gates cv.typ cv.pdf [--root DIR]", code=1, plain=True)
-        ap.add_argument("typ")
-        ap.add_argument("pdf")
-        ap.add_argument("--root", default=None)
-        ga = ap.parse_known_args(argv[1:])[0]
+
+def _run(ns: argparse.Namespace, mode: str) -> tuple[int, str | None]:
+    if mode == "all":
+        sys.exit(check_all(ns.all, ns.allow_placeholders, ns.rebuild))
+    if mode == "gates":
+        # the typst-query gates only, on an already compiled PDF (the test fixtures import ../../templates, so they need the repo as root)
+        typ, pdf = ns.gates
         rows: list[DetailRow] = []
         backend = pdf_backend()
-        limits.check_size(ga.typ, limits.MAX_TYP_BYTES)
-        limits.check_size(ga.pdf, limits.MAX_PDF_BYTES)
-        refuse_academic(ga.typ)
-        src = Path(ga.typ).read_text(encoding="utf-8")
-        rc = run_gates(LAYOUT_GATES, make_context(ga.typ, ga.pdf, extract_text(ga.pdf, backend), src, backend,
-                                                  root=ga.root, detail=rows))
+        limits.check_size(typ, limits.MAX_TYP_BYTES)
+        limits.check_size(pdf, limits.MAX_PDF_BYTES)
+        refuse_academic(typ)
+        src = Path(typ).read_text(encoding="utf-8")
+        rc = run_gates(LAYOUT_GATES, make_context(typ, pdf, extract_text(pdf, backend), src, backend,
+                                                  root=ns.root, detail=rows))
         print("DETAIL " + json.dumps(rows))
         return rc, FOOTER_GATE
-    if argv and argv[0] in ("--render", "--text"):
+    if mode in ("render", "text"):
         # agent-facing look/read helpers, so no instruction has to name pdftoppm or pdftotext
-        ap = _Parser("usage: verify.py --render cv.pdf [--out DIR] [--ppi N] [--crops]   one PNG per page, <stem>-p<N>.png\n"
-                     "         --crops: also 300 ppi crops of the fills and icons, <stem>-p<N>-<band>.png\n"
-                     "       verify.py --text cv.pdf                          the text the gates read",
-                     code=1, plain=True)
-        ap.add_argument("pdf")
-        ap.add_argument("--out", default=None)
-        ap.add_argument("--ppi", type=limits.int_in(limits.PPI_MIN, limits.PPI_MAX), default=HIDDEN_PPI)
-        ap.add_argument("--crops", action="store_true")
-        ra = ap.parse_known_args(argv[1:])[0]
-        limits.check_size(ra.pdf, limits.MAX_PDF_BYTES)
-        if not os.path.isfile(ra.pdf):
-            sys.exit(f"FAIL  {argv[0]}: cannot read {ra.pdf}")
-        if pdf_unreadable(ra.pdf):
-            sys.exit(f"FAIL  {argv[0]}: {ra.pdf} is not a readable PDF (corrupt or not a PDF)")
-        if argv[0] == "--text":
+        pdf = ns.render if mode == "render" else ns.text
+        limits.check_size(pdf, limits.MAX_PDF_BYTES)
+        if not os.path.isfile(pdf):
+            sys.exit(f"FAIL  --{mode}: cannot read {pdf}")
+        if pdf_unreadable(pdf):
+            sys.exit(f"FAIL  --{mode}: {pdf} is not a readable PDF (corrupt or not a PDF)")
+        if mode == "text":
             backend = pdf_backend()
             if backend is None:
                 sys.exit("FAIL  --text: no PDF reader (install poppler-utils, or `pip install pypdfium2`)")
-            sys.stdout.write(extract_text(ra.pdf, backend))
+            sys.stdout.write(extract_text(pdf, backend))
             sys.exit(0)
-        out_dir = ra.out or tempfile.mkdtemp(prefix="vitae-render-")
-        pngs = render_pages(ra.pdf, out_dir, ra.ppi)
+        out_dir = ns.out or tempfile.mkdtemp(prefix="vitae-render-")
+        pngs = render_pages(pdf, out_dir, ns.ppi)
         if not pngs:
             sys.exit("FAIL  --render: no rasterizer (`pip install pypdfium2`, or install poppler-utils for pdftoppm)")
         print("\n".join(pngs))
-        if ra.crops:
-            crops, notes = render_crops(ra.pdf, out_dir)
+        if ns.crops:
+            crops, notes = render_crops(pdf, out_dir)
             if crops:
                 print("\n".join(crops))
             for note in notes:
                 print(note, file=sys.stderr)
         sys.exit(0)
-    if argv and argv[0] == "--doctor":     # dependency preflight only; no cv.typ, no footer
+    if mode == "doctor":     # dependency preflight only; no cv.typ, no footer
         sys.exit(0 if preflight().ok else 1)
 
-    if argv and argv[0] == "--tune":
-        # verify.py --tune cv.typ PAGES FILL_MIN FILL_MAX [LO HI]; the "--" makes every word a positional
-        ap = _Parser("usage: verify.py --tune cv.typ PAGES FILL_MIN FILL_MAX "
-                     "[LEADING_LO LEADING_HI] [--allow-placeholders]\n"
-                     "  stretches `#let rhythm` (all block gaps) before leading; a CV keeps that line from its template")
-        ap.add_argument("typ")
-        ap.add_argument("pages", type=limits.digits_in(limits.PAGES_MIN, limits.PAGES_MAX))
-        for name in ("fill_min", "fill_max"):
-            ap.add_argument(name, type=limits.digits_in(limits.FILL_MIN_PCT, limits.FILL_MAX_PCT))
-        ap.add_argument("lo", nargs="?", type=limits.number_text_in(limits.LEADING_MIN, limits.LEADING_MAX))
-        ap.add_argument("hi", nargs="?", type=limits.number_text_in(limits.LEADING_MIN, limits.LEADING_MAX))
-        # the placeholder gate is not part of --tune; the flag is only carried into the follow-up commands it prints
-        ta = ap.parse_known_args(["--"] + [a for a in argv[1:] if a != "--allow-placeholders"])[0]
-        limits.check_size(ta.typ, limits.MAX_TYP_BYTES)
-        refuse_academic(ta.typ)
-        if not fill_args_ok(ta.pages, ta.fill_min, ta.fill_max):
+    limits.check_size(ns.typ, limits.MAX_TYP_BYTES)
+    if mode == "tune":
+        refuse_academic(ns.typ)
+        if not fill_args_ok(ns.pages, ns.fill_min, ns.fill_max):
             sys.exit(1)
         # LO alone is ignored: the bounds come as a pair or not at all
-        bounds = ((float(ta.lo), float(ta.hi)) if ta.hi is not None else (None, None))
-        allow = "--allow-placeholders" in argv
-        if allow and not placeholders_allowed(ta.typ):
+        bounds = ((float(ns.lo), float(ns.hi)) if ns.hi is not None else (None, None))
+        # the placeholder gate is not part of --tune; the flag is only carried into the follow-up commands it prints
+        if ns.allow_placeholders and not placeholders_allowed(ns.typ):
             print(ALLOW_REFUSED)
             sys.exit(1)
-        return tune(ta.typ, FillTarget(int(ta.pages), int(ta.fill_min), int(ta.fill_max)),
-                    LeadingBounds(lo=bounds[0], hi=bounds[1]), allow_placeholders=allow)
+        return tune(ns.typ, FillTarget(int(ns.pages), int(ns.fill_min), int(ns.fill_max)),
+                    LeadingBounds(lo=bounds[0], hi=bounds[1]), allow_placeholders=ns.allow_placeholders)
 
-    # Default mode: the one-file gate. --facts is the only option here, so it is cut out by hand.
-    allow_placeholders = "--allow-placeholders" in argv
-    rebuild = "--rebuild" in argv
-    argv = [a for a in argv if a not in ("--allow-placeholders", "--rebuild")]
-    facts_path: str | None = None
-    if "--facts" in argv:                   # pulled out first: the parser below treats every word as positional
-        i = argv.index("--facts")
-        if i + 1 >= len(argv):
-            sys.exit("usage: verify.py cv.typ EXPECTED_PAGES [FILL_MIN FILL_MAX] --facts facts.md [--allow-placeholders]")
-        facts_path = argv[i + 1]
-        argv = argv[:i] + argv[i + 2:]
-    ap = _Parser(_usage(prog))
-    ap.add_argument("typ")
-    ap.add_argument("expected", type=limits.digits_in(limits.PAGES_MIN, limits.PAGES_MAX))
-    for name in ("fill_min", "fill_max"):
-        ap.add_argument(name, nargs="?", type=limits.digits_in(limits.FILL_MIN_PCT, limits.FILL_MAX_PCT))
-    ca = ap.parse_known_args(["--", *argv])[0]
-    limits.check_size(ca.typ, limits.MAX_TYP_BYTES)
-    if facts_path is not None:
-        limits.check_size(facts_path, limits.MAX_FACTS_BYTES)
-    return check_cv(ca.typ, PageTarget(ca.expected, ca.fill_min, ca.fill_max), facts=facts_path,
-                     allow_placeholders=allow_placeholders, rebuild=rebuild)
+    # the one-file gate
+    if ns.facts is not None:
+        limits.check_size(ns.facts, limits.MAX_FACTS_BYTES)
+    return check_cv(ns.typ, PageTarget(ns.pages, ns.fill_min, ns.fill_max), facts=ns.facts,
+                    allow_placeholders=ns.allow_placeholders, rebuild=ns.rebuild)
 
 
 def run_cli() -> None:

@@ -98,6 +98,19 @@ from vitae.design.report import report
 from vitae.design.tables import CAREER, FAMILIES, FONTS, band_ok, is_audacity
 
 
+def _lang(value: str) -> str:
+    if not re.fullmatch(r"[a-z]{2,3}", value):
+        raise argparse.ArgumentTypeError(
+            f"must be a lowercase ISO 639 language code (2-3 letters) like fr, en, de (got {value!r})")
+    return value
+
+
+def _region(value: str) -> str:
+    if not re.fullmatch(r"[A-Za-z]{2}", value):
+        raise argparse.ArgumentTypeError(f"must be two letters like CA (got {value!r})")
+    return value.lower()
+
+
 def main() -> None:
     """Entry point: a tool timeout (typst fonts) is `FAIL  ...` exit 1, never an \"unverified\" draw."""
     proc.guarded(_main)
@@ -105,13 +118,13 @@ def main() -> None:
 
 def _main() -> None:
     ap = argparse.ArgumentParser(add_help=True, description=(__doc__ or "").split("\n")[0])
-    ap.add_argument("--name")
-    ap.add_argument("--field")
-    ap.add_argument("--market", default="unspecified")
-    ap.add_argument("--career", default="early", choices=sorted(CAREER))
+    ap.add_argument("--name", help="the candidate's name (seeds the draw)")
+    ap.add_argument("--field", help="the candidate's field or job family")
+    ap.add_argument("--market", default="unspecified", help="the target market (default unspecified)")
+    ap.add_argument("--career", default="early", choices=sorted(CAREER), help="career stage (default early)")
     add_audacity_arg(ap)
-    ap.add_argument("--photo", action="store_true")
-    ap.add_argument("--conservative", action="store_true")
+    ap.add_argument("--photo", action="store_true", help="the CV carries a photo: only photo-capable families")
+    ap.add_argument("--conservative", action="store_true", help="regulated / traditional market: only conservative families")
     ap.add_argument("--creative", action="store_true",
                     help="unlock the creative-register families (explicit "
                          "request only — never inferred)")
@@ -130,26 +143,19 @@ def _main() -> None:
                          "palette/fonts/leading substituted")
     ap.add_argument("--force", action="store_true",
                     help="with --init: overwrite an existing cv.typ")
-    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--list", action="store_true", help="list every family and exit")
     ap.add_argument("--offline", action="store_true",
                     help="restrict the eligible pool to families whose font "
                          "roles all have at least one locally installed face")
     ap.add_argument("--no-font-check", action="store_true",
                     help="skip the local `typst fonts` availability check")
-    ap.add_argument("--lang", default="en", metavar="CODE",
+    ap.add_argument("--lang", default="en", metavar="CODE", type=_lang,
                     help="language of the CV, ISO 639 code (fr, en, de, fil...) — "
                          "emitted as Typst `lang:` (default en)")
-    ap.add_argument("--region", metavar="CC",
+    ap.add_argument("--region", metavar="CC", type=_region,
                     help="optional ISO 3166-1 alpha-2 region (CA, CH...) — "
                          "emitted as Typst `region:` only when given")
     a = ap.parse_args()
-    if not re.fullmatch(r"[a-z]{2,3}", a.lang):
-        ap.error("--lang must be a lowercase ISO 639 language code (2-3 letters) like fr, en, de "
-                 f"(got {a.lang!r})")
-    if a.region is not None:
-        if not re.fullmatch(r"[A-Za-z]{2}", a.region):
-            ap.error(f"--region must be two letters like CA (got {a.region!r})")
-        a.region = a.region.lower()
     if a.list:
         for f in sorted(FAMILIES):
             d = FAMILIES[f]

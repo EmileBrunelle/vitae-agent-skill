@@ -1,4 +1,4 @@
-"""harvest_icons.py CLI: --help/-h as the sole argument print usage on stdout, exit 0; any other argument stays a positional folder."""
+"""harvest_icons.py CLI: -h/--help anywhere print usage on stdout, exit 0; a dashed folder needs "--"."""
 import subprocess
 import sys
 
@@ -17,25 +17,33 @@ def run(*args):
 @pytest.mark.parametrize("flag", ["--help", "-h"])
 def test_help_prints_usage_and_exits_zero(flag):
     r = run(flag)
-    assert r.returncode == 0 and "harvest_icons.py <folder>" in r.stdout and r.stderr == ""
+    assert r.returncode == 0 and "usage:" in r.stdout and "harvest_icons.py" in r.stdout and r.stderr == ""
 
 
 def test_no_args_is_usage_error_on_stderr_exit_1():
     r = run()
-    assert r.returncode == 1 and "harvest_icons.py <folder>" in r.stderr and r.stdout == ""
+    assert r.returncode == 2 and "usage:" in r.stderr and r.stdout == ""
 
 
-def test_help_with_other_args_is_not_help(monkeypatch, capsys):
-    monkeypatch.setattr(sys, "argv", ["harvest_icons.py", "--help", "x"])
-    with pytest.raises(SystemExit) as e:
-        icons.main()
-    assert e.value.code != 0 and capsys.readouterr().out == ""
+@pytest.mark.parametrize("args", [["x", "--help"], ["--help", "x"]])
+def test_help_anywhere_is_help(args):
+    r = run(*args)
+    assert r.returncode == 0 and "usage:" in r.stdout and r.stderr == ""
 
 
-def test_dash_x_is_still_a_folder(monkeypatch, tmp_path):
+def test_help_after_double_dash_is_a_folder(monkeypatch, tmp_path, capsys):
+    (tmp_path / "-h").mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(icons, "fetch_set", lambda prefix, names: ({}, {}))
+    monkeypatch.setattr(sys, "argv", ["harvest_icons.py", "--", "-h"])
+    icons.main()
+    assert (tmp_path / "-h" / "icons.typ").exists() and "usage:" not in capsys.readouterr().out
+
+
+def test_dash_x_needs_double_dash_to_be_a_folder(monkeypatch, tmp_path):
     (tmp_path / "-x").mkdir()
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(icons, "fetch_set", lambda prefix, names: ({}, {}))
-    monkeypatch.setattr(sys, "argv", ["harvest_icons.py", "-x"])
+    monkeypatch.setattr(sys, "argv", ["harvest_icons.py", "--", "-x"])
     icons.main()
     assert (tmp_path / "-x" / "icons.typ").exists()
