@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 import typst
 from _paths import ROOT
+from PIL import Image
 from vitae.core.base import DetailRow
 
 pytestmark = pytest.mark.skipif(shutil.which("pdftotext") is None, reason="poppler not installed")
@@ -289,15 +290,24 @@ def test_list_marker_kinds_are_drawn_distinct_shapes_that_emit_no_text(tmp_path)
         assert _raw(tmp_path, _list(k)).split() == ["ITEM0", "ITEM1"], "a drawn marker adds no text to the extraction"
 
 
-def _ink_box(tmp_path: Path, kind: str) -> tuple[int, int]:
-    """Width and height in pixels (600 dpi) of the ink of the single drawn marker (no text on the page)."""
-    from PIL import Image
-
+def _ink_pixels(tmp_path: Path, kind: str) -> Image.Image:
+    """The 600 dpi render (grey) of the single drawn marker; the page carries no text."""
     pdf = _compile(tmp_path, f'#set list(marker: list-marker("{kind}", black))\n- #hide[x]\n')
     png = tmp_path / f"{kind}.png"
     subprocess.run(["pdftoppm", "-r", "600", "-gray", "-singlefile", "-png", str(pdf), str(png.with_suffix(""))], check=True)
-    bbox = Image.open(png).convert("L").point([255 if v < 128 else 0 for v in range(256)]).getbbox()
+    return Image.open(png).convert("L")
+
+
+def _ink_bbox(tmp_path: Path, kind: str) -> tuple[int, int, int, int]:
+    img = _ink_pixels(tmp_path, kind)
+    bbox = img.point([255 if v < 128 else 0 for v in range(256)]).getbbox()
     assert bbox is not None, "the marker painted nothing"
+    return bbox
+
+
+def _ink_box(tmp_path: Path, kind: str) -> tuple[int, int]:
+    """Width and height in pixels (600 dpi) of the ink of the single drawn marker (no text on the page)."""
+    bbox = _ink_bbox(tmp_path, kind)
     return bbox[2] - bbox[0], bbox[3] - bbox[1]
 
 
@@ -306,6 +316,28 @@ def test_list_marker_bar_is_tall_and_thin_and_circle_is_round(tmp_path):
     cw, ch = _ink_box(tmp_path, "circle")
     assert bh > 2.5 * bw, (bw, bh)
     assert abs(cw - ch) <= 2 and cw > bw, (cw, ch)
+
+
+def test_list_marker_circle_is_a_ring_and_dot_is_solid(tmp_path):
+    for kind, solid in (("circle", False), ("dot", True)):
+        img = _ink_pixels(tmp_path, kind)
+        x0, y0, x1, y1 = _ink_bbox(tmp_path, kind)
+        centre = img.getpixel(((x0 + x1) // 2, (y0 + y1) // 2))
+        assert isinstance(centre, int)
+        assert (centre < 128) is solid, kind
+
+
+def test_list_marker_circle_and_bar_sit_on_the_ink_centre_of_the_dot_glyph(tmp_path):
+    """Centred on the measured ink centre of the reference glyph, top AND bottom bounds (not baseline to top)."""
+    pdf = _compile(tmp_path, "#set list(marker: [•])\n- #hide[x]\n")   # the reference glyph itself
+    png = tmp_path / "glyph.png"
+    subprocess.run(["pdftoppm", "-r", "600", "-gray", "-singlefile", "-png", str(pdf), str(png.with_suffix(""))], check=True)
+    ref = Image.open(png).convert("L").point([255 if v < 128 else 0 for v in range(256)]).getbbox()
+    assert ref is not None
+    dy0, dy1 = ref[1], ref[3]
+    for kind in ("circle", "bar"):
+        _, y0, _, y1 = _ink_bbox(tmp_path, kind)
+        assert abs((y0 + y1) - (dy0 + dy1)) <= 6, (kind, (y0, y1), (dy0, dy1))   # centres within 3 px = 0.36 pt
 
 
 def test_list_marker_mixed_kinds_report_both_values(tmp_path):

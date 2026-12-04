@@ -62,6 +62,18 @@ def test_a_bullet_mismatch_warns_with_the_fixing_snippet() -> None:
     assert Level.FAIL not in _levels(res)
 
 
+def test_a_duotone_family_banner_makes_the_bullet_fix_use_hue_b() -> None:
+    for family, hue in (("color-band", "accent2"), ("hard-edge", "accent2"), ("swiss-grid", "accent")):
+        src = f"// vitae: pages=1\n// FAMILY: {family}\n" + V2
+        (w,) = _warns(check_variation(src, _meta(("contact-style", "text"), ("bullet", "dot"))))
+        assert f'list-marker("circle", {hue}))' in w, (family, w)
+    (w,) = _warns(check_variation(V2, _meta(("contact-style", "text"), ("bullet", "dot"))))   # no FAMILY banner
+    assert 'list-marker("circle", accent))' in w
+    far = "\n".join(["a"] * 5) + "\n// FAMILY: color-band\n" + V2   # the banner is read from the first lines only
+    (w,) = _warns(check_variation(far, _meta(("contact-style", "text"), ("bullet", "dot"))))
+    assert 'list-marker("circle", accent))' in w
+
+
 def test_a_contact_style_mismatch_warns_with_the_fixing_snippet() -> None:
     res = check_variation(V2, _meta(("contact-style", "icons"), ("bullet", "circle")))
     (w,) = _warns(res)

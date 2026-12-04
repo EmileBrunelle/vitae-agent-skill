@@ -915,11 +915,17 @@
   let (iw, ih) = marker-ink.at(key, default: fallback)
   let (iw, ih) = (iw.to-absolute(), ih.to-absolute())
   let fill = if fill == auto { text.fill } else { fill }
-  // circle and bar are centred on the bullet glyph's own height; the other kinds keep their top-aligned ink.
-  let dy = if kind == "circle" or kind == "bar" { -asc + (asc - ih) / 2 } else { -asc }
-  let m = box(width: w, height: 0pt, place(top + left, dx: (w - iw) / 2, dy: dy,
-    if kind == "dot" or kind == "mid" or kind == "circle" { ellipse(width: iw, height: ih, fill: fill, stroke: none) }
-    else { rect(width: iw, height: ih, fill: fill, stroke: none) }))
+  // circle and bar are centred on the ink centre of the reference glyph "•": its top is `asc` (top bound) and its
+  // ink height is the measured `dot` entry (Typst cannot measure a bottom bound above the baseline); the other kinds
+  // keep their top-aligned ink.
+  let ink = marker-ink.at(lower(fam) + "|" + if bold { "b" } else { "r" } + "|dot", default: (0pt, asc * 0.57)).at(1).to-absolute()
+  let dy = if kind == "circle" or kind == "bar" { -asc + (ink - ih) / 2 } else { -asc }
+  let shape = if kind == "dot" or kind == "mid" { ellipse(width: iw, height: ih, fill: fill, stroke: none) }
+    else if kind == "circle" {   // a ring (stroke, no fill) so that it differs from dot; the stroke stays inside iw x ih
+      let t = calc.min(iw, ih) * 0.2
+      move(dx: t / 2, dy: t / 2, ellipse(width: iw - t, height: ih - t, fill: none, stroke: t + fill))
+    } else { rect(width: iw, height: ih, fill: fill, stroke: none) }
+  let m = box(width: w, height: 0pt, place(top + left, dx: (w - iw) / 2, dy: dy, shape))
   if tag { [#note-axis("bullet", kind)#bullet-marked(m)] } else { m }
 }
 // The list marker (kinds dash, emdash, dot, square, mid, circle, bar), also reported as the `bullet` variation axis: a drawn marker tagged <vitae-bullet>. Only `#set list(marker: list-marker(..))` uses it.

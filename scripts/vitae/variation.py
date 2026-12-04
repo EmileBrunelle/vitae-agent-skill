@@ -17,6 +17,7 @@ import unicodedata
 
 from vitae.design.fonts import fonts_available, installed_face
 from vitae.design.tables import FONTS, Font
+from vitae.palette import DUOTONE
 
 VERSION = 2
 
@@ -43,8 +44,9 @@ CENTRED_HEADINGS = frozenset({"tick", "lozenge", "rule-above", "kicker", "underl
 CENTRED_ONLY_HEADINGS = frozenset({"tick", "lozenge"})
 
 # The value each family itself uses on the four structural axes (read from templates/families/<f>/resume.typ: the
-# header composition, the `section` device, the `list-marker` kind, the `date-st` fill and weight). A family's own
-# value is never drawn; humanist-quiet's heading is "none" (whitespace only), so no heading is excluded for it.
+# header composition, the `section` device, the `list-marker` kind, the `date-st` fill and weight; `muted` is `ink`
+# in every family, so a muted bold date is bold-ink, and a date filled with accent or accent2 is accent-bold whatever
+# its weight: tests/unit/test_variation.py re-derives the column from the templates). A family's own value is never drawn; humanist-quiet's heading is "none" (whitespace only), so no heading is excluded for it.
 FAMILY_BASE: dict[str, dict[str, str | None]] = {
     "avant-poster":      {"header": "masthead",       "heading": "band",        "bullet": "circle", "date-style": "accent-bold"},
     "bold-display":      {"header": "left-stacked",   "heading": "underline",   "bullet": "square", "date-style": "bold-ink"},
@@ -52,12 +54,12 @@ FAMILY_BASE: dict[str, dict[str, str | None]] = {
     "color-band":        {"header": "masthead",       "heading": "band",        "bullet": "dot",    "date-style": "accent-bold"},
     "editorial-serif":   {"header": "two-row-right",  "heading": "kicker",      "bullet": "dash",   "date-style": "bold-ink"},
     "engraved-card":     {"header": "centred",        "heading": "lozenge",     "bullet": "dash",   "date-style": "bold-ink"},
-    "gutter-rail":       {"header": "contacts-first", "heading": "keyline",     "bullet": "bar",    "date-style": "regular-muted"},
-    "hard-edge":         {"header": "left-stacked",   "heading": "slab",        "bullet": "square", "date-style": "regular-muted"},
+    "gutter-rail":       {"header": "contacts-first", "heading": "keyline",     "bullet": "bar",    "date-style": "accent-bold"},
+    "hard-edge":         {"header": "left-stacked",   "heading": "slab",        "bullet": "square", "date-style": "accent-bold"},
     "humanist-quiet":    {"header": "left-stacked",   "heading": None,          "bullet": "dash",   "date-style": "bold-ink"},
     "keyline-corporate": {"header": "two-row-right",  "heading": "keyline",     "bullet": "dash",   "date-style": "accent-bold"},
     "margin-index":      {"header": "left-stacked",   "heading": "rule-above",  "bullet": "emdash", "date-style": "bold-ink"},
-    "mono-technical":    {"header": "left-stacked",   "heading": "mark-square", "bullet": "square", "date-style": "regular-muted"},
+    "mono-technical":    {"header": "left-stacked",   "heading": "mark-square", "bullet": "square", "date-style": "accent-bold"},
     "quiet-luxury":      {"header": "contacts-first", "heading": "tick",        "bullet": "mid",    "date-style": "bold-ink"},
     "swiss-grid":        {"header": "two-row-right",  "heading": "rule-above",  "bullet": "square", "date-style": "bold-ink"},
 }
@@ -77,7 +79,7 @@ GUIDANCE = ("These picks are the direction of the personalisation pass: apply th
 
 def normalise(text: str) -> str:
     """NFC, casefold, runs of whitespace collapsed to one space, ends trimmed."""
-    t = unicodedata.normalize("NFC", unicodedata.normalize("NFC", text).casefold())
+    t = unicodedata.normalize("NFC", text.casefold())
     return " ".join(t.split())
 
 
@@ -86,23 +88,34 @@ def _pools(role: str) -> dict[str, list[Font]]:
     return {f: p["display"] if role == "display" else p["body"] for f, p in FONTS.items()}
 
 
-def _faces(role: str, base_family: str | None, display_class: str | None, have: set[str] | None) -> list[str]:
+def _faces(role: str, base_family: str | None, display_class: str | None) -> list[str]:
     """The faces a draw may take for `role`: union over every family's pool, minus the base family's own pool, minus
-    monospaced faces, of the wanted class, and (when `have` is given) installed ones."""
+    monospaced faces, of the wanted class. Independent of what is installed: the index is drawn over this list."""
     pools = _pools(role)
     own = {n for n, _ in pools.get(base_family or "", [])}
     names = sorted({n for pool in pools.values() for n, _ in pool} - own - _MONO)
     if display_class is not None:
         names = [n for n in names if (n in _SERIF) == (display_class == "serif")]
-    if have is not None:
-        local = [n for n in names if installed_face(n, have) is not None]
-        names = local or names   # nothing installed from the pool: fall back, the set is never empty
     return names
+
+
+def _installed_pick(names: list[str], idx: int, have: set[str] | None) -> str:
+    """The face at `idx` of the full pool, or, when it is not installed, the next installed one in pool order
+    (wrapping), under the name Typst reports ("Newsreader 16pt"). `have` None, or nothing installed from the pool:
+    the pool name at `idx`."""
+    if have is not None:
+        for k in range(len(names)):
+            found = installed_face(names[(idx + k) % len(names)], have)
+            if found is not None:
+                return found
+    return names[idx]
 
 
 def draw(seed: str, salt: str = "", family: str | None = None, conservative: bool = False,
          have: set[str] | None = None) -> dict[str, str]:
-    """{"v", "seed" (12 hex), then one pick per axis}. `have` = family names installed locally (None: no filter)."""
+    """{"v", "seed" (12 hex), then one pick per axis}. `have` = family names installed locally (None: none known).
+    Faces: the index is drawn over the full class pool, so the same name and family draw the same face on every machine
+    that has it; a drawn face that is not installed gives way to the next installed face in pool order."""
     if family is not None and family not in FAMILY_BASE:
         raise ValueError(f"unknown family: {family}")
     base = FAMILY_BASE[family] if family is not None else {}
@@ -115,6 +128,10 @@ def draw(seed: str, salt: str = "", family: str | None = None, conservative: boo
     def take(i: int, left: list[str]) -> str:
         assert left, f"empty draw set for axis {AXES[i]}"
         return left[int.from_bytes(material[4 * i:4 * i + 4], "big") % len(left)]
+
+    def face(i: int, names: list[str]) -> str:
+        assert names, f"empty face pool for axis {AXES[i]}"
+        return _installed_pick(names, int.from_bytes(material[4 * i:4 * i + 4], "big") % len(names), have)
 
     def filtered(axis: str, options: list[str]) -> list[str]:
         left = [o for o in options if o != base.get(axis)]
@@ -136,8 +153,8 @@ def draw(seed: str, salt: str = "", family: str | None = None, conservative: boo
     out["hue"] = take(3, filtered("hue", list(HUES)))
     cls = take(4, list(DISPLAY_CLASSES))
     out["display-class"] = cls
-    out["display"] = take(5, _faces("display", family, cls, have))
-    out["body"] = take(6, _faces("body", family, None, have))
+    out["display"] = face(5, _faces("display", family, cls))
+    out["body"] = face(6, _faces("body", family, None))
     out["date-style"] = take(7, filtered("date-style", list(DATE_STYLES)))
     out["contact-style"] = take(8, filtered("contact-style", list(CONTACT_STYLES)))
     return out
@@ -162,9 +179,6 @@ def parse_banner(src: str) -> dict[str, str] | None:
     return picks
 
 
-_MARK = {"mark-square": "box(width: 5pt, height: 5pt, fill: accent)", "mark-dot": "circle(radius: 2.5pt, fill: accent)"}
-
-
 def snippets(picks: dict[str, str], family: str | None = None) -> dict[str, str]:
     """Where and how to apply each pick, one line per axis: exact Typst when lib.typ provides it, else a pointer."""
     fam = family or "<family>"
@@ -178,20 +192,16 @@ def snippets(picks: dict[str, str], family: str | None = None) -> dict[str, str]
         out["header"] = "masthead(accent, rhythm: rhythm)[...]   // lib.typ; the band is the accent fill, reversed-out name"
     else:
         out["header"] = f"references/design/devices.md#header-{header}"
-    if heading == "rule-above":
-        out["heading"] = '#let section = section.with(rule: "above")   // lib.typ, the default rule'
-    elif heading == "rule-inline":
-        out["heading"] = '#let section = section.with(rule: "inline")   // lib.typ'
-    elif heading in _MARK:
-        out["heading"] = f'#let section = section.with(rule: none, mark: {_MARK[heading]})   // lib.typ; mark styled by the caller'
-    else:
-        out["heading"] = f"references/design/devices.md#heading-{heading}"
-    out["bullet"] = f'#set list(marker: list-marker("{bullet}", accent))   // lib.typ; bold: true for a heavier mark'
+    out["heading"] = (f"references/design/devices.md#heading-{heading}   "
+                      "// replaces the body of the family's own `section(t, body, airy: false)`")
+    duo = family in DUOTONE   # hue B (accent2) carries the markers and the dates of a duotone family
+    out["bullet"] = (f'#set list(marker: list-marker("{bullet}", {"accent2" if duo else "accent"}))'
+                     "   // lib.typ; bold: true for a heavier mark")
     out["hue"] = (f"python3 scripts/gen_palette.py --family {fam} --seed {picks['seed']} --hue {HUES[picks['hue']]} --typst"
                   f"   // {picks['hue']}: hue A fixed, S/L stay inside the dial")
     out["display"] = f'#let dispf = "{picks["display"]}"   // display face; keep the family chain ending on an installed face'
     out["body"] = f'#let bodyf = "{picks["body"]}"   // body face'
-    out["date-style"] = _DATE_SNIPPET[picks["date-style"]]
+    out["date-style"] = date_snippet(picks["date-style"], duo)
     out["contact-style"] = ("// contact-style: icons is the default, nothing to add" if picks["contact-style"] == "icons"
                             else '#set-contact-style("text")   // once, after the imports, before the header')
     return out
@@ -203,6 +213,11 @@ _DATE_SNIPPET = {
     "regular-muted": 'date-st: it => text(size: 9pt, fill: muted, it)',
     "accent-bold": 'date-st: it => text(size: 9pt, weight: "bold", fill: accent, it)',
 }
+
+
+def date_snippet(style: str, duotone: bool) -> str:
+    """The `date-st` line for a date style; on a duotone family the accent is hue B (accent2)."""
+    return _DATE_SNIPPET[style].replace("fill: accent,", "fill: accent2,") if duotone else _DATE_SNIPPET[style]
 
 
 def main(argv: list[str] | None = None) -> None:

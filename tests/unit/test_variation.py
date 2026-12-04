@@ -1,11 +1,13 @@
 """vitae.variation (vary v2): the draw is deterministic, stable under spelling variants, never returns the family's own
 value, honours the conservative and compatibility rules, never runs out of options and spreads over every value."""
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
 import pytest
 from vitae import variation
+from vitae.palette import DUOTONE
 from vitae.variation import (
     AXES,
     BULLETS,
@@ -49,6 +51,11 @@ def test_nfc_variants_are_the_same_candidate() -> None:
     composed, decomposed = "Zoé André", "Zoé André"
     assert composed != decomposed and normalise(composed) == normalise(decomposed)
     assert draw(composed, family="swiss-grid") == draw(decomposed, family="swiss-grid")
+
+
+def test_normalise_is_nfc_after_casefold() -> None:
+    assert normalise("E\u0301COLE\u0301") == "\u00e9col\u00e9"   # composed, not decomposed
+    assert normalise("\u00c9cole") == "\u00e9cole"
 
 
 def test_salt_and_family_change_the_picks() -> None:
@@ -110,7 +117,7 @@ def test_compatibility_rules() -> None:
 
 @pytest.mark.parametrize("family", FAMILIES)
 def test_spread_every_allowed_value_appears_and_none_exceeds_twice_its_share(family: str) -> None:
-    picks = [draw(n, family=family, have=HAVE) for n in NAMES]
+    picks = [draw(n, family=family) for n in NAMES]   # faces: the full pool, uniform (installed-face fallback has its own test)
     base = FAMILY_BASE[family]
     for axis, options in (("header", HEADERS), ("bullet", BULLETS), ("hue", tuple(HUES)), ("date-style", DATE_STYLES),
                           ("contact-style", CONTACT_STYLES)):
@@ -121,10 +128,11 @@ def test_spread_every_allowed_value_appears_and_none_exceeds_twice_its_share(fam
     heads = Counter(p["heading"] for p in picks)   # centred-only values depend on the header: appearance only
     reachable = {h for h in HEADINGS if h != base["heading"] and (h not in ("tick", "lozenge") or base["header"] != "centred")}
     assert set(heads) == reachable, family   # tick/lozenge need a centred header, which engraved-card itself owns
-    body = Counter(p["body"] for p in picks)
-    assert max(body.values()) <= 2 * len(NAMES) / len(body), (family, body)
+    many = [draw(f"Prenom{i} Nom{i * i % 997}", family=family) for i in range(4000)]   # the pools are large: more draws
+    body = Counter(p["body"] for p in many)
+    assert max(body.values()) <= 2 * len(many) / len(body), (family, body)
     for cls in ("serif", "sans"):   # the class is drawn first (half each), then the face within it
-        counts = Counter(p["display"] for p in picks if p["display-class"] == cls)
+        counts = Counter(p["display"] for p in many if p["display-class"] == cls)
         n_cls = sum(counts.values())
         assert counts and max(counts.values()) <= 2 * n_cls / len(counts), (family, cls, counts)
     assert {p["display-class"] for p in picks} == {"serif", "sans"}
@@ -160,13 +168,100 @@ def test_snippet_for_every_axis_and_value() -> None:
     p = {"header": "two-row-left", "heading": "rule-inline", "bullet": "bar", "hue": "navy", "display": "Spectral",
          "body": "Work Sans", "date-style": "italic-muted", "contact-style": "text", "seed": "abc123"}
     sn = snippets(p, "swiss-grid")
-    assert 'contact-align: "left"' in sn["header"] and 'rule: "inline"' in sn["heading"]
+    assert 'contact-align: "left"' in sn["header"]
     assert 'list-marker("bar"' in sn["bullet"] and "--hue 230" in sn["hue"] and "--family swiss-grid" in sn["hue"]
     assert sn["contact-style"].startswith('#set-contact-style("text")') and 'style: "italic"' in sn["date-style"]
     assert snippets({**p, "header": "centred", "heading": "tick"})["header"].endswith("devices.md#header-centred")
-    assert snippets({**p, "heading": "tick"})["heading"].endswith("devices.md#heading-tick")
+    assert snippets({**p, "heading": "tick"})["heading"].split()[0].endswith("/devices.md#heading-tick")
     assert "masthead(" in snippets({**p, "header": "masthead"})["header"]
     assert snippets({**p, "contact-style": "icons"})["contact-style"].startswith("//")
+
+
+@pytest.mark.parametrize("heading", HEADINGS)
+def test_every_heading_snippet_is_a_devices_pointer_not_a_lib_call(heading: str) -> None:
+    p = {"header": "left-stacked", "heading": heading, "bullet": "dot", "hue": "navy", "display": "Spectral",
+         "body": "Work Sans", "date-style": "bold-ink", "contact-style": "icons", "seed": "abc123"}
+    line = snippets(p, "swiss-grid")["heading"]
+    pointer = line.split()[0]
+    assert pointer.endswith(f"/devices.md#heading-{heading}") and pointer.count("/") == 2
+    assert "replaces the body of the family's own `section" in line
+    assert "section.with" not in line and "#let" not in line
+
+
+# `date-st` of each template, classified from the source: muted is ink in every family, so a muted bold date is
+# bold-ink; a date filled with accent or accent2 is accent-bold whatever its weight.
+def date_style_of(src: str) -> str:
+    m = re.search(r"date-st:\s*it\s*=>\s*text\((?P<args>[^\n]*)", src)
+    assert m, "no date-st line"
+    args = m.group("args")
+    fill = re.search(r"fill:\s*(\w+)", args)
+    assert fill, args
+    if fill.group(1) in ("accent", "accent2"):
+        return "accent-bold"
+    assert fill.group(1) == "muted", fill.group(1)
+    return "bold-ink" if 'weight: "bold"' in args else "regular-muted"
+
+
+def test_date_style_classifier_on_literal_lines() -> None:
+    assert date_style_of('date-st: it => text(size: 9pt, fill: muted, weight: "bold", it),') == "bold-ink"
+    assert date_style_of('date-st: it => text(size: 9pt, fill: muted, it),') == "regular-muted"
+    assert date_style_of('date-st: it => text(fill: accent2, weight: "medium", it),') == "accent-bold"
+    assert date_style_of('date-st: it => text(size: 9pt, fill: accent, weight: "bold", it),') == "accent-bold"
+
+
+def test_muted_is_ink_in_every_family() -> None:
+    for fam in FAMILIES:
+        src = (ROOT / "templates" / "families" / fam / "resume.typ").read_text(encoding="utf-8")
+        assert re.search(r"#let muted\s*=\s*ink\b", src), fam
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_family_base_date_style_is_what_the_template_does(family: str) -> None:
+    src = (ROOT / "templates" / "families" / family / "resume.typ").read_text(encoding="utf-8")
+    assert FAMILY_BASE[family]["date-style"] == date_style_of(src)
+
+
+def test_duotone_set_comes_from_the_palette_and_is_a_roster_subset() -> None:
+    assert set(DUOTONE) <= set(FAMILIES) and len(DUOTONE) == 6
+
+
+def test_duotone_families_put_markers_and_dates_on_hue_b() -> None:
+    p = {"header": "left-stacked", "heading": "keyline", "bullet": "square", "hue": "navy", "display": "Spectral",
+         "body": "Work Sans", "date-style": "accent-bold", "contact-style": "icons", "seed": "abc123"}
+    for family in FAMILIES:
+        sn = snippets(p, family)
+        if family in DUOTONE:
+            assert 'list-marker("square", accent2)' in sn["bullet"] and "fill: accent2," in sn["date-style"], family
+        else:
+            assert 'list-marker("square", accent)' in sn["bullet"] and "fill: accent," in sn["date-style"], family
+    assert 'list-marker("square", accent)' in snippets(p)["bullet"]   # no family: single hue
+    assert "fill: ink" in snippets({**p, "date-style": "bold-ink"}, "color-band")["date-style"]
+
+
+def test_the_drawn_face_is_independent_of_what_is_installed() -> None:
+    for n in NAMES[:40]:
+        free = draw(n, family="swiss-grid")
+        assert draw(n, family="swiss-grid", have={free["display"], free["body"]}) == free
+
+
+def test_a_missing_drawn_face_falls_back_to_the_next_installed_in_pool_order() -> None:
+    n = "Marie Curie"
+    free = draw(n, family="swiss-grid")
+    for role, cls in (("display", free["display-class"]), ("body", None)):
+        pool = variation._faces(role, "swiss-grid", cls)
+        i = pool.index(free[role])
+        later = pool[(i + 3) % len(pool)]
+        picked = draw(n, family="swiss-grid", have={later})[role]
+        assert picked == later, role   # skipped two uninstalled faces, took the next installed one
+        wrapped = pool[(i - 1) % len(pool)]
+        assert draw(n, family="swiss-grid", have={wrapped})[role] == wrapped, role   # wraps around the pool end
+
+
+def test_the_installed_name_is_emitted_when_found() -> None:
+    n = "Marie Curie"
+    free = draw(n, family="swiss-grid")
+    have = {f"{free['display']} 16pt", "Unrelated"}
+    assert draw(n, family="swiss-grid", have=have)["display"] == f"{free['display']} 16pt"
 
 
 def test_cli_text_json_and_unknown_family(capsys: pytest.CaptureFixture[str]) -> None:

@@ -352,7 +352,12 @@ def banner_from_path(path: str) -> str | None:
             head = "".join(fh.readline() for _ in range(3))
     except (OSError, UnicodeDecodeError):
         return None
-    m = re.search(r"^\s*//\s*FAMILY:\s*([\w-]+)", head, re.MULTILINE)
+    return banner_from_text(head)
+
+
+def banner_from_text(src: str) -> str | None:
+    """The `<name>` of the `// FAMILY: <name>` banner in the first three lines of `src`, None when there is none."""
+    m = re.search(r"^\s*//\s*FAMILY:\s*([\w-]+)", "\n".join(src.split("\n", 3)[:3]), re.MULTILINE)
     return m.group(1) if m else None
 
 

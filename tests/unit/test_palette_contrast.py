@@ -145,3 +145,20 @@ class TestBuild:
     def test_typst_block_names_every_role(self):
         out = P.typst(P.build("color-band", "s"))
         assert all(k in out for k in ("#let accent ", "#let accent2", "#let soft", "#let ink", "#let dark"))
+
+
+class TestHueFlag:
+    @pytest.mark.parametrize("hue", [40, 55, 70, 400, -320])
+    def test_hue_inside_the_veto_zone_is_rejected_with_exit_2(self, hue, monkeypatch, capsys):
+        monkeypatch.setattr("sys.argv", ["palette", "--family", "swiss-grid", "--seed", "s", "--hue", str(hue)])
+        with pytest.raises(SystemExit) as e:
+            P.main()
+        assert e.value.code == 2
+        err = capsys.readouterr().err
+        assert "--hue" in err and "40-70" in err and "outside" in err
+
+    @pytest.mark.parametrize("hue", [39, 71, 215])
+    def test_hue_at_the_edges_and_outside_is_accepted(self, hue, monkeypatch, capsys):
+        monkeypatch.setattr("sys.argv", ["palette", "--family", "swiss-grid", "--seed", "s", "--hue", str(hue), "--typst"])
+        P.main()
+        assert "#let accent " in capsys.readouterr().out

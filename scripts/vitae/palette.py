@@ -363,6 +363,9 @@ def main() -> None:
     ap.add_argument("--hue", type=int, help="fix hue A in degrees (the `vary` draw); S and L stay drawn within the dial")
     ap.add_argument("--typst", action="store_true", help="print the #let block")
     a = ap.parse_args()
+    if a.hue is not None and EXCLUDE_HUE[0] <= a.hue % 360 <= EXCLUDE_HUE[1]:
+        ap.error(f"--hue {a.hue} is inside the vetoed zone {EXCLUDE_HUE[0]}-{EXCLUDE_HUE[1]} degrees (muddy yellow-brown "
+                 "at text sizes); pick a hue outside it")
     if a.family and a.seed:
         audacity: str = a.audacity
         if not is_audacity(audacity):
