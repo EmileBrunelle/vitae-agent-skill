@@ -63,11 +63,11 @@ FAMILIES = ("avant-poster", "bold-display", "clause-index", "color-band", "edito
             "quiet-luxury", "swiss-grid")
 # gutter-rail's rail wraps title and body and does not delegate to lib section(): no heading axis (boundary) for it.
 NO_HEADING_AXES = frozenset({"gutter-rail"})
-# The families whose header is lib's header-two-row, the only one that takes `contact-layout`.
 # Families whose section titles hang in the left margin (heading-place "hang" by default): a date gutter or a sidebar
 # layout would narrow the body twice (hang column + gutter, or two rails), so neither `date-place` "gutter" nor `layout`
 # sidebar-* is ever drawn for them.
 HANG_FAMILIES = frozenset({"margin-index"})
+# The families whose header is lib's header-two-row, the only one that takes `contact-layout`.
 TWO_ROW_FAMILIES = frozenset({"clause-index", "editorial-serif", "keyline-corporate", "swiss-grid"})
 
 # Heading faces: every family's display pool, minus the drawing family's own, minus monospaced faces (a register of
