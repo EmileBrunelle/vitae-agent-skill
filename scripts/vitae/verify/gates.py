@@ -31,7 +31,6 @@ from vitae.verify.groups import (
     check_duplicate_names,
     check_group_proximity,
     typst_marks_and_contact,
-    typst_values,
 )
 from vitae.verify.layout import check_font_fallback
 from vitae.verify.name_line import check_name_line
@@ -54,7 +53,7 @@ from vitae.verify.variation import check_variation
 
 # ONE `typst query` for every label the gates read from the lib: the entry/bullet marks and the contact labels.
 # The section titles (<vitae-sec>) ride the same query: they are the only marks without a `kind`.
-CONTEXT_MARKS = ENTRY_MARKS + ".or(<vitae-sec>).or(<vitae-contact>).or(<vitae-contact-rows>)"
+CONTEXT_MARKS = ENTRY_MARKS + ".or(<vitae-sec>).or(<vitae-contact>).or(<vitae-contact-rows>).or(<vitae-axis>)"
 # Native `= Heading` elements ride the same query (query.HEADING_SELECTOR, read through eval); a typst that cannot
 # eval them gives None for the whole read, and then the marks are asked again without them (a second call, only then).
 CONTEXT_MARKS_HEADINGS = CONTEXT_MARKS + ".or(" + HEADING_SELECTOR + ")"
@@ -82,6 +81,7 @@ def make_context(typ: str, pdf: str, txt: str, src: str, backend: str | None, *,
                          bullets=None if marks is None or sized is None else bullet_layout(marks, sized),
                          contact_items=None if contact is None else contact.items,
                          contact_rows=None if contact is None else contact.rows,
+                         axis_values=None if contact is None else contact.axes,
                          mark_notes=((note,) if note else ()) + heading_note)
 
 
@@ -243,7 +243,7 @@ def _name_line(ctx: VerifyContext) -> list[Finding]:
 
 
 def _variation(ctx: VerifyContext) -> list[Finding]:
-    return check_variation(ctx.src, typst_values(ctx.typ, "<vitae-axis>", ctx.root) if ctx.can_query else None)
+    return check_variation(ctx.src, ctx.axis_values)
 
 
 def _source_text(ctx: VerifyContext) -> list[Finding]:

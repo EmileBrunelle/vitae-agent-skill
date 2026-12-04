@@ -9,7 +9,7 @@ import pytest
 from vitae import variation
 from vitae.core.level import Level
 from vitae.variation import AXES, FAMILY_AXES, banner, draw, normalise, parse_banner, snippets
-from vitae.verify.gates import LAYOUT_GATES
+from vitae.verify.gates import LAYOUT_GATES, make_context
 from vitae.verify.groups import typst_values
 from vitae.verify.variation import check_variation
 
@@ -192,3 +192,16 @@ def test_verify_reads_metadata_from_a_compiled_document(tmp_path: Path) -> None:
     assert [lvl for lvl, _ in check_variation(ok, values)] == [Level.INFO]
     bad = ok.replace("date-place=inline", "date-place=right")
     assert any(lvl is Level.WARN and "date-place" in m for lvl, m in check_variation(bad, values))
+
+
+def test_make_context_reads_axis_metadata_in_the_batched_query(tmp_path: Path) -> None:
+    """The <vitae-axis> values ride the marks query (no extra `typst query` spawn); the other marks stay clean."""
+    for f in ("lib.typ", "icons.typ"):
+        shutil.copy(ROOT / "templates" / f, tmp_path / f)
+    typ = tmp_path / "t.typ"
+    typ.write_text(BANNER + '#import "lib.typ": *\n#entry("Role", "Org", "2020", none, date-place: "inline")\n', encoding="utf-8")
+    ctx = make_context(str(typ), "", "", typ.read_text(encoding="utf-8"), None, root=str(tmp_path))
+    if ctx.axis_values is None:
+        pytest.skip("typst query unavailable")
+    assert {"axis": "date-place", "value": "inline"} in ctx.axis_values
+    assert ctx.mark_notes == ()

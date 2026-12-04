@@ -29,5 +29,6 @@ class VerifyContext:
     detail: list[DetailRow] | None = None
     contact_items: list[object] | None = None   # <vitae-contact> values, read with the marks (None: query unavailable)
     contact_rows: list[object] | None = None    # <vitae-contact-rows> values, same query
+    axis_values: list[object] | None = None     # <vitae-axis> values, same query (variation gate)
     mark_notes: tuple[str, ...] = ()   # what the marks query dropped (malformed lib marks): a WARN, never silent
     bullets: BulletLayout | None = None   # the words and the located bullets (None: no marks, or no word positions)

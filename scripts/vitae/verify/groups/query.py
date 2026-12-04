@@ -20,6 +20,7 @@ class ContactValues(NamedTuple):
     """The <vitae-contact> item values and the <vitae-contact-rows> declarations read with the marks."""
     items: list[object]
     rows: list[object]
+    axes: list[object]   # the <vitae-axis> values ({axis, value}: no `kind`, no `text`), same query
 
 
 # ---------- grouping / date / duplicate-name / forced-break gates ----------
@@ -185,19 +186,22 @@ def _kind_of(v: object) -> object:
 def typst_marks_and_contact(typ: str, selector: str, root: str | None = None) -> tuple[list[Mark] | None, str | None, ContactValues | None]:
     """ONE query for the marks and the contact labels: `selector` selects all of them (Typst `.or`), and the
     values are split by their explicit `kind` since a query drops the label: "contact" is a <vitae-contact> item,
-    "contact-rows" a <vitae-contact-rows> declaration; everything else goes through _check_marks as before
+    "contact-rows" a <vitae-contact-rows> declaration; a value with an `axis` and no `kind` is a <vitae-axis> one
+    (variation gate); everything else goes through _check_marks as before
     (a value with neither kind is never counted as contact). All three are None when the query is unavailable."""
     vals = typst_values(typ, selector, root)
     if vals is None:
         return None, None, None
     rows: list[object] = []
     items: list[object] = []
+    axes: list[object] = []
     rest: list[object] = []
     for v in vals:
         kind = _kind_of(v)
-        (rows if kind == "contact-rows" else items if kind == "contact" else rest).append(v)
+        is_axis = kind is None and is_object_dict(v) and "axis" in v and "text" not in v
+        (rows if kind == "contact-rows" else items if kind == "contact" else axes if is_axis else rest).append(v)
     marks, note = _check_marks(rest)
-    return marks, note, ContactValues(items=items, rows=rows)
+    return marks, note, ContactValues(items=items, rows=rows, axes=axes)
 
 
 def typst_query(typ: str, selector: str, root: str | None = None) -> list[Mark] | None:
