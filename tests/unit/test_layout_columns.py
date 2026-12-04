@@ -430,7 +430,7 @@ def test_no_word_in_any_column_leaves_the_page_reading(tmp_path):
     boxes: list[Box] = [(x, 20.0 + 10 * r, x + 30, 28.0 + 10 * r) for r in range(15) for x in (-200.0, 400.0)]
     assert len(_column_spans(boxes, 400, None)) == 2
     union = [(5, 6)]
-    assert _column_union(str(tmp_path / "p.png"), boxes, union) is union
+    assert _column_union(str(tmp_path / "p.png"), boxes, union, PageFacts()) is union
 
 
 def test_a_crossing_range_past_the_raster_is_cut_to_it():

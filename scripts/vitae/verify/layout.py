@@ -23,6 +23,7 @@ from vitae.verify.fonts import classify_font_fallback, font_sources, requested_f
 from vitae.verify.page import (
     BOUNDARY_RATIO,
     FURNITURE_SCALE,
+    ColumnScan,
     boundary_ink,
     furniture_ink,
     hang_rule_bands,
@@ -243,15 +244,15 @@ def _crosses_gutter(im: Image.Image, band: Band, crossings: Sequence[Crossing], 
     return False
 
 
-def _column_union(path: str, boxes: Sequence[Box] | None, page_union: list[Band], first_page: bool = False,
-                  head_xs: Sequence[float] | None = None) -> list[Band]:
+def _column_union(path: str, boxes: Sequence[Box] | None, page_union: list[Band],
+                  facts: PageFacts) -> list[Band]:
     """The devices of the body column when the page has several, else `page_union`. The body is the WIDEST column (its
     words' extent): a dense sidebar has the most boxes but is no body."""
     if not boxes:
         return page_union
     im = Image.open(path).convert("L")
-    cuts = column_gutters(boxes, head_xs)
-    spans = _column_spans(boxes, im.size[0], head_xs)
+    cuts = column_gutters(boxes, facts.head_xs)
+    spans = _column_spans(boxes, im.size[0], facts.head_xs)
     if len(spans) < 2:
         return page_union
     import statistics
@@ -276,7 +277,8 @@ def _column_union(path: str, boxes: Sequence[Box] | None, page_union: list[Band]
         if med <= 0:
             return page_union
         off = int(scan[0] * 0.02)       # the bands are in the crop's frame (see _boundary_union)
-        out = [b for b in _boundary_union(png, mine, scan, med, BoundaryScan(column=True, first_page=first_page))
+        out = [b for b in _boundary_union(png, mine, scan, med,
+                                          BoundaryScan(column=True, first_page=facts.first_page, titles=facts.title_ys))
                if not _crosses_gutter(im, (b[0] + off, b[1] + off), crossings, paper, boxes)]
     return out if len(out) > len(page_union) else page_union
 
@@ -287,6 +289,7 @@ class BoundaryScan:
     and `first_page` (the page carries the name, so a band at its top is no section credit)."""
     column: bool = False
     first_page: bool = False
+    titles: tuple[float, ...] | None = None  # y (pt) of the page's <vitae-sec> titles; None: the CV has no such marks
 
 
 @dataclass(frozen=True)
@@ -296,6 +299,7 @@ class PageFacts:
     first_page: bool = False
     declared_none: bool = False
     head_xs: tuple[float, ...] | None = None   # x (pt) of the page's head marks (a date gutter is no column); None: unknown
+    title_ys: tuple[float, ...] | None = None   # y (pt) of the page's section titles; None: the CV carries no <vitae-sec> marks
 
 
 def _boundary_union(path: str, boxes: Sequence[Box] | None, scan: tuple[int, list[Band], list[Band]], med: float,
@@ -336,7 +340,7 @@ def _boundary_union(path: str, boxes: Sequence[Box] | None, scan: tuple[int, lis
             union.append(band)
     # A compact mark left of each heading (a gutter bar, a numbered pastille) is under every row floor and is ink at
     # every boundary all the same: found from the heading line, counted once per heading, repeated or not at all.
-    for band in heading_marker_bands(path, boxes, white, med, mode.column):
+    for band in heading_marker_bands(path, boxes, white, med, ColumnScan(mode.titles) if mode.column else None):
         if not any(_overlap(band, u) for u in union):
             union.append(band)
     return union
@@ -369,7 +373,7 @@ def check_whitespace(path: str, boxes: Sequence[Box] | None = None, family: str 
     ratio = top / med
     union = _boundary_union(path, boxes, (h, white, all_ink), med, BoundaryScan(first_page=facts.first_page))
     if len(union) < DEVICE_QUORUM:
-        union = _column_union(path, boxes, union, facts.first_page, facts.head_xs)
+        union = _column_union(path, boxes, union, facts)
 
     if ratio < BOUNDARY_RATIO:
         yield False, (f"section separation: biggest internal gap {top}px is "

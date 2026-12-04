@@ -26,7 +26,9 @@ from vitae.core.base import (
     LOWERED_FILL_FLOOR,
     HeadMark,
     Mark,
+    SecMark,
     is_placed,
+    is_sec_placed,
 )
 from vitae.core.env import preflight, typst_can_query
 from vitae.core.level import Finding, Level
@@ -250,6 +252,14 @@ def _head_xs(heads: Sequence[Mark] | None, page: int) -> tuple[float, ...] | Non
         return None
     placed: list[HeadMark] = [h for h in heads if is_placed(h)]
     return tuple(h["x"] for h in placed if h["page"] == page)
+
+
+def _title_ys(secs: Sequence[Mark] | None, page: int) -> tuple[float, ...] | None:
+    """The y (pt) of the section titles of one page (1-based) from the <vitae-sec> marks; None when the CV has none."""
+    if not secs:
+        return None
+    placed: list[SecMark] = [s for s in secs if is_sec_placed(s)]
+    return tuple(s["y"] for s in placed if s["page"] == page)
 
 
 def lib_text(path: str) -> str:
@@ -572,7 +582,8 @@ def _check_cv(typ: str, target: PageTarget, *, facts: str | None = None, allow_p
                 fail = 1
             for is_fail, msg in check_whitespace(path, boxes=boxes, family=family, degraded=boxes is None,
                                                  facts=PageFacts(first_page=i == 0, declared_none=declared_none,
-                                                                 head_xs=_head_xs(ctx.heads, i + 1))):
+                                                                 head_xs=_head_xs(ctx.heads, i + 1),
+                                                                 title_ys=_title_ys(ctx.secs, i + 1))):
                 label = "FAIL" if is_fail else "INFO" if msg.startswith(WHITESPACE_ONLY_NOTE) else "OK  "
                 print(f"{label}  {msg}")
                 fail = fail or int(is_fail)

@@ -14,6 +14,7 @@ import bisect
 import re
 from collections import Counter
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -309,6 +310,7 @@ MARKER_TIER = 0.8
 MARKER_COVERAGE = 2 / 3
 MARKER_CAP = 120          # more unaccounted marks than this on a page is a pattern or a figure, not a heading system
 MARKER_ROW = 32           # px rows of the word-box index
+MARKER_TITLE_REACH = 1.5  # line heights: a section title's mark (<vitae-sec>) and the top of its heading line differ by at most this
 
 
 def _boundary_gap(band: Band, white: list[Band], ends: list[int], med: float) -> int:
@@ -324,14 +326,26 @@ def _boundary_gap(band: Band, white: list[Band], ends: list[int], med: float) ->
     return out
 
 
+@dataclass(frozen=True)
+class ColumnScan:
+    """The scan is of ONE column of a multi-column page. `titles`: the y (pt, page frame) of the page's section titles,
+    from the CV's own <vitae-sec> marks; None when the CV carries no such marks (hand-built)."""
+    titles: Sequence[float] | None = None
+
+
 def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band], med: float,
-                         column: bool = False) -> list[Band]:
+                         column: ColumnScan | None = None) -> list[Band]:
     """Bands (crop frame, as `fill.bands` reports them) of the marks sitting left of a section heading, repeated.
 
     `column`: the scan is of ONE column of a multi-column page. Its topmost marked heading follows the page header,
     not a section boundary, so its gap is under the top tier without being list decoration: it is exempt from that
     test only when no top-tier heading line precedes it in the column (a mark below a heading that is the highest
-    marked one, a decorative bullet, is judged like every other heading, as on a single-column page)."""
+    marked one, a decorative bullet, is judged like every other heading, as on a single-column page).
+
+    `column.titles`: In a column, a first marked line that is a decorative bullet looks on the raster exactly like a real lead heading, so only a
+    marked line that is the nearest candidate line of a title (within MARKER_TITLE_REACH line heights) is a heading
+    in column mode; the others are decoration, counted nowhere. None: the CV carries no such marks (hand-built), the
+    raster alone decides."""
     if not boxes:
         return []
     im = Image.open(png).convert("L")
@@ -346,6 +360,7 @@ def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band
             index.setdefault(row, []).append(bx)
     ends = [y for _, y in sorted(white)]
     white = sorted(white)
+    lhs: dict[int, int] = {}                           # line key -> its height
     gaps: dict[int, int] = {}                          # line key -> its boundary gap, for the lines that follow one
     found: list[tuple[int, int, int, int, int]] = []   # (x0, y0, x1, y1, line key) px, page frame
     line_tops: list[int] = []                          # tops of the lines already keyed, ascending (boxes arrive in reading order)
@@ -362,6 +377,7 @@ def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band
             key = y0
             line_tops.insert(i, y0)
         gaps[key] = max(gaps.get(key, 0), gap)
+        lhs[key] = max(lhs.get(key, 0), lh)
         fx = int(bx[0] * sc)
         wx0 = max(0, fx - int((MARKER_GAP + 1) * lh))      # one line height of margin: a mark touching the window edge is cut
         if wx0 >= fx - 1:
@@ -387,6 +403,15 @@ def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band
                 found.append((mx0, my0, mx1, my1, key))
     if not found or len(found) > MARKER_CAP:
         return []
+    if column is not None and column.titles is not None:
+        real: set[int] = set()
+        for ty in column.titles:
+            line = min(gaps, key=lambda k: abs(k - ty * sc))     # one title names one line: its nearest candidate
+            if abs(line - ty * sc) <= MARKER_TITLE_REACH * lhs[line]:
+                real.add(line)
+        found = [m for m in found if m[4] in real]
+        if not found:
+            return []
     top = max(gaps.values())
     tier = {k for k, g in gaps.items() if g >= MARKER_TIER * top}
 
@@ -396,7 +421,7 @@ def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band
                 and abs(n[0] - m[0]) <= max(2.0, 0.02 * w))
 
     first = min(n[4] for n in found)
-    lead = first if column and not any(k < first for k in tier) else None   # exempt only when no tier heading precedes it
+    lead = first if column is not None and not any(k < first for k in tier) else None   # exempt only when no tier heading precedes it
     out: list[Band] = []
     for m in found:
         like = [n for n in found if same(m, n)]
