@@ -18,7 +18,7 @@ from vitae.core.base import Band, Box, WordBox
 from vitae.core.env import importable
 from vitae.core.level import Finding, Level
 from vitae.core.pixels import colour_counts, far_in_any_channel, gray_pixels
-from vitae.verify.columns import WIDE_GUTTER_PT, column_gutters
+from vitae.verify.columns import column_gutters
 from vitae.verify.fonts import classify_font_fallback, font_sources, requested_families
 from vitae.verify.page import (
     BOUNDARY_RATIO,
@@ -178,73 +178,91 @@ def check_text_clip(png: str, boxes: Sequence[WordBox] | None) -> list[str]:
 
 # Columns of a multi-column page. A boundary row is white only where ALL columns are blank, so the full-page row scan
 # misses a rule, bar or marker of one column. The columns come from the shared model (verify/columns.py: the gutters of
-# the word boxes, computed once per page, the same one the proximity gate reads). The BODY column (the one with the most
-# words) is then scanned alone, on a copy of the raster with everything outside it painted as paper (same size, so every
-# threshold keeps its absolute meaning). Only the body's own devices count: two devices in a sidebar are no boundary
-# system when every body boundary is bare, and a band with ink in a gutter at its rows (a full-width header rule) belongs
-# to no column, so it is not a device of the body either.
+# the word boxes, computed once per page, the same one the proximity gate reads). The BODY column (the WIDEST one, by its
+# words' extent: a dense sidebar has the most words but is no body) is then scanned alone, on a copy of the raster with
+# everything outside it painted as paper (same size, so every threshold keeps its absolute meaning). Only the body's own
+# devices count: two devices in a sidebar are no boundary system when every body boundary is bare, and a band that runs
+# across a gutter (a full-width header rule, `_crosses_gutter`) belongs to no column, so it is no device of the body.
 COLUMN_MIN_ROWS = 6       # a column needs this many white runs to be judged, as a whole page does
 
 
-def _column_spans(boxes: Sequence[Box], w: int, head_xs: Sequence[float] = ()) -> list[tuple[int, int]]:
+def _column_spans(boxes: Sequence[Box], w: int, head_xs: Sequence[float] | None = None) -> list[tuple[int, int]]:
     """Pixel x-ranges of the page's text columns (one range for a single-column page), cut in the middle of each gutter
-    of the shared model: a narrow gutter (a date column) cuts only with head marks on both sides (`head_xs`)."""
+    of the shared model: a narrow gutter (a date column) cuts only with head marks on both sides (`head_xs`; None:
+    unknown, every gutter cuts)."""
     sc = FURNITURE_SCALE
     edges = [0, *(int((a + b) / 2 * sc) for a, b in column_gutters(boxes, head_xs)), w]
     return list(itertools.pairwise(edges))
 
 
-# A rule through a NARROW gutter is told from a compact mark sitting in it (a numbered pastille left of a heading, a
-# margin-index bar) by running on, unbroken, into both neighbouring columns: the strip tested is the gutter plus this much
-# each side, and it must be inked end to end (text has word spaces, a rule has none).
-NARROW_CROSS_REACH_PT = 30.0
-WIDE_CROSS_INK = 0.9
-NARROW_CROSS_INK = 0.98
-CrossStrip = tuple[int, int, float]     # (x0, x1 px, the share of the strip that must be inked)
+# CROSSING. A band runs across a gutter (a rule or slab over the columns) when ONE pixel row of it is ink without a break
+# from inside the left neighbour's words, through the whole gutter, into the right neighbour's words: CROSS_REACH_PT into
+# each, or that neighbour's whole word extent when it is narrower (less CROSS_EDGE_PT: a rule drawn to the text edge stops
+# a hair inside the word boxes), never past the raster. One row, because a rule is a few rows tall and every row of it is
+# unbroken, while the rows of a text line each have letter and word spaces (the union of a line's rows has none). Into
+# both neighbours' words, because a mark sitting in the gutter (a numbered pastille, a margin-index bar) or a sidebar's
+# tinted slab that stops at the gutter's edge reaches at most one of them. Ink is further than RULE_CONTRAST from the
+# paper, either way (the test that found the band). A row through a word box in the range is text (anti-aliased bold
+# glyphs can run unbroken for a word), never a rule: a rule over a word would strike it out. Wide and narrow gutters alike.
+CROSS_REACH_PT = 30.0
+CROSS_EDGE_PT = 2.0
+Crossing = tuple[int, int]      # the pixel x-range a crossing row is ink over, end to end (both ends included)
 
 
-def _gutter_strips(boxes: Sequence[Box], head_xs: Sequence[float]) -> list[CrossStrip]:
-    """The strips `_crosses_gutter` tests: a wide gutter as is, a narrow one widened into its neighbours."""
+def _crossings(cols: Sequence[tuple[int, int, Sequence[Box]]], cuts: Sequence[tuple[float, float]], w: int) -> list[Crossing]:
+    """The pixel x-range each gutter's crossing row must be ink over: gutter `cuts[i]` lies between `cols[i]` and
+    `cols[i + 1]` ((x0 px, x1 px, the words)); the range is clamped to those words and to the raster's `w`."""
     sc = FURNITURE_SCALE
-    out: list[CrossStrip] = []
-    for a, z in column_gutters(boxes, head_xs):
-        wide = z - a >= WIDE_GUTTER_PT
-        pad = 0.0 if wide else NARROW_CROSS_REACH_PT
-        out.append((int((a - pad) * sc), int((z + pad) * sc) + 1, WIDE_CROSS_INK if wide else NARROW_CROSS_INK))
+    reach, edge = CROSS_REACH_PT * sc, CROSS_EDGE_PT * sc
+    out: list[Crossing] = []
+    for (_, _, left), (_, _, right), (a, z) in zip(cols[:-1], cols[1:], cuts, strict=True):
+        ga, gz = a * sc, z * sc
+        xl = max(ga - reach, min(b[0] for b in left) * sc + edge) if left else ga - reach
+        xr = min(gz + reach, max(b[2] for b in right) * sc - edge) if right else gz + reach
+        out.append((max(0, int(min(ga, xl))), min(w - 1, int(max(gz, xr)))))
     return out
 
 
-def _crosses_gutter(im: Image.Image, band: Band, strips: list[CrossStrip], paper: int) -> bool:
-    """True when a gutter strip is inked across its width at the rows of `band`: a rule or slab running across the
-    columns. A marker bar left of a body heading only touches the gutter's edge and does not count. Ink is any pixel
-    further than RULE_CONTRAST from the paper, darker or lighter (the same test that found the band)."""
-    for x0, x1, share in strips:
-        rows = im.crop((x0, band[0], x1, band[1] + 1))
-        w, h = rows.size
-        if w and h:
-            px = rows.tobytes()
-            inked = sum(1 for x in range(w) if any(abs(px[y * w + x] - paper) > measure_fill.RULE_CONTRAST for y in range(h)))
-            if inked >= share * w:
+def _crosses_gutter(im: Image.Image, band: Band, crossings: Sequence[Crossing], paper: int,
+                    words: Sequence[Box] = ()) -> bool:
+    """True when one row of `band` (image rows, both ends included) is ink end to end over a crossing range: a rule or
+    slab running across the columns (see CROSSING). Only the raster is read: a range past its edge is cut to it."""
+    w, h = im.size
+    sc = FURNITURE_SCALE
+    for start, end in crossings:
+        x0, x1 = max(0, start), min(w - 1, end)
+        if x1 < x0:
+            continue
+        lines = [(b[1] * sc, b[3] * sc) for b in words if b[0] * sc <= x1 and b[2] * sc >= x0]
+        for y in range(max(0, band[0]), min(h - 1, band[1]) + 1):
+            if any(lo <= y <= hi for lo, hi in lines):
+                continue
+            row = im.crop((x0, y, x1 + 1, y + 1)).tobytes()
+            if all(abs(p - paper) > measure_fill.RULE_CONTRAST for p in row):
                 return True
     return False
 
 
 def _column_union(path: str, boxes: Sequence[Box] | None, page_union: list[Band], first_page: bool = False,
-                  head_xs: Sequence[float] = ()) -> list[Band]:
+                  head_xs: Sequence[float] | None = None) -> list[Band]:
     """The devices of the body column when the page has several, else `page_union`. The body is the WIDEST column (its
     words' extent): a dense sidebar has the most boxes but is no body."""
     if not boxes:
         return page_union
     im = Image.open(path).convert("L")
+    cuts = column_gutters(boxes, head_xs)
     spans = _column_spans(boxes, im.size[0], head_xs)
     if len(spans) < 2:
         return page_union
     import statistics
     paper = max(range(256), key=im.histogram().__getitem__)
     sc = FURNITURE_SCALE
-    strips = _gutter_strips(boxes, head_xs)
     cols = [(x0, x1, [bx for bx in boxes if x0 <= (bx[0] + bx[2]) / 2 * sc < x1]) for x0, x1 in spans]
-    x0, x1, mine = max((c for c in cols if c[2]), key=lambda c: max(b[2] for b in c[2]) - min(b[0] for b in c[2]), default=cols[0])
+    bodies = [c for c in cols if c[2]]
+    if not bodies:                      # no word falls in any column (boxes off the raster): nothing to scan
+        return page_union
+    x0, x1, mine = max(bodies, key=lambda c: max(b[2] for b in c[2]) - min(b[0] for b in c[2]))
+    crossings = _crossings(cols, cuts, im.size[0])
     col = Image.new("L", im.size, paper)
     col.paste(im.crop((x0, 0, x1, im.size[1])), (x0, 0))
     with tempfile.TemporaryDirectory() as tmp:
@@ -258,19 +276,17 @@ def _column_union(path: str, boxes: Sequence[Box] | None, page_union: list[Band]
         if med <= 0:
             return page_union
         off = int(scan[0] * 0.02)       # the bands are in the crop's frame (see _boundary_union)
-        out = [b for b in _boundary_union(png, mine, scan, med, BoundaryScan(column=True, first_page=first_page,
-                                                                            span=(int(min(b[0] for b in mine) * sc), int(max(b[2] for b in mine) * sc))))
-               if not _crosses_gutter(im, (b[0] + off, b[1] + off), strips, paper)]
+        out = [b for b in _boundary_union(png, mine, scan, med, BoundaryScan(column=True, first_page=first_page))
+               if not _crosses_gutter(im, (b[0] + off, b[1] + off), crossings, paper, boxes)]
     return out if len(out) > len(page_union) else page_union
 
 
 @dataclass(frozen=True)
 class BoundaryScan:
     """What a boundary scan knows about the raster besides its pixels: `column` (it is one column of a multi-column page)
-    and `first_page` (the page carries the name, so a band at its top is no section credit); `span`: the pixel x-range of that column's words."""
+    and `first_page` (the page carries the name, so a band at its top is no section credit)."""
     column: bool = False
     first_page: bool = False
-    span: tuple[int, int] | None = None     # the pixel extent of the column's words (its width scales the inline-rule floor)
 
 
 @dataclass(frozen=True)
@@ -279,7 +295,7 @@ class PageFacts:
     `boundary: none` (whitespace is the separator on purpose)."""
     first_page: bool = False
     declared_none: bool = False
-    head_xs: tuple[float, ...] = ()       # x (pt) of the page's head marks: they tell a date gutter from a column
+    head_xs: tuple[float, ...] | None = None   # x (pt) of the page's head marks (a date gutter is no column); None: unknown
 
 
 def _boundary_union(path: str, boxes: Sequence[Box] | None, scan: tuple[int, list[Band], list[Band]], med: float,
@@ -311,7 +327,7 @@ def _boundary_union(path: str, boxes: Sequence[Box] | None, scan: tuple[int, lis
             union.append(band)
     # An inline heading rule (heading text, then a rule to the right margin on the same line) is a boundary device
     # no white-run or proximity test can place: found from the heading line (page.inline_rule_bands).
-    for band in inline_rule_bands(path, boxes, (all_ink, white), med, mode.span):
+    for band in inline_rule_bands(path, boxes, (all_ink, white), med, mode.column):
         if not any(_overlap(band, u) for u in union):
             union.append(band)
     # A short rule under a hanging title shares its rows with the body beside it: found from the title (page.hang_rule_bands).
