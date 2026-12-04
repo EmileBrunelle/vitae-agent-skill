@@ -100,7 +100,7 @@ def _parsed(argv: list[str]) -> tuple[str, argparse.Namespace | None]:
     from vitae.verify import cli
     try:
         with redirect_stderr(io.StringIO()):
-            ns, mode = cli._parse(argv)
+            ns, mode = cli.parse_args(argv)
     except SystemExit:
         return "", None
     return mode, ns
