@@ -25,6 +25,7 @@ from vitae.core.base import (
 from vitae.core.env import pdf_backend
 from vitae.core.level import Finding, Level
 from vitae.verify.bounds import density_guard, page_at
+from vitae.verify.columns import column_starts
 from vitae.verify.groups.ink import page_ink_gap
 from vitae.verify.groups.query import LineSet, PageIndex, gnorm, typst_query
 from vitae.verify.pdf import boxes_unavailable, word_boxes
@@ -35,18 +36,6 @@ _COLUMN_DX = 60.0
 _COLUMN_BAND = 30.0
 # slack at a column edge: a head mark's x and its word's x in the PDF differ by rounding (the word can start left of the mark)
 _EDGE = 2.0
-
-
-def column_starts(xs: list[float]) -> list[float]:
-    """The left edges of the columns the head x's make: x's within _COLUMN_DX of each other are one column (its
-    leftmost x is the edge)."""
-    out: list[float] = []
-    last: float | None = None
-    for x in sorted(xs):
-        if last is None or x - last > _COLUMN_DX:
-            out.append(x)
-        last = x
-    return out
 
 
 def column_of(starts: list[float], x: float) -> float | None:
@@ -222,9 +211,9 @@ def _measure_head(h: HeadMark, page_marks: list[KMark], idx: PageIndex | None,
 
 
 def _section_rows(heads: list[HeadMark], secs: list[SecMark], pages: list[PageIndex],
-                  gap_fn: GapFn) -> tuple[list[SecMeasure], int]:
+                  gap_fn: GapFn, page_starts: dict[int, list[float]]) -> tuple[list[SecMeasure], int]:
     """(rows, skipped): previous block's last line -> title (bar) vs title -> first line; `skipped` counts the titles
-    whose page or text could not be located."""
+    whose page or text could not be located. `page_starts`: each page's column edges (the shared column model)."""
     rows: list[SecMeasure] = []
     skipped = 0
     xs: dict[int, list[float]] = {}
@@ -242,7 +231,7 @@ def _section_rows(heads: list[HeadMark], secs: list[SecMark], pages: list[PageIn
             continue
         located.append((sc, idx, srun))
     # where each page's other columns start: the heads' x and the located titles' x
-    starts: dict[int, list[float]] = {pg: list(v) for pg, v in xs.items()}
+    starts: dict[int, list[float]] = {pg: [*page_starts.get(pg, []), *v] for pg, v in xs.items()}
     for sc, _, srun in located:
         starts[sc["page"]].append(min(w[0] for w in srun))
     for sc, idx, srun in located:
@@ -251,7 +240,7 @@ def _section_rows(heads: list[HeadMark], secs: list[SecMark], pages: list[PageIn
         tx = min(w[0] for w in srun)
         # a right-hand column needs evidence: a column of heads whose edge is at or left of this title's x (within a
         # marker bar's width). Centred titles of equal width, or an indented title, are in the body column's band
-        col = column_of(column_starts(xs[pg]), tx)
+        col = column_of(page_starts[pg], tx)
         if tx < bx - 5:
             continue                       # a rail title beside the body
         # the title's own column ends where the next column starts (a sidebar to the right): a line of that column at
@@ -296,15 +285,18 @@ def measure_groups(heads: list[Mark], secs: list[Mark], pages_words: list[list[W
     by_page: dict[int, list[KMark]] = {}
     for m in marks:
         by_page.setdefault(m.page, []).append(m)
-    col_starts = {pg: column_starts([m.x for m in ms if m.k == "h" and m.x is not None]) for pg, ms in by_page.items()}
     # one index per page, built once for every head and title on it
     pages = [PageIndex(words) for words in pages_words]
+    # the columns of each page: the shared model (word-box gutters, else the head marks' x)
+    col_starts = {pg: column_starts([w[:4] for w in page_at(pages_words, pg) or []],
+                                    [m.x for m in ms if m.k == "h" and m.x is not None])
+                  for pg, ms in by_page.items()}
     for h in sorted(placed, key=lambda h: (h["page"], h["y"])):
         row, skip = _measure_head(h, by_page[h["page"]], page_at(pages, h["page"]), gap_fn, col_starts[h["page"]])
         skipped += skip
         if row is not None:
             rows.append(row)
-    sec_rows, sec_skipped = _section_rows(placed, placed_secs, pages, gap_fn)
+    sec_rows, sec_skipped = _section_rows(placed, placed_secs, pages, gap_fn, col_starts)
     rows.extend(sec_rows)
     return rows, skipped + sec_skipped
 
