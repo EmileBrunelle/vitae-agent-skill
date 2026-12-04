@@ -85,12 +85,58 @@ def test_skills_table_without_labels_keeps_item_order(tmp_path: Path) -> None:
     order(lines, "a1", "b2", "c3", "d4", "e5")
 
 
-def test_skills_table_with_seven_groups(tmp_path: Path) -> None:
-    groups = ", ".join(f'("G{i}", ("g{i}x", "g{i}y"))' for i in range(7))
-    lines, _ = render(tmp_path, f"#skills(({groups}), form: \"table\")")
-    # 3 columns hold 3, 2 and 2 groups; each column is read whole, a label before its items
-    seq = [f"G{i}" if k == 0 else f"g{i}{'xy'[k - 1]}" for i in range(7) for k in range(3)]
-    order(lines, *seq)
+def _extractions(tmp_path: Path) -> dict[str, str]:
+    """The text of cv.pdf (last `render`) read by every extractor available, whitespace-collapsed."""
+    pdf = tmp_path / "cv.pdf"
+    out = {m: " ".join(subprocess.run(["pdftotext", *flag, str(pdf), "-"], check=True, capture_output=True,
+                                      text=True).stdout.split())
+           for m, flag in (("pdftotext", []), ("pdftotext -layout", ["-layout"]))}
+    try:
+        from pypdf import PdfReader
+    except ImportError:   # optional extractor
+        return out
+    out["pypdf"] = " ".join(" ".join(pg.extract_text() or "" for pg in PdfReader(pdf).pages).split())
+    return out
+
+
+def test_skills_table_is_one_group_per_row_for_every_extractor(tmp_path: Path) -> None:
+    """Five groups: each label is immediately followed by its own items, whatever the extractor."""
+    groups = [(f"Lab{i}", [f"it{i}a", f"it{i}b", f"it{i}c"]) for i in range(5)]
+    src = ", ".join(f'("{g}", ({", ".join(chr(34) + x + chr(34) for x in it)}))' for g, it in groups)
+    render(tmp_path, f'#skills(({src}), form: "table")')
+    for name, text in _extractions(tmp_path).items():
+        expected = " ".join(f"{g} {' '.join(it)}" for g, it in groups)
+        assert expected in text, f"{name}: {text!r}"
+
+
+def test_skills_table_long_group_wraps_without_mixing_groups(tmp_path: Path) -> None:
+    long = ", ".join(f'"item{i}word"' for i in range(40))
+    render(tmp_path, f'#skills((("Big", ({long})), ("Next", ("n1", "n2"))), form: "table")')
+    for name, text in _extractions(tmp_path).items():
+        assert re.search(r"Big( item\d+word)+ Next n1 n2", text), f"{name}: {text!r}"
+
+
+def test_skills_table_unlabelled_keeps_group_order(tmp_path: Path) -> None:
+    render(tmp_path, '#skills(((none, ("a1", "b2")), (none, ("c3", "d4"))), form: "table")')
+    for name, text in _extractions(tmp_path).items():
+        assert "a1 b2 c3 d4" in text, f"{name}: {text!r}"
+
+
+def test_a_lone_string_is_one_item_not_its_characters(tmp_path: Path) -> None:
+    for form in ("grid", "run", "table", "inline-label", "list", "marked-grid"):
+        lines, _ = render(tmp_path, f'#skills((("L", "Python"), ("M", [Rust])), form: "{form}")')
+        text = " ".join(lines)
+        assert "Python" in text and "Rust" in text, (form, lines)
+
+
+def test_a_language_given_as_a_bare_string_is_a_name_without_level(tmp_path: Path) -> None:
+    for form in ("inline", "lines", "table"):
+        lines, _ = render(tmp_path, f'#languages(("English", ("French", "B2")), form: "{form}")')
+        text = " ".join(lines)
+        assert "English" in text and "(n)" not in text and "E (" not in text, (form, lines)
+        assert "French" in text and "B2" in text
+    lines, _ = render(tmp_path, '#languages("English")')
+    assert lines == ["English"]
 
 
 def test_skills_run_separates_every_item_with_a_dot_and_drops_labels(tmp_path: Path) -> None:
@@ -156,8 +202,7 @@ def test_empty_inputs_render_nothing_and_do_not_fail(tmp_path: Path) -> None:
 def test_one_group_only(tmp_path: Path) -> None:
     for form in ("grid", "table", "inline-label"):
         lines, _ = render(tmp_path, f'#skills((("Seul", ("x1", "x2")),), form: "{form}")')
-        order(lines, "Seul", "x1", "x2") if form == "table" else order(lines, "Seul")
-        assert "x2" in " ".join(lines)
+        order(lines, "Seul", "x1", "x2")
 
 
 def test_unknown_form_is_refused(tmp_path: Path) -> None:

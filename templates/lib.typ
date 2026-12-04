@@ -1232,14 +1232,18 @@
   let m = list.marker
   if type(m) == array { m.first() } else if type(m) == function { m(0) } else { m }
 }
+// Input normalisation, once at entry: a lone string/content is ONE item (not iterated per character), a language
+// given as a bare string is a name without level. Chosen over asserting because a one-item string is unambiguous and
+// the CV author's intent is clear; anything else (a dictionary, a number) still fails loudly in the helpers.
+#let _as-items(x) = if type(x) == array { x } else { (x,) }
+#let _as-pair(p) = if type(p) == array { p } else { (p, none) }
 #let _join-items(items, sep) = {
-  let items = if type(items) == array { items } else { (items,) }
   items.map(i => box[#i]).join(sep)
 }
 #let _skills-forms = ("grid", "run", "table", "inline-label", "list", "marked-grid")
 #let skills(groups, form: "grid") = {
   assert(form in _skills-forms, message: "skills form must be one of " + _skills-forms.join(", "))
-  let groups = groups.filter(g => g.at(1).len() > 0)
+  let groups = _as-items(groups).map(g => (g.at(0), _as-items(g.at(1)))).filter(g => g.at(1).len() > 0)
   let has-labels = groups.any(g => g.at(0) != none)
   let body = if groups.len() == 0 { none }
   else if form == "grid" {
@@ -1259,18 +1263,18 @@
   } else if form == "list" {
     for g in groups { for i in g.at(1) { par(i) } }
   } else if form == "table" {
-    // 3 equal columns, filled column by column in reading order; with labels a column holds whole groups, each
-    // starting with its small bold label; without, the items are spread over the columns.
-    let units = if has-labels { groups.map(g => (label: g.at(0), items: g.at(1))) }
-      else { groups.map(g => g.at(1)).flatten().map(i => (label: none, items: (i,))) }
-    let per = calc.ceil(units.len() / 3)
-    let cols = range(3).map(c => units.slice(calc.min(c * per, units.len()), calc.min((c + 1) * per, units.len())))
-    // pdftotext joins the lines of columns that share baselines (all the labels, then all the first items): column
-    // k is moved down k pt (2 pt at most, a move leaves the layout alone) so each column is read whole, in order.
-    grid(columns: (1fr, 1fr, 1fr), column-gutter: 1em,
-      ..cols.enumerate().map(((k, col)) => move(dy: k * 1pt, stack(spacing: 0.5em, ..col.map(u =>
-        (if u.label != none { (par(text(size: 0.85em, strong(u.label))),) } else { () })
-          + u.items.map(i => par(i))).flatten()))))
+    // one group per row, never two groups side by side: a label cell of fixed width, then the items on the same
+    // baseline (wrapping under themselves). Every extractor (pdftotext plain or -layout, vertical-overlap clustering)
+    // therefore reads "Label items" in order. Unlabelled groups are plain item rows.
+    context {
+      let w = if has-labels {
+        calc.max(..groups.map(g => if g.at(0) == none { 0pt } else { measure(text(size: 0.85em, strong(g.at(0)))).width })) + 1em.to-absolute()
+      } else { 0pt }
+      for g in groups {
+        par(hanging-indent: w,
+          [#if g.at(0) != none { box(width: w, text(size: 0.85em, strong(g.at(0)))) } else { box(width: w) }#_join-items(g.at(1), h(0.9em))])
+      }
+    }
   } else {   // marked-grid: row-wise cells (marker + item)
     let items = groups.map(g => g.at(1)).flatten()
     for r in items.chunks(3) {
@@ -1285,6 +1289,7 @@
 #let _languages-forms = ("inline", "lines", "table", "in-skills")
 #let languages(pairs, form: "inline", label: none) = {
   assert(form in _languages-forms, message: "languages form must be one of " + _languages-forms.join(", "))
+  let pairs = if type(pairs) == array { pairs.map(_as-pair) } else { (_as-pair(pairs),) }
   if form == "in-skills" {
     let items = pairs.map(_lang-item)
     // the axis note rides on the first item (no visible content); nothing to carry it when there is no language
