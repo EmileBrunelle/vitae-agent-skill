@@ -11,6 +11,7 @@ import re
 import shlex
 import sys
 import tempfile
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,6 +24,9 @@ from vitae.core.base import (
     LEADING_FAMILY_RATIO_WARN,
     LEADING_WARN,
     LOWERED_FILL_FLOOR,
+    HeadMark,
+    Mark,
+    is_placed,
 )
 from vitae.core.env import preflight, typst_can_query
 from vitae.core.level import Finding, Level
@@ -237,6 +241,12 @@ def check_all(directory: str, allow_placeholders: bool = False, rebuild: bool = 
                   f"PASS — {len(typs)} deliverable(s), "
                   f"all siblings checked together"))
     return fail
+
+
+def _head_xs(heads: Sequence[Mark] | None, page: int) -> tuple[float, ...]:
+    """The x (pt) of the placed head marks of one page (1-based): what the shared column model reads (verify/columns.py)."""
+    placed: list[HeadMark] = [h for h in heads or [] if is_placed(h)]
+    return tuple(h["x"] for h in placed if h["page"] == page)
 
 
 def lib_text(path: str) -> str:
@@ -558,7 +568,8 @@ def _check_cv(typ: str, target: PageTarget, *, facts: str | None = None, allow_p
                 print("FAIL  " + msg)
                 fail = 1
             for is_fail, msg in check_whitespace(path, boxes=boxes, family=family, degraded=boxes is None,
-                                                 facts=PageFacts(first_page=i == 0, declared_none=declared_none)):
+                                                 facts=PageFacts(first_page=i == 0, declared_none=declared_none,
+                                                                 head_xs=_head_xs(ctx.heads, i + 1))):
                 label = "FAIL" if is_fail else "INFO" if msg.startswith(WHITESPACE_ONLY_NOTE) else "OK  "
                 print(f"{label}  {msg}")
                 fail = fail or int(is_fail)

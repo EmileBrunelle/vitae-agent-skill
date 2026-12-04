@@ -198,14 +198,18 @@ def near_boundary(band: Band, white: list[Band], med: float) -> bool:
 # line has no tall white run above it, so a link underline or a body-text row never qualifies.
 INLINE_RULE_MIN = 0.10
 # Scanned as ONE column of a multi-column page, the rule beside a heading is fixed-size and a column is narrow: the page-wide
-# 10 % is out of reach for it (quiet-luxury's 33 pt rule in a sidebar layout is 5.5 % of the page). Every other condition holds.
-INLINE_COLUMN_MIN = 0.05
+# 10 % is out of reach for it. The floor is a share of the COLUMN's width (the extent of its words), not of the page, so it
+# follows the column: quiet-luxury's 33 pt heading rule is 8.5 % of its 511 px body column and 5.6 % of the page, a
+# 5 %-of-the-page floor treated a 150 pt sidebar and a 500 pt body alike. Never under INLINE_COLUMN_FLOOR of the page (a
+# tick). Every other condition holds.
+INLINE_COLUMN_SHARE = 0.08
+INLINE_COLUMN_FLOOR = 0.03
 
 
 def inline_rule_bands(png: str, boxes: Sequence[Box] | None, bands: tuple[list[Band], list[Band]], med: float,
-                      column: bool = False) -> list[Band]:
+                      column: tuple[int, int] | None = None) -> list[Band]:
     """The ink bands (crop frame, as `fill.bands` reports them) that are an inline heading rule at a boundary.
-    `bands`: (the ink bands, the white runs); `column`: `png` is one column of a multi-column page."""
+    `bands`: (the ink bands, the white runs); `column`: the pixel x-range when `png` is one column of a multi-column page."""
     ink, white = bands
     if not boxes or not ink:
         return []
@@ -224,7 +228,8 @@ def inline_rule_bands(png: str, boxes: Sequence[Box] | None, bands: tuple[list[B
             continue
         rs, re_ = max(runs, key=lambda r: r[1] - r[0])
         rs, re_ = rs + x0, re_ + x0
-        if re_ - rs < (INLINE_COLUMN_MIN if column else INLINE_RULE_MIN) * w:
+        if re_ - rs < (max(INLINE_COLUMN_SHARE * (column[1] - column[0]), INLINE_COLUMN_FLOOR * w) if column
+                       else INLINE_RULE_MIN * w):
             continue
         line = [bx for bx in boxes if bx[1] * sc <= ym <= bx[3] * sc]
         pad = FURNITURE_PAD * sc

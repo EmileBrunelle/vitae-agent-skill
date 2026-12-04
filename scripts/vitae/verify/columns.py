@@ -72,13 +72,18 @@ def head_starts(xs: Sequence[float]) -> list[float]:
     return out
 
 
+def column_gutters(boxes: Sequence[Box], head_xs: Sequence[float]) -> list[tuple[float, float]]:
+    """The gutters that cut a page into columns. A WIDE gutter always cuts (a sidebar needs no head to be a column). A
+    NARROW one (a date gutter, a title hang, a margin index) cuts only with head marks on both sides: an entry's date
+    column is part of the entry, not a text flow of its own."""
+    return [g for g in gutters(boxes) if g[1] - g[0] >= WIDE_GUTTER_PT
+            or (any(x < g[0] for x in head_xs) and any(x >= g[1] - _EDGE for x in head_xs))]
+
+
 def column_starts(boxes: Sequence[Box], head_xs: Sequence[float]) -> list[float]:
-    """The left edge (pt) of each column of a page: from the gutters of its word boxes, else from its head marks' x.
-    A WIDE gutter always cuts (a sidebar needs no head to be a column). A NARROW one (a date gutter, a title hang) cuts
-    only with head marks on both sides: an entry's date column is part of the entry, not a text flow of its own.
-    A box that starts inside a gutter or before it (the full-width name line) is no column's first word."""
-    found = [g for g in gutters(boxes) if g[1] - g[0] >= WIDE_GUTTER_PT
-             or (any(x < g[0] for x in head_xs) and any(x >= g[1] - _EDGE for x in head_xs))]
+    """The left edge (pt) of each column of a page: from the gutters of its word boxes (`column_gutters`), else from its
+    head marks' x. A box that starts inside a gutter or before it (the full-width name line) is no column's first word."""
+    found = column_gutters(boxes, head_xs)
     if not found:
         return head_starts(head_xs)
     out: list[float] = []
