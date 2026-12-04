@@ -27,7 +27,6 @@ CASES = [("boundary", b) for b in BOUNDARIES] + [("date-place", "gutter")]
 # Findings of the first run (gates NOT loosened): these combinations FAIL a mechanical gate. strict xfail: the day one is
 # fixed (or a gate changes) the test says so and the entry goes.
 KNOWN = {
-    ("margin-index", "boundary", "rule-below"): "boundaries carry no ink: 1 rule at a section boundary, need 2 (rule-below under the hanging heading)",
 }
 
 

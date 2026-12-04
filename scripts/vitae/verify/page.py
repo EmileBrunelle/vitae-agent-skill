@@ -223,6 +223,51 @@ def inline_rule_bands(png: str, boxes: Sequence[Box] | None, ink: list[Band], wh
     return out
 
 
+# A RULE UNDER A HANGING TITLE (hang families: the section title sits in the left margin, its body beside it) is a short
+# rule in the title column only. The body text beside it fills the same rows, so no white run touches the rule and
+# `boundary_ink` sees no gap around it: found from the title instead. The ink band is at least HANG_RULE_MIN of the page
+# wide, no word box is on its row, the title line(s) sit just above it (within HANG_RULE_REACH median gaps) over the same
+# columns, the rule starts at the title's left edge and runs PAST the end of the title text (an underline ends with its
+# words), and the title's top is at a boundary (a tall white run above it).
+HANG_RULE_MIN = 0.05
+HANG_RULE_REACH = 3.0
+
+
+def hang_rule_bands(png: str, boxes: Sequence[Box] | None, ink: list[Band], white: list[Band],
+                    med: float) -> list[Band]:
+    """The `ink` bands (crop frame) that are a rule under a hanging section title at a boundary."""
+    if not boxes or not ink:
+        return []
+    im = Image.open(png).convert("L")
+    w, h = im.size
+    x0, x1 = int(w * .06), int(w * .94)
+    off = int(h * 0.02)
+    paper = max(range(256), key=im.crop((x0, off, x1, int(h * .97))).histogram().__getitem__)
+    sc = FURNITURE_SCALE
+    pad = FURNITURE_PAD * sc
+    out: list[Band] = []
+    for a, b in ink:
+        ym = off + (a + b) // 2
+        row = im.crop((x0, ym, x1, ym + 1)).point(threshold_lut(paper - 20)).tobytes()
+        runs = [m.span() for m in re.finditer(rb"\xff+", row)]
+        if not runs:
+            continue
+        rs, re_ = max(runs, key=lambda r: r[1] - r[0])
+        rs, re_ = rs + x0, re_ + x0
+        if re_ - rs < HANG_RULE_MIN * w:
+            continue
+        cols = [bx for bx in boxes if bx[0] * sc < re_ and bx[2] * sc > rs]
+        if any(bx[1] * sc <= ym <= bx[3] * sc for bx in cols):
+            continue
+        title = [bx for bx in cols if ym - HANG_RULE_REACH * med <= bx[3] * sc <= ym]
+        if not title or min(bx[0] for bx in title) * sc < rs - pad or max(bx[2] for bx in title) * sc > re_ - pad:
+            continue
+        top = int(min(bx[1] for bx in title) * sc) - off
+        if near_boundary((top, top), white, med):
+            out.append((a, b))
+    return out
+
+
 # A HEADING MARKER is a compact non-text mark (a solid bar in the gutter, a filled numbered pastille, a square) typeset
 # immediately LEFT of a section heading's first glyph, on the heading's own line. No row scan can see it: it is far
 # narrower than RULE_FLOOR and FURNITURE_FLOOR (a 3.5pt bar is ~0.6% of the page width), yet repeated at every section
