@@ -46,8 +46,8 @@ def check_variation(src: str, axis_values: list[object] | None = None) -> list[F
     picks = parse_banner(src)
     if picks is None:
         return [(Level.INFO, "no VARIATION banner (run `vary` so different candidates do not share defaults)")]
-    if picks.get("v") != "2":
-        return [(Level.INFO, "VARIATION banner is v1: re-run vary.py (v2)")]
+    if picks.get("v") not in ("2", "3"):
+        return [(Level.INFO, "VARIATION banner is v1: re-run vary.py (v3)")]
     family = banner_from_text(src)
     out: list[Finding] = [(Level.INFO, "VARIATION: " + " ".join(f"{k}={v}" for k, v in picks.items()))]
     if axis_values is None:

@@ -1,0 +1,114 @@
+"""The Typst a vary v3 pick turns into: one lib.typ call per drawn axis (never code copied from another family), so every
+pick goes through lib's own `entry`, `section`, `list-marker`, `skills`, `languages`, `page-frame` and verify measures it.
+
+`lib_code` is the code alone (compiled by the tests); `snippets` adds where to put each line."""
+from __future__ import annotations
+
+import math
+from collections.abc import Sequence
+
+from vitae.palette import DUOTONE
+
+# date gutter sizing (entry(date-place: "gutter")): the date text is set at about 9 pt bold; a bold glyph is about
+# 0.62 em wide on average and the widest words ("September", "septiembre") are mostly wide letters, so a word of n
+# characters needs 0.62 * 9 * n pt; the gutter adds a small right/left breathing room. A date wraps BETWEEN words, never
+# inside one, so the longest WORD sets the width.
+DATE_PT = 9.0
+GLYPH_EM = 0.62
+GUTTER_PAD_PT = 6.0
+GUTTER_MIN_CM = 2.6    # lib's own gutter-width default
+GUTTER_MAX_CM = 5.0
+ASSUMED_LONGEST_WORD = 12   # no CV text given: "aujourd'hui" is 11, "septiembre" 10; one more of margin
+PT_PER_CM = 72.0 / 2.54
+
+
+def longest_word(dates: Sequence[str]) -> int:
+    """Characters in the longest whitespace-separated word of the date strings (0 for none)."""
+    return max((len(w) for d in dates for w in d.split()), default=0)
+
+
+def gutter_width_cm(dates: Sequence[str]) -> float:
+    """The `gutter-width` (cm, to 0.1) that holds the longest word of `dates` on one line, within [2.6, 5.0]. No date
+    word given: sized for ASSUMED_LONGEST_WORD characters."""
+    n = longest_word(dates) or ASSUMED_LONGEST_WORD
+    cm = (n * GLYPH_EM * DATE_PT + GUTTER_PAD_PT) / PT_PER_CM
+    return min(GUTTER_MAX_CM, max(GUTTER_MIN_CM, math.ceil(cm * 10) / 10))
+
+
+def _blocks(picks: dict[str, str]) -> dict[str, str]:
+    """skills-form and languages-form: the body blocks (in-skills folds the languages into the skills call)."""
+    out: dict[str, str] = {}
+    folded = picks.get("languages-form") == "in-skills"
+    if "languages-form" in picks:
+        out["languages-form"] = ("// languages-form=in-skills: the languages ride in the skills block (skills-form)"
+                                 if folded else f'#languages(pairs, form: "{picks["languages-form"]}")')
+    if "skills-form" in picks:
+        groups = '(..groups, languages(pairs, form: "in-skills", label: "Languages"))' if folded else "groups"
+        out["skills-form"] = f'#skills({groups}, form: "{picks["skills-form"]}")'
+    return out
+
+
+def _page(picks: dict[str, str]) -> dict[str, str]:
+    """layout and margins: page-frame reports both when a layout was drawn, else `margins-axis` reports the margins."""
+    out: dict[str, str] = {}
+    framed = "layout" in picks
+    if framed:
+        margins = f', margins: "{picks["margins"]}"' if "margins" in picks else ""
+        out["layout"] = f'#page-frame(layout: "{picks["layout"]}", head: head, side: side, main: main{margins})'
+    if "margins" in picks:
+        kind = picks["margins"]
+        out["margins"] = (f'#set page(margin: page-margins("{kind}"))' if framed
+                          else f'#set page(margin: page-margins("{kind}")); #margins-axis("{kind}")')
+    return out
+
+
+def lib_code(picks: dict[str, str], family: str | None = None, dates: Sequence[str] = ()) -> dict[str, str]:
+    """axis -> the Typst line that applies its pick, for every drawn axis of `picks`. On a duotone family the dates (and
+    markers) belong to hue B: the `name-dates` accent role takes `accent2`, every other role `accent`."""
+    out: dict[str, str] = {}
+    if "accent-role" in picks:
+        role = picks["accent-role"]
+        hue = "accent2" if family in DUOTONE and role == "name-dates" else "accent"
+        out["accent-role"] = f'#set-accent-role("{role}", accent: {hue})'
+    if "boundary" in picks:
+        out["boundary"] = f'#let section = section.with(boundary: "{picks["boundary"]}")'
+    if "meta-style" in picks:
+        out["meta-style"] = f'#let entry = entry.with(meta-style: "{picks["meta-style"]}")'
+    if "heading-face" in picks:
+        out["heading-face"] = f'#let dispf = ("{picks["heading-face"]}", dispf).flatten()'
+    if "contact-style" in picks:
+        out["contact-style"] = f'#set-contact-style("{picks["contact-style"]}")'
+    if "contact-layout" in picks:
+        out["contact-layout"] = f'header-two-row(name, title, contact, contact-layout: "{picks["contact-layout"]}")'
+    if "date-place" in picks:
+        place = picks["date-place"]
+        out["date-place"] = (f'#set-date-place("gutter"); #let entry = entry.with(gutter-width: {gutter_width_cm(dates):.1f}cm)'
+                             if place == "gutter" else f'#set-date-place("{place}")')
+    return {**out, **_blocks(picks), **_page(picks)}
+
+
+_WHERE = {
+    "accent-role": "once, after the palette lets; the family's explicit date-st / stroke / title-st win over the role, "
+                   "drop the ones that should follow it",
+    "boundary": "right after the family's own `#let section`, before `wd-section` and any call (the family's section "
+                "delegates to lib section())",
+    "meta-style": "directly after the lib import, before the family's `job` / `edu` wrappers capture `entry`",
+    "languages-form": "in the body, in place of the family's languages block (`pairs` = (language, level) pairs)",
+    "skills-form": "in the body, in place of the family's skills rows (`groups` = (label, items) pairs)",
+    "heading-face": "after the family's own `#let dispf`: the drawn face first, the family's chain behind it",
+    "contact-style": "once, after the imports, before the header",
+    "contact-layout": "the family's header call (header-two-row); `contact` must be an ARRAY of `contact(..)` items",
+    "layout": "the body: `head`, `side` (skills, languages, contact) and `main` (experience, education) as content",
+    "margins": "after the family's `#set page`",
+    "date-place": "directly after the lib import, before the family's wrappers capture `entry`",
+}
+
+
+def snippets(picks: dict[str, str], family: str | None = None, dates: Sequence[str] = ()) -> dict[str, str]:
+    """Where and how to apply each drawn axis, one line per axis: the exact Typst, then where it goes."""
+    code = lib_code(picks, family, dates)
+    out = {axis: f"{c}   // lib.typ; {_WHERE[axis]}" for axis, c in code.items()}
+    if "date-place" in out and picks["date-place"] == "gutter":
+        out["date-place"] += (f"; gutter-width sized for a {longest_word(dates) or ASSUMED_LONGEST_WORD}-character "
+                              f"longest date word{'' if dates else ' (assumed: no --date given)'}")
+    return out

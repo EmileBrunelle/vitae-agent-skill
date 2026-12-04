@@ -9,6 +9,7 @@ The options `SKILL.md` and the step files do not already show, one line each (`<
 - `pick_design.py --name "<candidate>" --field <field> --no-font-check`: skip the local `typst fonts` availability check (tests and sandboxes without Typst).
 - `gen_palette.py --family <name> --seed "<candidate name>" [--audacity sober] [--hue <degrees>] [--typst]`: the contrast-validated palette of a family; `--hue` fixes hue A (the `vary.py` draw uses it), `--typst` prints the `#let` block instead of the report.
 - `vary.py --seed "<candidate name>" --salt <text>`: a second draw for the same name (any text changes every pick).
+- `vary.py --seed "<candidate name>" --date "<a date string of the CV>"` (repeatable): sizes the date gutter (`date-place=gutter`) from the longest date word; without it a 12-character word is assumed.
 - `vary.py --seed "<candidate name>" --json`: the picks and snippets as one JSON object instead of text.
 - `verify.py cv.typ PAGES --allow-placeholders`: skip the template-placeholder gate; for the shipped templates themselves, never a real CV.
 - `verify.py cv.typ PAGES --rebuild`: skip only the review-record check, for a candidate's own `rebuild.py`; never the agent's final run.

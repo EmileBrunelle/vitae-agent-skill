@@ -437,6 +437,21 @@
    "group": null
   },
   {
+   "dest": "date",
+   "flags": [
+    "--date"
+   ],
+   "metavar": "TEXT",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
    "dest": "json",
    "flags": [
     "--json"

@@ -35,7 +35,7 @@ def test_no_banner_is_info_and_never_reads_the_metadata() -> None:
 
 def test_a_v1_banner_is_info_asking_for_a_rerun_even_when_the_values_differ() -> None:
     (lvl, msg), = check_variation(V1, _meta(("contact-style", "icons"), ("bullet", "dot")))
-    assert lvl is Level.INFO and msg == "VARIATION banner is v1: re-run vary.py (v2)"
+    assert lvl is Level.INFO and msg == "VARIATION banner is v1: re-run vary.py (v3)"
 
 
 def test_the_banner_is_found_anywhere_in_the_file() -> None:
