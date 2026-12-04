@@ -32,15 +32,6 @@ PREAMBLE = ("boundary", "date-place")          # axes whose line goes right afte
 # Findings of the runs (gates NOT loosened): combinations that FAIL a mechanical gate. strict xfail: the day one is fixed
 # (or a gate changes) the test says so and the entry goes. Key: (family, case id).
 KNOWN: dict[tuple[str, str], tuple[str, ...]] = {
-    ('color-band', 'layout=sidebar-left'): (
-        'FAIL  group proximity: 1/7 groups sit closer to the next block than their own lines are to each other (worst "[CATEGORY FROM THE FACTS]": largest gap inside 17.5pt ("[item], [item], [item], [ite" -> "[item]"), gap to the next block 6.0pt ("[item]" -> "[CATEGORY FROM THE FACTS]"), ratio 0.34; need >= 0.7)',
-    ),
-    ('color-band', 'layout=sidebar-right'): (
-        'FAIL  group proximity: 1/7 groups sit closer to the next block than their own lines are to each other (worst "[CATEGORY FROM THE FACTS]": largest gap inside 17.5pt ("[item], [item], [item], [ite" -> "[item]"), gap to the next block 6.0pt ("[item]" -> "[CATEGORY FROM THE FACTS]"), ratio 0.34; need >= 0.7)',
-    ),
-    ('gutter-rail', 'layout=sidebar-left'): (
-        'FAIL  section proximity: 1/6 titles sit closer to the block above than to their own first line (worst "Skills": gap above 9.1pt, gap below 14.4pt, ratio 0.63; need >= 0.7) — fix the family\'s `section` (its `above` and the gap under the title), not the content file',
-    ),
     ('mono-technical', 'layout=sidebar-left'): (
         'FAIL  boundaries carry no ink: 0 rule/bar/slab AT a section boundary, need 2 (0 wide dark run(s) on the page — an underline, a table rule or a single flourish under the name is not a boundary system) — add the family\'s device at each boundary, or a thin `soft` hairline above each section (core.md § Boundaries carry ink by default); if the gap is doing the work instead, give it back to body leading. If the design is whitespace-only by intent, every section says so with `boundary: "none"`',
     ),
