@@ -51,6 +51,7 @@ def find_run_scanning(words: Sequence[Word], text: str, ytyp: float, below: bool
         return None
     norm = [gnorm(w[4]) for w in words]
     best = None
+    above = None                         # nearest match above the marker: the `below` fallback
     for j in range(len(words)):
         if norm[j] != toks[0]:
             continue
@@ -65,14 +66,16 @@ def find_run_scanning(words: Sequence[Word], text: str, ytyp: float, below: bool
                 break
         else:
             yc = (words[j][1] + words[j][3]) / 2
-            if below and yc < ytyp:      # a section title lies below its block-top marker
+            if abs(yc - ytyp) > 30:      # >30pt (~2 lines) from the marker's y: a repeated word elsewhere on the page
                 continue
-            if best is None or abs(yc - ytyp) < best[0]:
+            if below and yc < ytyp:      # a section title lies below its block-top marker: preferred, not required
+                if above is None or abs(yc - ytyp) < above[0]:
+                    above = (abs(yc - ytyp), run)
+            elif best is None or abs(yc - ytyp) < best[0]:
                 best = (abs(yc - ytyp), run)
-    # >30pt (~2 lines) from the <vitae-head> marker's y: a match that far away is a repeated word elsewhere on the page.
-    if best is None or best[0] > 30:     # nearest match is over 30pt from the marker's y: not located
-        return None
-    return [words[k] for k in best[1]]
+    got = best or above
+    # no match within 30pt of the marker's y: not located
+    return None if got is None else [words[k] for k in got[1]]
 
 
 def line_index_scanning(lines: list[TextLine], run: list[Word]) -> int | None:
@@ -159,21 +162,28 @@ def measure_head_rebuilding(h: HeadMark, marks: list[KMark], pages_words: list[l
 
 
 def section_rows_rebuilding(heads: list[HeadMark], secs: list[SecMark], pages_words: list[list[Word]],
-                  gap_fn: GapFn) -> list[SecMeasure]:
-    """Section rows: previous block's last line -> title (bar) vs title -> first line."""
+                  gap_fn: GapFn) -> tuple[list[SecMeasure], int]:
+    """(rows, skipped): previous block's last line -> title (bar) vs title -> first line."""
     rows: list[SecMeasure] = []
+    skipped = 0
     xs: dict[int, list[float]] = {}
     for h in heads:
         xs.setdefault(h["page"], []).append(h["x"])
     for sc in secs:
         pg = sc["page"]
-        if not pg or pg - 1 >= len(pages_words) or pg not in xs:
+        if pg not in xs:
+            continue
+        if not pg or pg - 1 >= len(pages_words):
+            skipped += 1
             continue
         words = pages_words[pg - 1]
         srun = find_run_scanning(words, sc["text"], sc["y"], below=True)
         bx = min(xs[pg])
-        if srun is None or min(w[0] for w in srun) < bx - 5:
-            continue                       # unlocated, or a rail title beside the body
+        if srun is None:
+            skipped += 1
+            continue
+        if min(w[0] for w in srun) < bx - 5:
+            continue                       # a rail title beside the body
         lines = lines_rebuilt(words, bx - 2)
         i = line_index_scanning(lines, srun)
         if i is None or i < 1 or i + 1 >= len(lines):
@@ -182,7 +192,7 @@ def section_rows_rebuilding(heads: list[HeadMark], secs: list[SecMark], pages_wo
         before, after = gap_fn(pg, up, t), gap_fn(pg, t, lo)
         rows.append(SecMeasure(text=sc["text"], page=pg, before=before, after=after,
                                ratio=(before / after) if after > 0 else float("inf")))
-    return rows
+    return rows, skipped
 
 
 def measure_groups_rebuilding(heads: list[Mark], secs: list[Mark], pages_words: list[list[Word]],
@@ -212,6 +222,7 @@ def measure_groups_rebuilding(heads: list[Mark], secs: list[Mark], pages_words: 
         skipped += skip
         if row is not None:
             rows.append(row)
-    rows.extend(section_rows_rebuilding(placed, placed_secs, pages_words, gap_fn))
-    return rows, skipped
+    sec_rows, sec_skipped = section_rows_rebuilding(placed, placed_secs, pages_words, gap_fn)
+    rows.extend(sec_rows)
+    return rows, skipped + sec_skipped
 

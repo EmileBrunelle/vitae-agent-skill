@@ -180,21 +180,26 @@ def _measure_head(h: HeadMark, page_marks: list[KMark], idx: PageIndex | None,
 
 
 def _section_rows(heads: list[HeadMark], secs: list[SecMark], pages: list[PageIndex],
-                  gap_fn: GapFn) -> list[SecMeasure]:
-    """Section rows: previous block's last line -> title (bar) vs title -> first line."""
+                  gap_fn: GapFn) -> tuple[list[SecMeasure], int]:
+    """(rows, skipped): previous block's last line -> title (bar) vs title -> first line; `skipped` counts the titles
+    whose page or text could not be located."""
     rows: list[SecMeasure] = []
+    skipped = 0
     xs: dict[int, list[float]] = {}
     for h in heads:
         xs.setdefault(h["page"], []).append(h["x"])
     for sc in secs:
         pg = sc["page"]
         idx = page_at(pages, pg)
-        if idx is None or pg not in xs:
+        if pg not in xs:
             continue
-        srun = idx.find_run(sc["text"], sc["y"], below=True)
+        srun = None if idx is None else idx.find_run(sc["text"], sc["y"], below=True)
+        if idx is None or srun is None:
+            skipped += 1                   # unlocated: counted, never silently dropped
+            continue
         bx = min(xs[pg])
-        if srun is None or min(w[0] for w in srun) < bx - 5:
-            continue                       # unlocated, or a rail title beside the body
+        if min(w[0] for w in srun) < bx - 5:
+            continue                       # a rail title beside the body
         lines = idx.lines(bx - 2)
         i = lines.line_index(srun)
         if i is None or i < 1 or i + 1 >= len(lines.lines):
@@ -203,7 +208,7 @@ def _section_rows(heads: list[HeadMark], secs: list[SecMark], pages: list[PageIn
         before, after = gap_fn(pg, up, t), gap_fn(pg, t, lo)
         rows.append(SecMeasure(text=sc["text"], page=pg, before=before, after=after,
                                ratio=(before / after) if after > 0 else float("inf")))
-    return rows
+    return rows, skipped
 
 
 def measure_groups(heads: list[Mark], secs: list[Mark], pages_words: list[list[Word]],
@@ -238,8 +243,9 @@ def measure_groups(heads: list[Mark], secs: list[Mark], pages_words: list[list[W
         skipped += skip
         if row is not None:
             rows.append(row)
-    rows.extend(_section_rows(placed, placed_secs, pages, gap_fn))
-    return rows, skipped
+    sec_rows, sec_skipped = _section_rows(placed, placed_secs, pages, gap_fn)
+    rows.extend(sec_rows)
+    return rows, skipped + sec_skipped
 
 
 def hier_advice(kind: str | None) -> str:

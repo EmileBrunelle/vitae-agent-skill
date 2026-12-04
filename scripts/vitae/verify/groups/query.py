@@ -277,8 +277,9 @@ class PageIndex:
     def find_run(self, text: str, ytyp: float, below: bool = False) -> list[Word] | None:
         """The words of `text` (first 4 tokens) nearest typst y `ytyp` -> list of word tuples, or None. `below`: the
         marker sits at the TOP of the block holding the text (a section title's mark is above its bar), so a match
-        whose line centre is above `ytyp` is another occurrence of the word (a contact line "profile ..." above the
-        title "Profile") and is skipped."""
+        whose line centre is above `ytyp` is more likely another occurrence of the word (a contact line "profile ..."
+        above the title "Profile"). A PREFERENCE, not a filter: the nearest match at or below `ytyp` wins; with none there
+        (a title set level with or raised above its mark), the nearest overall does."""
         toks = [t for t in (gnorm(w) for w in text.split()) if t][:_TOKENS]
         if not toks:
             return None
@@ -287,9 +288,12 @@ class PageIndex:
         # a start farther than _NEAR from the marker cannot be the answer (the farthest-accepted match is refused), and one
         # that is not nearer than the best so far cannot replace it: neither needs its run checked
         best: tuple[float, list[int]] | None = None
+        above: tuple[float, list[int]] | None = None        # nearest match above the marker: the `below` fallback
         for j in starts:
             d = abs(centre[j] - ytyp)
-            if d > _NEAR or (below and centre[j] < ytyp) or (best is not None and not d < best[0]):
+            above_it = below and centre[j] < ytyp
+            kept = above if above_it else best
+            if d > _NEAR or (kept is not None and not d < kept[0]):
                 continue
             run, k = [j], j + 1
             for t in toks[1:]:
@@ -301,8 +305,12 @@ class PageIndex:
                 else:
                     break
             else:
-                best = (d, run)
-        return None if best is None else [words[k] for k in best[1]]
+                if above_it:
+                    above = (d, run)
+                else:
+                    best = (d, run)
+        got = best or above
+        return None if got is None else [words[k] for k in got[1]]
 
     def lines(self, x_min: float) -> LineSet:
         """The text lines of the words at or right of x_min, computed once per distinct set of such words."""

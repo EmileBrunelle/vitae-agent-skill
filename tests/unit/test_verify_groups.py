@@ -100,8 +100,17 @@ class TestFindRun:
         run = PageIndex(words).find_run("Profile", 110.6, below=True)
         assert run is not None and run[0][1] == 121
 
-    def test_below_finds_nothing_when_every_match_is_above_the_marker(self):
-        assert PageIndex([W(0, 90, 40, 100, "Profile")]).find_run("Profile", 110.6, below=True) is None
+    def test_below_falls_back_to_the_nearest_when_every_match_is_above_the_marker(self):
+        run = PageIndex([W(0, 90, 40, 100, "Profile"), W(0, 60, 40, 70, "Profile")]).find_run("Profile", 110.6, below=True)
+        assert run is not None and run[0][1] == 90                                   # none below: the nearest overall
+
+    def test_below_prefers_a_match_at_the_marker_over_a_nearer_one_above(self):
+        words = [W(0, 100, 40, 110, "Profile"), W(0, 111.6, 40, 121.6, "Profile")]    # centres 105, 116.6; mark 110.6
+        run = PageIndex(words).find_run("Profile", 110.6, below=True)
+        assert run is not None and run[0][1] == 111.6
+
+    def test_below_still_refuses_a_match_beyond_the_reach_even_as_a_fallback(self):
+        assert PageIndex([W(0, 0, 40, 10, "Profile")]).find_run("Profile", 110.6, below=True) is None
 
     def test_pure_punctuation_words_are_skipped_inside_the_run(self):
         words = self._words("Dev", "|", "Ops")
@@ -297,6 +306,28 @@ class TestMeasureGroups:
         s = only_sec(rows)
         assert (s.before, s.after) == (21.0, 7.5)        # [profile (90-100) -> title top 121; title bottom 133.5 -> 141
         assert s.ratio == 21.0 / 7.5
+
+    def test_title_raised_above_its_mark_is_still_measured_and_fails(self):
+        # gutter-rail: the title is set `move(dy: -7pt)`, so its centre (111) is above the mark (116): nothing lies at or
+        # below the mark, the nearest match is the title. 6pt above it, 12pt to the first line: ratio 0.5
+        words = [line("A", 0), line("Last", 90), line("Profile", 106), line("Item", 128)]
+        rows, skipped = groups.measure_groups([head("A", 0)], [sec("Profile", 116)], [words])
+        s = only_sec(rows)
+        assert (s.before, s.after, s.ratio) == (6.0, 12.0, 0.5)
+        assert skipped == groups.measure_groups([head("A", 0)], [], [words])[1]     # the head's own skip, none for the title
+        level, msg = proximity._section_finding([s])
+        assert level is Level.FAIL and '"Profile"' in msg
+
+    def test_section_title_not_located_is_counted_as_skipped(self):
+        words = [line("A", 0), line("B", 12), line("EDU", 40), line("Item", 62)]
+        rows, skipped = groups.measure_groups([head("A", 0)], [sec("Ghost", 40)], [words])
+        assert [r for r in rows if isinstance(r, SecMeasure)] == []
+        assert skipped == 2      # the title itself, and head A whose next block (that title) is not located
+
+    def test_section_title_on_a_page_missing_from_the_pdf_is_counted_as_skipped(self):
+        # the head sits on page 2 (no words there: its own skip), the title too: both counted
+        rows, skipped = groups.measure_groups([head("A", 0, page=2)], [sec("EDU", 40, page=2)], [[line("A", 0)]])
+        assert rows == [] and skipped == 2
 
     def test_section_title_with_a_really_tight_gap_above_still_fails(self):
         # the block above ends 4pt over the title: closer to it than to its own first line, a true FAIL
