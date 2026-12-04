@@ -72,11 +72,15 @@ def head_starts(xs: Sequence[float]) -> list[float]:
     return out
 
 
-def column_gutters(boxes: Sequence[Box], head_xs: Sequence[float]) -> list[tuple[float, float]]:
+def column_gutters(boxes: Sequence[Box], head_xs: Sequence[float] | None) -> list[tuple[float, float]]:
     """The gutters that cut a page into columns. A WIDE gutter always cuts (a sidebar needs no head to be a column). A
     NARROW one (a date gutter, a title hang, a margin index) cuts only with head marks on both sides: an entry's date
-    column is part of the entry, not a text flow of its own."""
-    return [g for g in gutters(boxes) if g[1] - g[0] >= WIDE_GUTTER_PT
+    column is part of the entry, not a text flow of its own. `head_xs` None: the head marks are unknown (no `typst
+    query`), so every gutter cuts, as before the head marks were read (an empty sequence: the page has none)."""
+    found = gutters(boxes)
+    if head_xs is None:
+        return found
+    return [g for g in found if g[1] - g[0] >= WIDE_GUTTER_PT
             or (any(x < g[0] for x in head_xs) and any(x >= g[1] - _EDGE for x in head_xs))]
 
 

@@ -9,8 +9,9 @@ import pytest
 from PIL import Image, ImageDraw
 from vitae.core.base import Box, HeadMark, Word
 from vitae.verify.columns import column_gutters, column_starts, gutters
+from vitae.verify.cv import _head_xs
 from vitae.verify.groups.proximity import measure_groups
-from vitae.verify.layout import PageFacts, _column_spans, _crosses_gutter, check_whitespace
+from vitae.verify.layout import PageFacts, _column_spans, _column_union, _crosses_gutter, _crossings, check_whitespace
 from vitae.verify.page import FURNITURE_SCALE
 
 W, H = 1275, 1650
@@ -156,7 +157,7 @@ def test_a_band_with_ink_across_a_gutter_belongs_to_no_column():
     d = ImageDraw.Draw(im)
     d.rectangle([20, 10, 380, 12], fill=20)                 # a rule across the whole page, gutter included
     d.rectangle([180, 40, 183, 48], fill=20)                # a marker bar at the gutter's edge only
-    strips = [(150, 250, 0.9)]
+    strips = [(100, 300)]
     assert _crosses_gutter(im, (10, 12), strips, 255)
     assert not _crosses_gutter(im, (40, 48), strips, 255)
     assert not _crosses_gutter(im, (60, 70), strips, 255)   # nothing there
@@ -209,7 +210,7 @@ def _flow(d: ImageDraw.ImageDraw, boxes: list[Box], x0: int, x1: int, word: tupl
 
 
 def _verdict(png_path, boxes, head_xs=()):
-    r = list(check_whitespace(png_path, boxes=boxes, facts=PageFacts(head_xs=tuple(head_xs))))
+    r = list(check_whitespace(png_path, boxes=boxes, facts=PageFacts(head_xs=None if head_xs is None else tuple(head_xs))))
     return any(f for f, _ in r), [m for _, m in r]
 
 
@@ -266,8 +267,8 @@ def test_a_pale_full_width_rule_crosses_the_gutter_like_a_dark_one(tmp_path, lum
 def test_crossing_is_measured_from_the_paper_in_both_directions():
     im = Image.new("L", (400, 100), 30)                          # a dark ground, a light rule across the gutter
     ImageDraw.Draw(im).rectangle([20, 10, 380, 12], fill=200)
-    assert _crosses_gutter(im, (10, 12), [(150, 250, 0.9)], 30)
-    assert not _crosses_gutter(im, (40, 48), [(150, 250, 0.9)], 30)
+    assert _crosses_gutter(im, (10, 12), [(100, 300)], 30)
+    assert not _crosses_gutter(im, (40, 48), [(100, 300)], 30)
 
 
 @pytest.mark.parametrize(("dash", "device"), [(30, False), (70, True)])
@@ -313,3 +314,128 @@ def test_a_pastille_in_a_narrow_gutter_is_a_device_not_a_crossing_rule(tmp_path)
     assert (400 / FURNITURE_SCALE, x0 / FURNITURE_SCALE) in column_gutters(boxes, heads)       # a narrow gutter, 11 pt
     failed, msgs = _verdict(str(tmp_path / "p.png"), boxes, head_xs=heads)
     assert not failed and any("boundary devices:" in m for m in msgs)
+
+
+# --- review of 747ca4a..60e6211: the head marks may be unknown, the column rule floor, one crossing rule ----------------
+
+
+def test_a_wide_body_keeps_the_flat_five_percent_inline_rule_floor(tmp_path):
+    # a body 870 px wide (68 % of the page): a 68 px rule after each heading is 5.3 % of the page and 7.8 % of the body. An
+    # 8 %-of-the-column floor (70 px) refused it, a stricter gate than the flat 5 % of the page it replaced
+    im, d = _canvas()
+    boxes: list[Box] = []
+    _flow(d, boxes, 100, 250, word=(14, 30), y0=100, rows=5)
+    _flow(d, boxes, 330, 1200, dash=68, y0=140, seed=2, head_h=40)
+    im.save(tmp_path / "p.png")
+    failed, msgs = _verdict(str(tmp_path / "p.png"), boxes, head_xs=[100 / FURNITURE_SCALE, 330 / FURNITURE_SCALE])
+    assert not failed and any("boundary devices:" in m for m in msgs)
+
+
+def _date_gutter_page(tmp_path):
+    im, d = _canvas()
+    boxes: list[Box] = []
+    _flow(d, boxes, 250, 430, word=(14, 30))
+    _flow(d, boxes, 444, 1100, dash=100, seed=2, head_h=40)
+    im.save(tmp_path / "p.png")
+    return str(tmp_path / "p.png"), boxes
+
+
+def test_unknown_head_marks_cut_at_every_gutter_as_before(tmp_path):
+    # no `typst query` (head marks unknown): the narrow gutter cuts as it did before the marks were read, so the body's
+    # dashes (column floor) still count and the page passes; a page whose marks ARE known keeps the date-gutter rule
+    png, boxes = _date_gutter_page(tmp_path)
+    assert len(column_gutters(boxes, None)) == len(gutters(boxes)) == 1
+    assert column_gutters(boxes, []) == []
+    failed, msgs = _verdict(png, boxes, head_xs=None)
+    assert not failed and any("boundary devices:" in m for m in msgs)
+    r = list(check_whitespace(png, boxes=boxes))                 # the default facts: marks unknown
+    assert not any(f for f, _ in r)
+    failed, _ = _verdict(png, boxes, head_xs=[444 / FURNITURE_SCALE])
+    assert failed
+    # verify reads "unknown" from a missing query only, not from a page without marks
+    assert _head_xs(None, 1) is None
+    assert _head_xs([HeadMark(text="A", page=2, x=50.0, y=100.0, kind="entry")], 1) == ()
+
+
+def _sided(d: ImageDraw.ImageDraw, boxes: list[Box], x0: int, x1: int, y0: int, rows: int) -> None:
+    """A narrow column of one word per row, `rows` rows 12 px apart from y0 (a date column)."""
+    for r in range(rows):
+        y = y0 + r * 12
+        xa = x0 + (r * 7) % 6
+        d.rectangle([xa, y, x1, y + 8], fill=30)
+        boxes.append((xa / FURNITURE_SCALE, y / FURNITURE_SCALE, x1 / FURNITURE_SCALE, (y + 8) / FURNITURE_SCALE))
+
+
+def test_a_full_width_rule_crosses_a_narrow_gutter_beside_a_column_narrower_than_the_reach(tmp_path):
+    # a 24 pt date column, an 11 pt gutter, a bare body, a full-width rule at each boundary: the crossing strip reached a
+    # fixed 30 pt into the date column, past its words onto the paper margin, so the rule never "crossed" and counted as a
+    # device of the body. The strip stops at the neighbour's words: the rule crosses, the bare body fails
+    im, d = _canvas()
+    boxes: list[Box] = []
+    _sided(d, boxes, 250, 280, 120, 90)
+    _flow(d, boxes, 294, 1100, y0=140, seed=2)
+    for y in (429, 693, 957):                                       # in the date column's line spaces
+        d.rectangle([250, y, 1100, y + 2], fill=20)
+    im.save(tmp_path / "p.png")
+    heads = [250 / FURNITURE_SCALE, 294 / FURNITURE_SCALE]
+    assert len(column_gutters(boxes, heads)) == 1
+    failed, msgs = _verdict(str(tmp_path / "p.png"), boxes, head_xs=heads)
+    assert failed and any("boundaries carry no ink" in m for m in msgs)
+
+
+def test_a_tinted_sidebar_slab_that_stops_in_the_gutter_crosses_nothing():
+    # a sidebar on a pale slab (230 on 255) that fills 93 % of a 60 px gutter: every band beside it was "inked across the
+    # gutter" and dropped. A crossing must reach into the body's words; the slab stops before them
+    im = Image.new("L", (1000, 100), 255)
+    d = ImageDraw.Draw(im)
+    d.rectangle([60, 0, 476, 99], fill=230)                      # the slab: sidebar and gutter up to 476
+    d.rectangle([477, 40, 479, 50], fill=20)                     # a marker bar at the body heading, on the paper
+    d.rectangle([480, 60, 900, 62], fill=20)                     # a body rule
+    d.rectangle([100, 80, 900, 82], fill=20)                     # a full-width rule, over the slab and on into the body
+    sc = FURNITURE_SCALE
+    left = [(150 / sc, 10 / sc, 420 / sc, 18 / sc)]
+    right = [(480 / sc, 10 / sc, 1000 / sc, 18 / sc)]
+    crossings = _crossings([(0, 450, left), (450, 1000, right)], [(420 / sc, 480 / sc)], 1000)
+    assert not _crosses_gutter(im, (40, 50), crossings, 255)
+    assert not _crosses_gutter(im, (60, 62), crossings, 255)
+    assert _crosses_gutter(im, (80, 82), crossings, 255)
+
+
+def test_a_text_line_band_never_crosses_on_the_union_of_its_rows():
+    # label text | pastille in an 11 pt gutter | bold heading, on one text line: each row has letter and word spaces but
+    # the union of the rows is ink over the whole strip. A rule is unbroken on ONE row
+    im = Image.new("L", (600, 40), 255)
+    d = ImageDraw.Draw(im)
+    for y0, y1, starts in ((10, 15, range(330, 460, 9)), (16, 22, range(334, 460, 9))):    # glyphs 6 px, spaces 3 px,
+        for x in starts:                                                                    # staggered from row to row
+            d.rectangle([x, y0, x + 5, y1], fill=40)
+    d.rectangle([400, 8, 414, 24], fill=20)                                     # the pastille, filling the gutter
+    crossings = [(363, 451)]
+    assert not _crosses_gutter(im, (8, 24), crossings, 255)
+    d.rectangle([330, 30, 470, 31], fill=20)                                    # a rule over the same strip
+    assert _crosses_gutter(im, (30, 31), crossings, 255)
+    # a row inside a word box is text, whatever its ink: ink end to end there is no rule
+    assert not _crosses_gutter(im, (30, 31), crossings, 255, [(300 / FURNITURE_SCALE, 28 / FURNITURE_SCALE,
+                                                                  380 / FURNITURE_SCALE, 33 / FURNITURE_SCALE)])
+
+
+def test_no_word_in_any_column_leaves_the_page_reading(tmp_path):
+    # word boxes off the raster (left of it and right of it): no column has a word to scan, the page's own union stays
+    im = Image.new("L", (400, 400), 255)
+    d = ImageDraw.Draw(im)
+    for y in range(40, 360, 30):                                  # text-like rows: the column scan has white runs to read
+        for x in range(40, 340, 40):
+            d.rectangle([x, y, x + 25, y + 8], fill=30)
+    im.save(tmp_path / "p.png")
+    boxes: list[Box] = [(x, 20.0 + 10 * r, x + 30, 28.0 + 10 * r) for r in range(15) for x in (-200.0, 400.0)]
+    assert len(_column_spans(boxes, 400, None)) == 2
+    union = [(5, 6)]
+    assert _column_union(str(tmp_path / "p.png"), boxes, union) is union
+
+
+def test_a_crossing_range_past_the_raster_is_cut_to_it():
+    # out of the raster is no pixel at all (PIL pads a crop with black): on a black ground a light rule from the edge is
+    # ink to its end, the padding would read as paper and break it
+    im = Image.new("L", (100, 20), 0)
+    ImageDraw.Draw(im).rectangle([0, 5, 99, 6], fill=255)
+    assert _crosses_gutter(im, (5, 6), [(-40, 140)], 0)
