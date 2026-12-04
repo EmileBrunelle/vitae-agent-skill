@@ -37,14 +37,18 @@
 #set par(justify: false, leading: 0.520em, spacing: 0.580em)
 
 // device: heavy accent rule ABOVE the title, full width; nothing below
-#let section(t, body, airy: false) = block(breakable: false,
-  above: if airy { 20pt * rhythm } else { 15pt * rhythm }, below: 0pt)[
-  #line(length: 100%, stroke: 2.5pt + accent)
+#let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
+#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+  lib-section(t, body,
+    above: if airy { 20pt } else { 15pt }, below: 11pt, rhythm: rhythm, accent: accent,
+    title-st: it => text(font: dispf, size: 12.5pt, weight: "bold", fill: dark, it),
+    boundary: boundary, heading-case: heading-case, heading-place: heading-place,
+    device: (title, acc, h) => [
+  #line(length: 100%, stroke: 2.5pt + acc)
   #v(4pt * rhythm)
-  #text(font: dispf, size: 12.5pt, weight: "bold", fill: dark)[#t]
-  #v(11pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
+  #text(font: dispf, size: 12.5pt, weight: "bold", fill: dark)[#title]
+])
+}
 
 #let job(role, org, dates, note, expected: false) = entry(role, org, dates, note, expected: expected,
   date-st: it => text(size: 9pt, fill: muted, weight: "bold", it),
