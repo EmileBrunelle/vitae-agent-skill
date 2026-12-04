@@ -203,6 +203,9 @@ INLINE_RULE_MIN = 0.10
 # FURNITURE_PPI 90) is 5.6 % of its US-Letter page (765 px) and 8.3 % of its 511 px body in a sidebar layout, so a share of
 # the column (8 %) sat at its very edge and refused it on any wider body. Every other condition holds.
 INLINE_COLUMN_MIN = 0.05
+# Kept FLAT and deliberately low, even in a wide body: at 5 % of the page a ~31 pt dash (a short ornament, no heading rule) passes
+# in a body wider than quiet-luxury's. That is accepted: a false FAIL on a quiet-luxury-like wide body is worse than a short dash
+# passing (a FAIL needs a measured defect, not a guess at what a rule "should" measure).
 
 
 def inline_rule_bands(png: str, boxes: Sequence[Box] | None, bands: tuple[list[Band], list[Band]], med: float,
@@ -329,8 +332,14 @@ def _boundary_gap(band: Band, white: list[Band], ends: list[int], med: float) ->
 @dataclass(frozen=True)
 class ColumnScan:
     """The scan is of ONE column of a multi-column page. `titles`: the y (pt, page frame) of the page's section titles,
-    from the CV's own <vitae-sec> marks; None when the CV carries no such marks (hand-built)."""
+    from the CV's own <vitae-sec> marks; None when the CV carries no such marks (hand-built).
+    `x_span`: the scanned column's x extent (pt, page frame). `title_xs`: the x (pt) of each title, parallel to `titles`, when
+    the marks carry it. A title of another column (a sidebar title) must not be matched to a line of this one: with `title_xs`
+    a title whose x lies outside `x_span` is dropped; without it, a title whose nearest line has no word inside `x_span` is.
+    Both None: every title counts (the caller scans the column's own words only)."""
     titles: Sequence[float] | None = None
+    x_span: tuple[float, float] | None = None
+    title_xs: Sequence[float] | None = None
 
 
 def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band], med: float,
@@ -403,14 +412,21 @@ def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band
                 found.append((mx0, my0, mx1, my1, key))
     if not found or len(found) > MARKER_CAP:
         return []
+    real: set[int] | None = None
     if column is not None and column.titles is not None:
-        real: set[int] = set()
-        for ty in column.titles:
+        real = set()
+        for i, ty in enumerate(column.titles):
+            span = column.x_span
+            if span is not None and column.title_xs is not None and not span[0] <= column.title_xs[i] <= span[1]:
+                continue                                         # a title of another column
             line = min(gaps, key=lambda k: abs(k - ty * sc))     # one title names one line: its nearest candidate
-            if abs(line - ty * sc) <= MARKER_TITLE_REACH * lhs[line]:
-                real.add(line)
-        found = [m for m in found if m[4] in real]
-        if not found:
+            if abs(line - ty * sc) > MARKER_TITLE_REACH * lhs[line]:
+                continue
+            if span is not None and column.title_xs is None and not any(
+                    span[0] <= (bx[0] + bx[2]) / 2 <= span[1] and abs(bx[1] * sc - line) <= lhs[line] // 2 for bx in boxes):
+                continue                                         # its nearest line is not in this column
+            real.add(line)
+        if not any(m[4] in real for m in found):
             return []
     top = max(gaps.values())
     tier = {k for k, g in gaps.items() if g >= MARKER_TIER * top}
@@ -420,14 +436,17 @@ def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band
                 and abs((n[3] - n[1]) - (m[3] - m[1])) <= max(1.0, MARKER_SIZE_TOL * (m[3] - m[1]))
                 and abs(n[0] - m[0]) <= max(2.0, 0.02 * w))
 
-    first = min(n[4] for n in found)
+    # A mark on every heading AND every entry is decoration: the twin check reads ALL marks; only the title lines count.
+    first = min(n[4] for n in found if real is None or n[4] in real)
     lead = first if column is not None and not any(k < first for k in tier) else None   # exempt only when no tier heading precedes it
     out: list[Band] = []
     for m in found:
+        if real is not None and m[4] not in real:
+            continue
         like = [n for n in found if same(m, n)]
         if any(n[4] not in tier and n[4] != lead for n in like):
             continue                   # the mark (or its twin) is below section level: list decoration
-        marked = {n[4] for n in like}
+        marked = {n[4] for n in like if real is None or n[4] in real}
         if len(marked) >= MARKER_MIN_REPEAT and len(marked) >= MARKER_COVERAGE * len(tier):
             out.append((m[1] - off, m[3] - off))
     return out
