@@ -1,4 +1,4 @@
-"""verify/variation: the banner (v2) against the two axes lib.typ reports (contact-style, bullet). INFO or WARN, never FAIL."""
+"""verify/variation: every banner axis against the `<vitae-axis>` metadata lib.typ reports. INFO or WARN, never FAIL."""
 from __future__ import annotations
 
 import shutil
@@ -48,8 +48,8 @@ def test_a_matching_v2_banner_is_info_only() -> None:
     assert _levels(res) == [Level.INFO]
 
 
-def test_only_contact_style_and_bullet_are_compared() -> None:
-    # v1 axes and family-code axes in the metadata are ignored, whatever they say
+def test_v1_and_family_code_axes_are_not_compared() -> None:
+    # v1 axes and family-code axes (header, heading, hue...) in the metadata are ignored, whatever they say
     res = check_variation(V2, _meta(("contact-style", "text"), ("bullet", "circle"), ("date-place", "inline"),
                                     ("contact-align", "left"), ("heading", "slab")))
     assert _levels(res) == [Level.INFO]
@@ -168,3 +168,86 @@ def _boundary(*values: str) -> list[object]:
 ])
 def test_boundary_none_is_declared_only_when_it_covers_the_document(values: list[object], declared: bool) -> None:
     assert declares_boundary_none(values) is declared
+
+
+def _v3(**axes: str) -> str:
+    return "// VARIATION: v=3 seed=0123456789ab " + " ".join(f"{k}={v}" for k, v in axes.items()) + "\n"
+
+
+# axis, banner value, a different applied value
+AXIS_CASES = [
+    ("accent-role", "text", "decor"), ("boundary", "rule-below", "family"), ("meta-style", "muted", "italic"),
+    ("languages-form", "table", "inline"), ("skills-form", "run", "grid"), ("contact-style", "text", "icons"),
+    ("contact-layout", "two-lines", "stacked-right"), ("layout", "sidebar-left", "sidebar-right"),
+    ("margins", "wide", "narrow"), ("date-place", "inline", "above"),
+]
+
+
+@pytest.mark.parametrize(("axis", "want", "other"), AXIS_CASES)
+def test_every_banner_axis_matches_mismatches_and_absence(axis: str, want: str, other: str) -> None:
+    src = _v3(**{axis: want})
+    assert _levels(check_variation(src, _meta((axis, want), ("bullet", "dot")))) == [Level.INFO]      # match
+    (w,) = _warns(check_variation(src, _meta((axis, other), ("bullet", "dot"))))                        # mismatch
+    assert f"banner says {axis}={want}" in w and f"applied {other}" in w and "likely cause:" in w and "apply: " in w
+    (w,) = _warns(check_variation(src, _meta(("bullet", "dot"))))                                      # absent
+    assert f"banner says {axis}={want}" in w and "applied none" in w
+    (w,) = _warns(check_variation(src, _meta((axis, want), (axis, other))))                            # mixed
+    assert f"mixed {axis} values" in w
+    assert Level.FAIL not in _levels(check_variation(src, _meta((axis, other))))
+
+
+@pytest.mark.parametrize(("axis", "default"), [("boundary", "family"), ("meta-style", "family"), ("contact-layout", "line"),
+                                               ("layout", "single"), ("margins", "family"), ("contact-style", "icons")])
+def test_a_banner_naming_the_silent_default_matches_absent_metadata(axis: str, default: str) -> None:
+    assert _levels(check_variation(_v3(**{axis: default}), _meta(("bullet", "dot")))) == [Level.INFO]
+
+
+def test_omitted_banner_axes_are_not_reported_whatever_the_metadata_says() -> None:
+    # the banner omits every silent-default axis; lib records boundary=family for each section, and manual options exist
+    res = check_variation(_v3(), _meta(("boundary", "family"), ("boundary", "bar"), ("meta-style", "muted"),
+                                                             ("margins", "wide"), ("heading-case", "upper")))
+    assert _levels(res) == [Level.INFO]
+
+
+def test_boundary_family_on_every_section_is_consistent_with_an_omitted_boundary() -> None:
+    assert _levels(check_variation(_v3(), _meta(("boundary", "family"), ("boundary", "family")))) == [Level.INFO]
+
+
+def test_a_boundary_overridden_by_a_wrapper_names_the_wrapper_cause() -> None:
+    (w,) = _warns(check_variation(_v3(boundary="bar"), _meta(("boundary", "family"))))
+    assert "applied family" in w and "wrapper" in w and '#let section = section.with(boundary: "bar")' in w
+
+
+def test_heading_face_has_no_metadata_and_is_skipped() -> None:
+    src = _v3(**{"heading-face": "Newsreader_16pt"})
+    assert _levels(check_variation(src, _meta(("heading-face", "Lora"), ("bullet", "dot")))) == [Level.INFO]
+    assert _levels(check_variation(src, _meta(("bullet", "dot")))) == [Level.INFO]
+
+
+def test_several_banner_axes_warn_independently_and_matches_stay_silent() -> None:
+    src = _v3(boundary="bar", margins="wide", layout="sidebar-left")
+    res = check_variation(src, _meta(("boundary", "bar"), ("margins", "narrow"), ("layout", "sidebar-right")))
+    assert sorted(w.split("banner says ")[1].split(",")[0] for w in _warns(res)) == ["layout=sidebar-left", "margins=wide"]
+
+
+def test_a_real_vary_snippet_compiled_through_lib_gives_no_warn_and_an_altered_one_does(tmp_path: Path) -> None:
+    from test_variation import HAVE, build_cv
+    from vitae.variation import banner, draw
+    picks = draw("Marie Curie", family=None, have=HAVE)
+    assert "boundary" in picks and picks["boundary"] != "family"   # a non-default boundary is drawn: the check bites
+    src = banner(picks) + "\n" + build_cv(picks, None)
+    typ = tmp_path / "v.typ"
+    for f in ("lib.typ", "icons.typ"):
+        shutil.copy(ROOT / "templates" / f, tmp_path / f)
+    typ.write_text(src, encoding="utf-8")
+    values = typst_values(str(typ), "<vitae-axis>", str(tmp_path))
+    if not values:
+        pytest.skip("typst query unavailable")
+    assert _warns(check_variation(src, values)) == []
+    other = "tick" if picks["boundary"] != "tick" else "bar"
+    altered = src.replace(f'section.with(boundary: "{picks["boundary"]}")', f'section.with(boundary: "{other}")')
+    assert altered != src
+    bad = typ.with_name("bad.typ")
+    bad.write_text(altered, encoding="utf-8")
+    res = check_variation(altered, typst_values(str(bad), "<vitae-axis>", str(tmp_path)))
+    assert any(f"boundary={picks['boundary']}" in w and f"applied {other}" in w for w in _warns(res))

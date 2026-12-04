@@ -1,9 +1,12 @@
 """The variation line: INFO or WARN, never FAIL (a single CV has no measurable defect).
 
 Reads the `// VARIATION:` banner `vary` writes (anywhere in the file) and, when lib.typ emitted `<vitae-axis>` metadata,
-compares the two axes lib.typ can see (contact-style and bullet) with what the document applied; a mismatch is a WARN
-carrying the snippet that fixes it. Every other axis (header, heading, hue, faces, date style) is family code: judged by
-review and the gallery gate, not here. The family (`// FAMILY:` banner) only picks the marker colour of the fix snippet.
+compares EVERY banner axis lib.typ reports (CHECKED_DEFAULTS: the drawn axes but heading-face, plus bullet) with what the
+document applied; a mismatch is a WARN carrying the lib call that fixes it and the likely causes. `heading-face` has no
+metadata and verify has no per-document font record to compare it with: it is skipped. Metadata axes absent from the
+banner are not reported (manual lib options are legitimate), and an axis the banner omits is at lib's silent default.
+Family code (header, heading, hue, faces, date style of a v2 banner) is judged by review and the gallery gate, not here.
+The family (`// FAMILY:` banner) only picks the marker colour of the bullet fix snippet.
 """
 from __future__ import annotations
 
@@ -11,11 +14,27 @@ from vitae.core.level import Finding, Level
 from vitae.core.narrow import is_object_dict
 from vitae.palette import DUOTONE
 from vitae.variation import parse_banner
+from vitae.variation_snippets import snippets
 from vitae.verify.pdf import banner_from_text
 
-# axes lib.typ reports through <vitae-axis> metadata; the value is the lib default (nothing reported, nothing to add).
-# bullet has no default: a document that never calls `list-marker` reports no bullet at all.
-CHECKED_DEFAULTS: dict[str, str | None] = {"contact-style": "icons", "bullet": None}
+# Axes lib.typ reports through <vitae-axis> metadata; the value is what a document that applies nothing is at (nothing
+# reported, nothing to add): the banner naming it is consistent with absent metadata. None: no default, the document must
+# call the primitive (bullet: `list-marker`; accent-role, skills-form, languages-form, date-place: their setter / call).
+# boundary is recorded for every section by lib ("family" included), so absent there only means no section at all.
+CHECKED_DEFAULTS: dict[str, str | None] = {
+    "contact-style": "icons", "bullet": None, "boundary": "family", "meta-style": "family", "contact-layout": "line",
+    "layout": "single", "margins": "family", "accent-role": None, "skills-form": None, "languages-form": None,
+    "date-place": None,
+}
+
+# Likely causes of a mismatch, per axis: where the banner's call goes (variation_snippets._WHERE says it in full).
+CAUSES: dict[str, str] = {
+    "boundary": "snippet not pasted, or a family wrapper of `section` overriding it (put it right after the family's own "
+                "`#let section`)",
+    "meta-style": "snippet not pasted, or placed after the family's `job` / `edu` wrappers that captured `entry`",
+    "date-place": "snippet not pasted, or placed after the family's wrappers that captured `entry`",
+}
+DEFAULT_CAUSE = "snippet not pasted, a family wrapper overriding it, or the call placed after the wrappers"
 
 
 def applied_axes(values: list[object]) -> dict[str, set[str]]:
@@ -43,7 +62,13 @@ def _fix(axis: str, want: str, family: str | None = None) -> str:
     if axis == "bullet":
         hue = "accent2" if family in DUOTONE else "accent"   # a duotone family's markers belong to hue B
         return f'#set list(marker: list-marker("{want}", {hue}))   // lib list-marker, in the family colour'
-    return f'#set-contact-style("{want}")   // once, after the imports, before the header'
+    if axis == "contact-style":
+        return f'#set-contact-style("{want}")   // once, after the imports, before the header'
+    return snippets({"v": "3", "seed": "", axis: want}, family)[axis]
+
+
+def _cause(axis: str) -> str:
+    return CAUSES.get(axis, DEFAULT_CAUSE)
 
 
 def check_variation(src: str, axis_values: list[object] | None = None) -> list[Finding]:
@@ -65,12 +90,14 @@ def check_variation(src: str, axis_values: list[object] | None = None) -> list[F
         if want is None:
             continue
         got = applied.get(axis)
+        fix, cause = _fix(axis, want, family), _cause(axis)
         if got is not None and len(got) > 1:
             out.append((Level.WARN, f"variation: mixed {axis} values ({', '.join(sorted(got))}); one value per CV, "
-                        f"banner says {want}; apply: {_fix(axis, want, family)}"))
+                        f"banner says {want}; apply: {fix}; likely cause: {cause}"))
         elif got is None and want == default:
             continue   # nothing reported and the banner names the default: consistent
         elif got is None or want not in got:
             shown = ", ".join(sorted(got)) if got else "none"
-            out.append((Level.WARN, f"variation: banner says {axis}={want}, document applied {shown}; apply: {_fix(axis, want, family)}"))
+            out.append((Level.WARN, f"variation: banner says {axis}={want}, document applied {shown}; "
+                        f"apply: {fix}; likely cause: {cause}"))
     return out
