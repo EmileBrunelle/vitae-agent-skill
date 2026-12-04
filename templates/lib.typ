@@ -1061,6 +1061,15 @@
   let wt = if bold { "bold" } else { "regular" }
   let w = measure(text(weight: wt, sample)).width
   let asc = measure(text(weight: wt, top-edge: "bounds", bottom-edge: "baseline", sample)).height
+  // A font without the sample glyph (Libertinus Serif has no ▪) has no top bound of its own: Typst measures the glyph
+  // from a fallback face, or finds none and answers 0pt. Every proportion of the fallback below hangs on `asc` and `w`,
+  // so a degenerate `asc` (under a third of the font's x-height, which no real glyph top is) is replaced by the
+  // x-height, measured from the font's own metrics, and `w` by the width of "x": the marker is still drawn, sized to
+  // the face. A font that has the glyph keeps the measure above, so the calibrated families are unchanged.
+  let xh = measure(text(weight: wt, top-edge: "x-height", bottom-edge: "baseline", "x")).height
+  let degenerate = asc < xh * 0.33
+  let asc = if degenerate { xh } else { asc }
+  let w = if degenerate { measure(text(weight: wt, "x")).width } else { w }
   let fam = text.font.first()
   if type(fam) == dictionary { fam = fam.name }
   let key = lower(fam) + "|" + if bold { "b" } else { "r" } + "|" + kind

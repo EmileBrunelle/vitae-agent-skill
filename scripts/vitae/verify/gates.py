@@ -33,6 +33,7 @@ from vitae.verify.groups import (
     typst_marks_and_contact,
 )
 from vitae.verify.layout import check_font_fallback
+from vitae.verify.marker_ink import check_marker_ink
 from vitae.verify.name_line import check_name_line
 from vitae.verify.pdf import bbox_pages
 from vitae.verify.placeholders import check_placeholders
@@ -230,6 +231,10 @@ def _bullet_runts(ctx: VerifyContext) -> list[Finding]:
     return check_runts(ctx.marks, ctx.bullets, fail=lambda msg: _bad(ctx, msg))
 
 
+def _marker_ink(ctx: VerifyContext) -> list[Finding]:
+    return check_marker_ink(ctx.marks, ctx.pdf, fail=lambda msg: _bad(ctx, msg))
+
+
 def _spacing_rhythm(ctx: VerifyContext) -> list[Finding]:
     return check_rhythm(ctx.marks, ctx.bullets, fail=lambda msg: _bad(ctx, msg))
 
@@ -304,6 +309,7 @@ LAYOUT_GATES: tuple[FnGate, ...] = (
     FnGate("group-proximity", _group_proximity, _can_query),
     FnGate("date-adjacency", _date_adjacency, _can_query),
     FnGate("bullet-runts", _bullet_runts, _can_query),
+    FnGate("marker-ink", _marker_ink, _can_query),
     FnGate("spacing-rhythm", _spacing_rhythm, _can_query),
     FnGate("contact-line", _contact_line, _can_query),
     FnGate("name-line", _name_line),

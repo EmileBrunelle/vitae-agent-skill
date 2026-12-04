@@ -78,7 +78,7 @@ CASES: list[tuple[str, Driver, tuple[str, ...], float]] = [
     ("pdftoppm render_pages_png", lambda t: pdf.render_pages_png(_pdf(t), str(t)), ("pdftoppm",), proc.POPPLER_S),
     ("pdftoppm render_pages", lambda t: pdf.render_pages(_pdf(t), str(t / "out"), 50), ("pdftoppm",), proc.POPPLER_S),
     ("pdftoppm _page_rasters", lambda t: pdf._page_rasters(_pdf(t), 50), ("pdftoppm",), proc.POPPLER_S),
-    ("pdftoppm ink", lambda t: ink._render_page(_pdf(t), 1), ("pdftoppm",), proc.POPPLER_S),
+    ("pdftoppm ink", lambda t: ink.render_page(_pdf(t), 1), ("pdftoppm",), proc.POPPLER_S),
     ("pdfdetach", lambda t: text.check_pdf_metadata(_pdf(t)), ("pdfdetach",), proc.POPPLER_S),
     ("typst --version", lambda t: env._cli_version(), ("typst", "--version"), proc.PROBE_S),
     ("typst fonts", lambda t: env.typst_fonts(), ("typst", "fonts"), proc.PROBE_S),
