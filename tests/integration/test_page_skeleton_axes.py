@@ -148,7 +148,7 @@ def sec(opts: str = "", title: str = "Experience") -> str:
 
 def test_hang_puts_the_title_left_of_the_content_and_level_with_its_first_line(tmp_path: Path) -> None:
     src = build(tmp_path, sec('heading-place: "hang"'))
-    assert axes(src) == [("heading-place", "hang")]
+    assert axes(src) == [("boundary", "family"), ("heading-place", "hang")]
     w = words(tmp_path)
     assert w["Experience"][2] < w["content-line"][0]
     assert abs(w["Experience"][3] - w["content-line"][3]) < 3.0
@@ -159,7 +159,7 @@ def test_hang_width_limit_case_and_default_above(tmp_path: Path) -> None:
     build(tmp_path, sec('heading-place: "hang", hang-width: 5cm'))
     assert words(tmp_path)["content-line"][0] == pytest.approx((1 + 5 + 0.4) * 72 / 2.54, abs=1.0)
     src = build(tmp_path, sec())
-    assert axes(src) == []
+    assert axes(src) == [("boundary", "family")]
     w = words(tmp_path)
     assert w["Experience"][3] < w["content-line"][1]
 
@@ -169,8 +169,8 @@ def test_boundary_values_are_recorded(tmp_path: Path, boundary: str) -> None:
     assert axes(build(tmp_path, sec(f'boundary: "{boundary}"'))) == [("boundary", boundary)]
 
 
-def test_boundary_family_keeps_the_rule_argument_and_records_nothing(tmp_path: Path) -> None:
-    assert axes(build(tmp_path, sec('boundary: "family", rule: "inline"'))) == []
+def test_boundary_family_keeps_the_rule_argument_and_records_the_default(tmp_path: Path) -> None:
+    assert axes(build(tmp_path, sec('boundary: "family", rule: "inline"'))) == [("boundary", "family")]
 
 
 @pytest.mark.parametrize("hue", ["#b3261e", "#1f6f43", "#1d4e9f", "#7a2e8e", "#0b7a8a", "#e0aa00", "#ff00ff", "#00ffff"])
@@ -231,11 +231,11 @@ def test_bar_sits_above_and_rule_below_under_the_title(tmp_path: Path) -> None:
 @pytest.mark.parametrize(("mode", "shown"), [("smallcaps", None), ("upper", "EXPERIENCE")])
 def test_heading_case(tmp_path: Path, mode: str, shown: str | None) -> None:
     src = build(tmp_path, sec(f'heading-case: "{mode}"'))
-    assert axes(src) == [("heading-case", mode)]
+    assert axes(src) == [("boundary", "family"), ("heading-case", mode)]
     w = words(tmp_path)
     assert (shown or "Experience") in w   # smallcaps keeps the text, upper changes it
     normal = build(tmp_path, sec())
-    assert axes(normal) == []
+    assert axes(normal) == [("boundary", "family")]
     assert "Experience" in words(tmp_path)
 
 
@@ -298,3 +298,10 @@ def test_section_defaults_and_single_frame_render_exactly_as_before(tmp_path: Pa
     ref = render_pages(tmp_path, "ref", "#let S = ref-section\n" + DEFAULT_CASES)
     new = render_pages(tmp_path, "new", "#let S = section\n#page-frame(main: [" + DEFAULT_CASES + "])")
     assert ref and ref == new
+
+
+def test_a_none_section_beside_a_default_one_does_not_declare_the_document(tmp_path: Path) -> None:
+    from vitae.verify.variation import declares_boundary_none
+    both: list[object] = [{"axis": a, "value": v} for a, v in axes(build(tmp_path, sec('boundary: "none"') + "\n" + sec()))]
+    only: list[object] = [{"axis": a, "value": v} for a, v in axes(build(tmp_path, sec('boundary: "none"') + "\n" + sec('boundary: "none"')))]
+    assert not declares_boundary_none(both) and declares_boundary_none(only)

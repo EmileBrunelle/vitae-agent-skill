@@ -485,7 +485,7 @@
       } else if boundary == "band" { block(width: 100%, fill: band-fill(acc), inset: (x: 4pt, y: 3pt), ttl) }
       else if boundary == "tick" { block(stroke: (left: 2pt + acc), inset: (left: 6pt, y: 1pt), ttl) } else { ttl }
     let note = {
-      if boundary != "family" { note-axis("boundary", boundary) }
+      note-axis("boundary", boundary)   // every section, "family" included: verify reads whether a declared "none" covers them all
       if heading-case != "normal" { note-axis("heading-case", heading-case) }
       if hang and not hang-default { note-axis("heading-place", "hang") }
     }

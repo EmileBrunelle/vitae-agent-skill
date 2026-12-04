@@ -100,11 +100,11 @@ def test_a_title_really_too_close_in_a_left_sidebar_page_still_fails(
     assert left_sidebar_ratio(tmp_path, main_title, above=-8) < PROX_FAIL
 
 
-def whitespace_only_page(tmp_path: Path, declare: bool, family: str | None = None) -> tuple[list[tuple[bool, str]], bool]:
+def whitespace_only_page(tmp_path: Path, declare: bool, family: str | None = None, other: str = "") -> tuple[list[tuple[bool, str]], bool]:
     """check_whitespace on a page whose sections are separated by blank space alone (no rule, bar or mark), as the
     verify command calls it: the declaration is read from the compiled source, the family from its FAMILY line."""
     sections = "\n\n#v(12pt)\n".join(f"*Section {n}*\n\nLine one of {n}\n\nLine two of {n}" for n in range(1, 9))
-    typ, pdf = compile_doc(tmp_path, (f"// FAMILY: {family}\n" if family else "") + HEAD.replace("height: 300pt", "height: auto") + (DECLARE if declare else "")
+    typ, pdf = compile_doc(tmp_path, (f"// FAMILY: {family}\n" if family else "") + HEAD.replace("height: 300pt", "height: auto") + (DECLARE if declare else "") + other
                            + "#set par(spacing: 0.5em, leading: 0.5em)\n" + sections + "\n")
     axes = typst_values(str(typ), "<vitae-axis>")
     declared = axes is not None and declares_boundary_none(axes)
@@ -132,3 +132,10 @@ def test_a_deviceless_family_line_is_not_a_fail_in_a_cv(tmp_path: Path, liberati
     found, declared = whitespace_only_page(tmp_path, declare=False, family="humanist-quiet")
     assert not declared
     assert not any(f for f, _ in found) and any(m.startswith(WHITESPACE_ONLY_NOTE) for _, m in found), found
+
+
+def test_one_none_among_other_boundaries_does_not_silence_the_fail(tmp_path: Path, liberation: None) -> None:
+    other = '#metadata((axis: "boundary", value: "rule-below"))<vitae-axis>\n'
+    found, declared = whitespace_only_page(tmp_path, declare=True, other=other)
+    assert not declared
+    assert any(f and "boundaries carry no ink" in m for f, m in found), found

@@ -30,8 +30,13 @@ def applied_axes(values: list[object]) -> dict[str, set[str]]:
 
 
 def declares_boundary_none(values: list[object]) -> bool:
-    """True when the document declared `#metadata((axis: \"boundary\", value: \"none\"))<vitae-axis>`: whitespace-only sections."""
-    return "none" in applied_axes(values).get("boundary", set())
+    """True when every recorded `boundary` axis is "none": the whole document is whitespace-only on purpose.
+
+    lib.typ records the boundary of every section (the default, "family", included), so one section with another value
+    means some boundary is meant to carry ink and the declaration does not cover the document. A document that records no
+    boundary at all (hand-written metadata aside) declares nothing.
+    """
+    return applied_axes(values).get("boundary") == {"none"}
 
 
 def _fix(axis: str, want: str, family: str | None = None) -> str:
