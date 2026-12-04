@@ -114,7 +114,7 @@
 }
 #let gutter-width-state = state("gutter-width", 2.6cm)
 #let set-gutter-width(value) = {
-  assert(type(value) == length, message: "set-gutter-width: the width is a length (2.6cm)")
+  assert(type(value) in (length, relative, ratio), message: "set-gutter-width: the width is a length, a relative or a ratio (2.6cm, 18 %)")
   gutter-width-state.update(value)
 }
 // name-fill — the document name in the colour its accent role gives it (a family sets size and face around it).
@@ -968,7 +968,7 @@
   } else if above == auto {
     // `auto`: the gap to the row above is the body leading (+ `lift`), so a
     // row's own wrapped lines never sit farther apart than two rows do.
-    context block(above: if narrow-columns-state.get() { calc.max(par.leading.to-absolute() + lift, 2.2 * par.leading.to-absolute()) } else { par.leading.to-absolute() + lift },
+    context block(above: if narrow-columns-state.get() { calc.max(par.leading.to-absolute() + lift.to-absolute(), 2.2 * par.leading.to-absolute()) } else { par.leading.to-absolute() + lift },
       below: if below == none { auto } else { below }, row)
   } else {
     block(above: if above == none { auto } else { above },

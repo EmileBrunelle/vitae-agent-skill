@@ -137,3 +137,29 @@ def test_accent_role_wins_over_section_stroke_and_title_st(toolchain: str, tmp_p
     colours = {p for row in grid(png) for p in row}
     assert any(r < 40 and g < 40 and b > 200 for r, g, b in colours) == explicit    # (pdfium rounds channels)
     assert any(r > 200 and g < 40 and b < 40 for r, g, b in colours) == (not explicit)
+
+
+
+
+def test_srow_under_a_sidebar_takes_an_em_lift(toolchain: str, tmp_path: Path) -> None:
+    """`srow(lift:)` with an em part used to crash `calc.max` in a narrow (sidebar) column."""
+    body = '#page-frame(layout: "sidebar-left", main: [MAIN], side: [#srow("Tools", "alpha, beta", above: auto, lift: 0.2em)])'
+    pdf = compile_doc(tmp_path, body)
+    assert "alpha," in {w[1] for w in (word_boxes(str(pdf), with_text=True) or [[]])[0]}
+
+
+def test_set_gutter_width_takes_ratio_and_relative(toolchain: str, tmp_path: Path) -> None:
+    entry = '#entry("Engineer", "Acme", "2020 – 2023", none, date-place: "gutter")'
+    def left(setter: str) -> float:
+        pdf = compile_doc(tmp_path, setter + entry)
+        return next(w for w in (word_boxes(str(pdf), with_text=True) or [[]])[0] if w[1] == "Engineer")[0][0]
+    default = left("")
+    assert left("#set-gutter-width(18%)") != default
+    relative = left("#set-gutter-width(2cm + 10%)")      # 2cm + 5 % of this 12 cm column is 2.6cm, the default: 10 % is not
+    assert relative != default
+    assert left("#set-gutter-width(2cm + 5%)") == default
+
+
+def test_set_gutter_width_refuses_other_types(toolchain: str, tmp_path: Path) -> None:
+    with pytest.raises(Exception, match="set-gutter-width"):
+        compile_doc(tmp_path, '#set-gutter-width("wide")\n#entry("E", "A", "2020", none, date-place: "gutter")')
