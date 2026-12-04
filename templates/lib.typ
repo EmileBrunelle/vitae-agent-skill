@@ -50,6 +50,8 @@
 // date-place — the document-level default of `entry(date-place:)`: "right" (DEFAULT) or "inline". Set once with
 // `set-date-place("inline")`; an explicit `entry(date-place:)` still overrides it for that entry.
 #let date-place-state = state("date-place", "right")
+// set by `page-frame(layout: "sidebar-right")`: a main column beside a right sidebar never right-flushes an entry's date (see `entry`)
+#let sidebar-right-state = state("sidebar-right", false)
 #let set-date-place(value) = {
   assert(value in ("right", "inline", "above", "gutter"),
     message: "date-place must be \"right\", \"inline\", \"above\" or \"gutter\"")
@@ -585,6 +587,9 @@
   assert(head-in in ("above", "side"), message: "head-in is \"above\" or \"side\"")
   margins-axis(margins)
   if layout != "single" { note-axis("layout", layout) }
+  // measured: with the sidebar on the right, pdftotext (plain) reads a right-flushed date of the main column apart from
+  // its role (after the bullets), though the org line runs under it; `entry` then sets every date inline
+  if layout == "sidebar-right" { sidebar-right-state.update(true) }
   let in-side = layout != "single" and head-in == "side"
   if head != none and not in-side { block(above: 0pt, below: head-gap, width: 100%, head) }
   if layout == "single" { main } else {
@@ -755,7 +760,7 @@
       // first line may stop short of the date), a wrapping role — goes inline.
       let dw = measure(date-st(dates)).width
       let lw = if has-line { measure(text(size: meta-size, line)).width } else { 0pt }
-      let right = not date-inline and (measure(role-st(role)).width <= size.width - dw
+      let right = not date-inline and not sidebar-right-state.get() and (measure(role-st(role)).width <= size.width - dw
         and lw >= size.width - dw + 0.5pt and lw <= size.width)
       head(not right)
     }) })
@@ -817,7 +822,7 @@
           let dw = measure(date-c).width
           let lw = measure(org-line).width
           let rw = measure(role-line).width
-          if lw + dw + 8pt <= size.width and rw >= size.width - dw + 0.5pt and rw <= size.width { right-row } else { inline-row }
+          if not sidebar-right-state.get() and lw + dw + 8pt <= size.width and rw >= size.width - dw + 0.5pt and rw <= size.width { right-row } else { inline-row }
         }) }
         #v(clr + gap)
         #role-line

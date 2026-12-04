@@ -58,8 +58,6 @@ KNOWN: dict[tuple[str, str], tuple[str, ...]] = {
     ),
     ('color-band', 'layout=sidebar-right'): (
         'FAIL  group proximity: 2/7 groups sit closer to the next block than their own lines are to each other (worst "[Role]": largest gap inside 7.0pt ("[Employer] — [City, Region]" -> "[contract or mode, if"), gap to the next block 0.0pt ("[contract or mode, if" -> "LANGUAGES"), ratio 0.00; need >= 0.7)',
-        'FAIL  date adjacency: rebuild entry "[Role]" with the family\'s unmodified job() / lib entry() (no override of its org-st/date-st/meta-size, no hand-built head): lib entry() already set its date inline after the role, so only a modified entry is read out of order; if it already is unmodified, report the .typ and PDF — measured: entry "[Role]"\'s date is read in the middle of its role (before "[item],") (pdftotext, like the ATS extractors that cluster lines the same way, reads a right-flushed date in place only when a text line under it overlaps its x-range; references/ats.md, Entry-with-no-bullets trap)',
-        'FAIL  date adjacency: rebuild entry "[Role]" with the family\'s unmodified job() / lib entry() (no override of its org-st/date-st/meta-size, no hand-built head): lib entry() already runs its org line under the date, so only a modified entry is read out of order; if it already is unmodified, report the .typ and PDF — measured: entry "[Role]"\'s date is read in the middle of its role (before "[Role]") (pdftotext, like the ATS extractors that cluster lines the same way, reads a right-flushed date in place only when a text line under it overlaps its x-range; references/ats.md, Entry-with-no-bullets trap)',
     ),
     ('editorial-serif', 'layout=sidebar-left'): (
         'FAIL  group proximity: 3/7 groups sit closer to the next block than their own lines are to each other (worst "[Category from the facts] ": largest gap inside 9.6pt ("[item] facts support, with" -> "[Category from the facts]"), gap to the next block 0.0pt ("[item], [item], [item], [ite" -> "[Target-field] Experience"), ratio 0.00; need >= 0.7)',
@@ -72,9 +70,6 @@ KNOWN: dict[tuple[str, str], tuple[str, ...]] = {
     ),
     ('gutter-rail', 'layout=sidebar-left'): (
         'FAIL  section proximity: 1/6 titles sit closer to the block above than to their own first line (worst "Skills": gap above 9.1pt, gap below 14.4pt, ratio 0.63; need >= 0.7) — fix the family\'s `section` (its `above` and the gap under the title), not the content file',
-    ),
-    ('gutter-rail', 'layout=sidebar-right'): (
-        'FAIL  date adjacency: rebuild entry "[Role]" with the family\'s unmodified job() / lib entry() (no override of its org-st/date-st/meta-size, no hand-built head): lib entry() already set its date inline after the role, so only a modified entry is read out of order; if it already is unmodified, report the .typ and PDF — measured: entry "[Role]"\'s date is read in the middle of its role (before "[item]") (pdftotext, like the ATS extractors that cluster lines the same way, reads a right-flushed date in place only when a text line under it overlaps its x-range; references/ats.md, Entry-with-no-bullets trap)',
     ),
     ('hard-edge', 'layout=sidebar-left'): (
         'FAIL  section proximity: 1/6 titles sit closer to the block above than to their own first line (worst "Languages": gap above 1.7pt, gap below 14.4pt, ratio 0.12; need >= 0.7) — fix the family\'s `section` (its `above` and the gap under the title), not the content file',

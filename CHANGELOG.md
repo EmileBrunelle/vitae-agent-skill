@@ -15,6 +15,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 
 ### Fixed
 
+- `page-frame(layout: "sidebar-right")`: plain `pdftotext` read a right-flushed date of the main column apart from its role (after the bullets), though the org line ran under it; `entry` now sets the date inline there (no other layout changes). verify's date-adjacency gate counts only the words of the entry's own x-band as the role, so a sidebar word at the same height no longer reads as "the middle of the role".
 - `list-marker` drew nothing (a zero-size shape) on a font that lacks the kind's sample glyph and is not in the calibrated `marker-ink` table: `square` (▪) on Libertinus Serif, Geist, Montserrat, Fira Sans, Caladea, ... (measured: no ink on the page). A degenerate measured top bound is now replaced by the font's own x-height (and `w` by the width of "x"), so any installed font gets a sized marker; the table's values and every family page are unchanged (md5 of 29 family pages at 72 dpi identical). New `marker-ink` verify gate (layout gates): a `<vitae-bullet>` whose marker zone has no ink is a FAIL, with the cause and the fix (WARN on the pypdf fallback).
 
 ### Changed
