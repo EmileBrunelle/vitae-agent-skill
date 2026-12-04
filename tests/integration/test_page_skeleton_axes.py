@@ -4,6 +4,7 @@ coordinates, pdftoppm luma). Every default keeps the lib's rendering (checked ag
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -186,12 +187,30 @@ def test_band_sits_behind_the_title_across_the_width_and_tick_is_a_narrow_bar(tm
     row = [im.getpixel((x, y)) for x in range(im.width)]
     tinted = [x for x, v in enumerate(row) if v < 230]
     assert tinted and tinted[-1] - tinted[0] > 0.8 * (15 - 2) * 72 / 2.54
-    build(tmp_path, sec('boundary: "tick", accent: rgb("#1d4e9f")'))
-    subprocess.run(["pdftoppm", "-r", "72", "-png", "-singlefile", str(tmp_path / "t.pdf"), str(tmp_path / "p")], check=True)
+
+
+def test_tick_is_a_2pt_bar_as_tall_as_the_title(tmp_path: Path) -> None:
+    build(tmp_path, sec('boundary: "tick", accent: rgb("#1d4e9f")', title="Experience"))
+    scale = 4   # 288 ppi: 2pt = 8px, 1pt = 4px
+    subprocess.run(["pdftoppm", "-r", str(72 * scale), "-png", "-singlefile", str(tmp_path / "t.pdf"), str(tmp_path / "p")],
+                   check=True)
     im = Image.open(tmp_path / "p.png").convert("L")
     t = words(tmp_path)["Experience"]
-    xs = [x for x in range(im.width) if im.getpixel((x, int((t[1] + t[3]) / 2))) < 120 and x < t[0]]
-    assert xs and xs[-1] - xs[0] <= 3 and t[0] - xs[-1] <= 10
+    x_lim = int(t[0] * scale)
+    mid = int((t[1] + t[3]) / 2 * scale)
+    row = [x for x in range(max(0, x_lim - 60), x_lim) if im.getpixel((x, mid)) < 140]
+    assert row, "no tick left of the title"
+    width = row[-1] - row[0] + 1
+    assert 7 <= width <= 9, f"tick is {width / scale:.2f}pt wide, not 2pt"
+    col = row[0] + 1
+    top = bot = mid   # the contiguous dark run through the middle of the title, in the tick's own column
+    while im.getpixel((col, top - 1)) < 140:
+        top -= 1
+    while im.getpixel((col, bot + 1)) < 140:
+        bot += 1
+    height = bot - top + 1
+    title_h = (t[3] - t[1]) * scale
+    assert 0.7 * title_h <= height <= 1.3 * title_h, f"tick is {height / scale:.1f}pt tall, title {title_h / scale:.1f}pt"
 
 
 def test_bar_sits_above_and_rule_below_under_the_title(tmp_path: Path) -> None:
@@ -228,3 +247,50 @@ def test_unknown_option_values_are_refused(tmp_path: Path) -> None:
     for opt in ('boundary: "wavy"', 'heading-case: "lower"', 'heading-place: "below"'):
         with pytest.raises(subprocess.CalledProcessError):
             build(tmp_path, sec(opt))
+
+
+# ---------------- defaults keep the old rendering ----------------
+# The `section` of the lib before the opt-in axes, frozen here: the fixture below renders once with it and once with the
+# lib's own section, every pre-existing argument and every default, and the pages must be pixel-identical. Same machine,
+# same fonts, so no snapshot goes stale: the frozen function is the reference, not a stored image.
+FROZEN_SECTION = '''#let ref-section(t, body, rule: "above", stroke: 0.6pt + luma(190), title-st: it => text(weight: "bold", it),
+             mark: none, mark-gap: 7pt, lift: 0.30em, inline-gap: 8pt, above: 16.5pt, above-gap: 4pt, below: 8pt,
+             rhythm: 1.0, airy: false) = {
+  assert(rule in ("above", "inline", none), message: "section: rule is \\"above\\", \\"inline\\" or none")
+  block(breakable: false, above: above * rhythm * if airy { 1.25 } else { 1 }, below: 0pt)[
+    #if rule == "above" { line(length: 100%, stroke: stroke); v(above-gap * rhythm) }
+    #if mark != none { mark; h(mark-gap) }#title-st(t)#if rule == "inline" {
+      h(inline-gap); box(width: 1fr, height: 0pt, baseline: -lift, line(length: 100%, stroke: stroke))
+    }
+    #v(below * rhythm)
+    #block(above: 0pt, below: 0pt, width: 100%, body)
+  ]
+}
+'''
+DEFAULT_CASES = """
+#S("Alpha", lorem(12))
+#S("Beta", lorem(12), rule: "inline")
+#S("Gamma", lorem(12), rule: none)
+#S("Delta", lorem(12), airy: true, rhythm: 1.2)
+#S("Eps", lorem(12), mark: box(width: 5pt, height: 5pt, fill: red), mark-gap: 4pt)
+#S("Zeta", lorem(12), rule: "inline", lift: 0.5em, inline-gap: 3pt, title-st: it => text(style: "italic", it))
+#S("Eta", lorem(12), stroke: 1pt + blue, above-gap: 6pt, below: 12pt)
+"""
+
+
+def render_pages(tmp: Path, name: str, body: str) -> list[str]:
+    d = tmp / name
+    d.mkdir()
+    for f in ("lib.typ", "icons.typ"):
+        shutil.copy(ROOT / "templates" / f, d)
+    (d / "t.typ").write_text(HEAD.replace("margin: 1cm", 'margin: page-margins("family", family: 1.5cm)') + FROZEN_SECTION + body,
+                             encoding="utf-8")
+    subprocess.run(["typst", "compile", str(d / "t.typ"), str(d / "t.pdf")], check=True, capture_output=True, text=True)
+    subprocess.run(["pdftoppm", "-r", "72", "-png", str(d / "t.pdf"), str(d / "p")], check=True)
+    return [hashlib.md5(p.read_bytes()).hexdigest() for p in sorted(d.glob("p*.png"))]
+
+
+def test_section_defaults_and_single_frame_render_exactly_as_before(tmp_path: Path) -> None:
+    ref = render_pages(tmp_path, "ref", "#let S = ref-section\n" + DEFAULT_CASES)
+    new = render_pages(tmp_path, "new", "#let S = section\n#page-frame(main: [" + DEFAULT_CASES + "])")
+    assert ref and ref == new
