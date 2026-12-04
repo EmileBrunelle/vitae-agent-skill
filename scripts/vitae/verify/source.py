@@ -183,6 +183,10 @@ def check_no_split(source: str, pages: list[str], *, secs: Sequence[Mark] | None
         tries = [first]
         if len(lines) > 1 and _NUMERAL_RE.fullmatch(first):
             tries = [f"{first} {lines[1]}", lines[1]]
+        # a numbered heading extracted on ONE line ("6 Languages", "VI. Languages"): also try it without its numeral
+        head, _, rest = first.partition(" ")
+        if rest.strip() and _NUMERAL_RE.fullmatch(head):
+            tries.append(rest.strip())
         ok = any(_opens_section(t, headings, loose) for t in tries)
         first = tries[0]
         out.append((not ok,
