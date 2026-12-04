@@ -210,7 +210,7 @@ class TestTextGates:
         monkeypatch.setattr(text.shutil, "which", lambda n, *a, **k: None)
 
     def _use(self, monkeypatch, exc: BaseException):
-        monkeypatch.setattr(text.importlib, "import_module", lambda name, *a: _fake_pypdf(exc))
+        monkeypatch.setattr(text.importlib, "import_module", lambda name, *a: _fake_pypdf(exc).errors if name == "pypdf.errors" else _fake_pypdf(exc))
 
     @pytest.mark.parametrize("exc", [OSError("gone"), ValueError("bad"), _PyPdfError("corrupt")])
     def test_unreadable_pdf_gives_no_metadata_finding(self, monkeypatch, exc):
