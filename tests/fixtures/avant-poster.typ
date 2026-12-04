@@ -53,17 +53,21 @@
 // The bleed is a `place`d rect at dx: -mx — `place` takes no flow space and
 // emits no text, so the bar costs nothing in the layout and nothing in the
 // extraction.
-#let section(t, body, airy: false) = block(width: 100%, breakable: false,
-  above: if airy { 23.5pt * rhythm } else { 18.5pt * rhythm }, below: 0pt)[
+#let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
+#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+  lib-section(t, body,
+    above: if airy { 23.5pt } else { 18.5pt }, below: 10pt, rhythm: rhythm, accent: accent,
+    title-st: it => text(font: dispf, size: 12.5pt, weight: "bold", fill: dark, upper(it)),
+    boundary: boundary, heading-case: heading-case, heading-place: heading-place,
+    device: (title, acc, h) => [
   #box(width: 100%, height: 13pt)[
     #place(horizon + left, dx: -mx,
-      rect(width: mx + 30pt, height: 5pt, fill: accent))
+      rect(width: mx + 30pt, height: 5pt, fill: acc))
     #place(horizon + left, dx: 38pt,
-      text(font: dispf, size: 12.5pt, weight: "bold", fill: dark)[#upper(t)])
+      text(font: dispf, size: 12.5pt, weight: "bold", fill: dark)[#upper(title)])
   ]
-  #v(10pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
+])
+}
 
 // dates right-flush in hue B; the organization line under the entry anchors the
 // date in the extraction (ats.md, orphaned-date trap)

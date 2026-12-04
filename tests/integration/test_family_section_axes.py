@@ -21,6 +21,7 @@ pytestmark = pytest.mark.skipif(not (shutil.which("typst") and pdf_tool("pdftopp
 
 FROZEN = Path(__file__).parent / "frozen_sections"
 FAMILIES = (
+    "avant-poster",
     "keyline-corporate",
 )
 # the delegated definition: from its alias line up to the first blank line
