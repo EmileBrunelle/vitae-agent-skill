@@ -42,15 +42,20 @@
 // left of the title. The rule is what separates sections — the vertical
 // keyline marks the title and is invisible to a horizontal boundary scan,
 // which is why this family used to buy separation with empty space alone.
-#let section(t, body, airy: false) = block(breakable: false,
-  above: if airy { 20.5pt * rhythm } else { 16.5pt * rhythm }, below: 0pt)[
+#let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
+#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+  lib-section(t, body,
+    above: if airy { 20.5pt } else { 16.5pt }, below: 11.5pt, rhythm: rhythm, accent: accent,
+    title-st: it => text(font: dispf, size: 13pt, weight: "bold", fill: dark, it),
+    boundary: boundary, heading-case: heading-case, heading-place: heading-place,
+    stroke: 0.6pt + soft,
+    device: (title, acc, h) => [
   #block(above: 0pt, below: 5pt * rhythm)[#line(length: 100%, stroke: 0.6pt + soft)]
-  #box(inset: (left: 11pt), stroke: (left: 4pt + accent))[
-    #text(font: dispf, size: 13pt, weight: "bold", fill: dark)[#t]
+  #box(inset: (left: 11pt), stroke: (left: 4pt + acc))[
+    #text(font: dispf, size: 13pt, weight: "bold", fill: dark)[#title]
   ]
-  #v(11.5pt * rhythm)
-  #block(above: 0pt, below: 0pt, width: 100%, body)
-]
+])
+}
 
 #let job(role, org, dates, note, expected: false) = entry(role, org, dates, note, expected: expected,
   date-st: it => text(size: 9pt, fill: accent, weight: "bold", it),
