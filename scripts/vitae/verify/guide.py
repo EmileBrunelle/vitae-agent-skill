@@ -15,7 +15,6 @@ Run as a CLI step of the skill's guide workflow (references/companion-guide.md),
 """
 from __future__ import annotations
 
-import argparse
 import os
 import sys
 import tempfile
@@ -24,6 +23,7 @@ from collections.abc import Sequence
 
 from vitae.core import limits, proc
 from vitae.core.base import Mark
+from vitae.core.cliargs import Parser
 from vitae.core.env import preflight
 from vitae.verify.groups.query import HEADING_SELECTOR, typst_query
 from vitae.verify.pdf import compile_or_messages, ensure_icons, extract_text
@@ -114,11 +114,15 @@ def check_guide(typ: str) -> tuple[bool, list[tuple[bool, str]]]:
     return True, [(False, f"no orphan heading across {len(pages)} page(s), {len(headings)} heading(s)")]
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description="One binary gate for the companion guide: no orphan heading.",
+def build_parser() -> Parser:
+    ap = Parser(description="One binary gate for the companion guide: no orphan heading.",
                                  epilog="a positional starting with '-' needs '--' before it", allow_abbrev=False)
     ap.add_argument("typ", metavar="guide.typ", help="the guide source")
-    typ = ap.parse_args().typ
+    return ap
+
+
+def main() -> None:
+    typ = build_parser().parse_intermixed_args().typ
     limits.check_size(typ, limits.MAX_TYP_BYTES)
     ok, msgs = proc.guarded(lambda: check_guide(typ))
     for is_fail, msg in msgs:

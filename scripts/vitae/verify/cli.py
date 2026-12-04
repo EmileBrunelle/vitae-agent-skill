@@ -16,7 +16,7 @@ Usage:
          verify.py --tune cv.typ 1 94 96
 
 --gates (the new gates alone on a compiled PDF), --render (one PNG per page) and --text (the text the gates read)
-are agent-facing helpers. `_parser` is the one argparse parser of every mode (`verify.py -h` prints it); a usage error,
+are agent-facing helpers. `build_parser` is the one argparse parser of every mode (`verify.py -h` prints it); a usage error,
 an unknown argument or an option that does not apply to the mode is exit 2, never 1 (which means "the gate failed").
 
 Gate order for one CV (`check_cv`; every line is printed as OK, WARN, FAIL or INFO, and the exit code is 1 if any
@@ -87,6 +87,7 @@ from typing import NoReturn
 
 from vitae.core import limits, proc, profiling
 from vitae.core.base import FOOTER_GATE, HIDDEN_PPI, DetailRow
+from vitae.core.cliargs import Parser
 from vitae.core.env import pdf_backend, preflight
 from vitae.verify.cv import ALLOW_REFUSED, PageTarget, check_all, check_cv, placeholders_allowed, refuse_academic
 from vitae.verify.gates import LAYOUT_GATES, make_context
@@ -96,7 +97,7 @@ from vitae.verify.source import fill_args_ok
 from vitae.verify.tune import FillTarget, LeadingBounds, tune
 
 
-class _Parser(argparse.ArgumentParser):
+class _Parser(Parser):
     """The one parser of verify.py. A usage error is exit 2 (never 1, which means "the gate failed"); a limit error from a
     `type=` validator is the single `verify.py: error: ...` line of `limits.fail`, without the usage."""
 
@@ -120,7 +121,7 @@ _ACCEPTS: dict[str, frozenset[str]] = {
 _FLAG = {"typ": "cv.typ", "pages": "PAGES", "fill_min": "FILL_MIN", "fill_max": "FILL_MAX", "lo": "LEADING_LO", "hi": "LEADING_HI"}
 
 
-def _parser() -> _Parser:
+def build_parser() -> Parser:
     ap = _Parser(description="One-command gate for the mechanical subset of the CV checks: cv.typ EXPECTED_PAGES [FILL_MIN FILL_MAX] "
                              "(the default mode), or one of the modes below. Exit 0 PASS, 1 gate FAIL, 2 usage error.",
                  epilog="a positional starting with '-' needs '--' before it", allow_abbrev=False)
@@ -183,13 +184,13 @@ def _checked(ap: argparse.ArgumentParser, ns: argparse.Namespace) -> str:
 
 def _parse(argv: list[str]) -> tuple[argparse.Namespace, str]:
     """The namespace and the mode of a command line; -h/--help and every usage error exit here (argparse)."""
-    ap = _parser()
+    ap = build_parser()
     ns = ap.parse_intermixed_args(argv)
     return ns, _checked(ap, ns)
 
 
 def main() -> tuple[int, str | None]:
-    """Parse the command line (one parser, `_parser`) and run the mode.
+    """Parse the command line (one parser, `build_parser`) and run the mode.
 
     Every mode ends in sys.exit, except the gate modes, which return (exit code, footer): the footer is the NEXT
     line `run_cli` prints last on a non-zero exit, None until the mode's preflight passed. Under --json the run is

@@ -31,7 +31,6 @@ them. Prefer FILL-based sets (Tabler *-filled, Phosphor *-fill, Bootstrap
 """
 from __future__ import annotations
 
-import argparse
 import http.client
 import json
 import os
@@ -40,6 +39,7 @@ import sys
 import unicodedata
 import urllib.request
 
+from vitae.core.cliargs import Parser
 from vitae.core.narrow import is_object_dict
 
 API = "https://api.iconify.design"
@@ -160,11 +160,15 @@ def usable(var: str, name: str, icon: object) -> str | None:
 # and a build with no network gets no marks at all. Ceiling: fine at one CV per
 # session. If builds get frequent or offline-first matters, cache the last good
 # icons.typ under ~/.cache/vitae/ and copy it in when the fetch fails.
-def main() -> None:
-    ap = argparse.ArgumentParser(description="Write icons.typ (the icon set the templates import) into a folder.",
+def build_parser() -> Parser:
+    ap = Parser(description="Write icons.typ (the icon set the templates import) into a folder.",
                                  epilog="a folder starting with '-' needs '--' before it", allow_abbrev=False)
     ap.add_argument("folder", help="the folder icons.typ is written into")
-    args = ap.parse_args()
+    return ap
+
+
+def main() -> None:
+    args = build_parser().parse_intermixed_args()
     out = args.folder.rstrip("/") + "/icons.typ"
 
     by_prefix: dict[str, list[tuple[str, str]]] = {}
