@@ -30,7 +30,7 @@ CASES: list[tuple[str, list[str], bool]] = [
     ("gate-1p", [CVR, "1", "--allow-placeholders"], True),
     ("gate-fill", [CVR, "1", "90", "93", "--allow-placeholders"], True),
     ("gate-flag-first", ["--allow-placeholders", CVR, "1"], True),
-    ("gate-facts", [CVR, "1", "--facts", f"{T}/facts.md", "--allow-placeholders"], True),
+    ("gate-facts", [CVR, "1", "--facts", f"{T}/facts.txt", "--allow-placeholders"], True),
     ("gate-rebuild", [CVR, "1", "--rebuild", "--allow-placeholders"], True),
     ("gate-wrong-pages", [CVR, "3", "--allow-placeholders"], True),
     ("gate-json", [CVR, "1", "--allow-placeholders", "--json"], True),
@@ -97,7 +97,7 @@ CASES: list[tuple[str, list[str], bool]] = [
 def _scratch(tmp: Path) -> Path:
     work = tmp / "w"
     shutil.copytree(ROOT / "templates", work)
-    (work / "facts.md").write_text("Founded in 2020.\n", encoding="utf-8")
+    (work / "facts.txt").write_text("Founded in 2020.\n", encoding="utf-8")
     only = work / "only"
     only.mkdir()
     for name in ("resume.typ", "lib.typ", "icons.typ"):

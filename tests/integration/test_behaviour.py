@@ -197,7 +197,7 @@ def test_text_render_bad(a_template_pdf: Path, check: Check, py: str, scratch: P
     d.mkdir()
     (d / "bad.pdf").write_text("this is not a pdf\n")
     for m in ("--text", "--render"):
-        r = check(f"text-render-bad/{m.strip('-')}", [py, "-I", "scripts/verify.py", m, d / "bad.pdf", "--out", d / "o"])
+        r = check(f"text-render-bad/{m.strip('-')}", [py, "-I", "scripts/verify.py", m, d / "bad.pdf", *(["--out", d / "o"] if m == "--render" else [])])
         txt = r.output.rstrip("\n")
         assert r.rc == 1, f"{m} exit {r.rc}, expected 1: {txt}"
         assert len(txt.splitlines()) == 1 and grep(txt, r"^FAIL  .*not a readable PDF"), f"{m}: bad message: {txt}"
