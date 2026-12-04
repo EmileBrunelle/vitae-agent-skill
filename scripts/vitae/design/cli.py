@@ -90,6 +90,7 @@ import re
 import sys
 
 from vitae.core import proc
+from vitae.core.cliargs import Parser
 from vitae.design.args import add_audacity_arg
 from vitae.design.emit import emit_typ
 from vitae.design.init import init_folder
@@ -116,8 +117,8 @@ def main() -> None:
     proc.guarded(_main)
 
 
-def _main() -> None:
-    ap = argparse.ArgumentParser(add_help=True, description=(__doc__ or "").split("\n")[0])
+def build_parser() -> Parser:
+    ap = Parser(add_help=True, description=(__doc__ or "").split("\n")[0])
     ap.add_argument("--name", help="the candidate's name (seeds the draw)")
     ap.add_argument("--field", help="the candidate's field or job family")
     ap.add_argument("--market", default="unspecified", help="the target market (default unspecified)")
@@ -155,7 +156,12 @@ def _main() -> None:
     ap.add_argument("--region", metavar="CC", type=_region,
                     help="optional ISO 3166-1 alpha-2 region (CA, CH...) — "
                          "emitted as Typst `region:` only when given")
-    a = ap.parse_args()
+    return ap
+
+
+def _main() -> None:
+    ap = build_parser()
+    a = ap.parse_intermixed_args()
     if a.list:
         for f in sorted(FAMILIES):
             d = FAMILIES[f]

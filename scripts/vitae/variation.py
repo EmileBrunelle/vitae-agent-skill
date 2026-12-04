@@ -8,13 +8,13 @@ result is deterministic: rebuilding a candidate reproduces its picks. There is n
 """
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 import re
 import sys
 import unicodedata
 
+from vitae.core.cliargs import Parser
 from vitae.design.fonts import fonts_available, installed_face
 from vitae.design.tables import FONTS, Font
 from vitae.palette import DUOTONE
@@ -220,14 +220,18 @@ def date_snippet(style: str, duotone: bool) -> str:
     return _DATE_SNIPPET[style].replace("fill: accent,", "fill: accent2,") if duotone else _DATE_SNIPPET[style]
 
 
-def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description="Draw the direction of the personalisation pass for one candidate (deterministic).")
+def build_parser() -> Parser:
+    ap = Parser(description="Draw the direction of the personalisation pass for one candidate (deterministic).")
     ap.add_argument("--seed", required=True, help="the candidate's full name")
     ap.add_argument("--salt", default="", help="changes every pick (a second look for the same name)")
     ap.add_argument("--family", help="the chosen family: its own values are never drawn (absent: no family exclusion)")
     ap.add_argument("--conservative", action="store_true", help="regulated / traditional market: no slab, band, masthead or magenta")
     ap.add_argument("--json", action="store_true", help="print JSON (picks and snippets) instead of text")
-    args = ap.parse_args(argv)
+    return ap
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = build_parser().parse_intermixed_args(argv)
     try:
         picks = draw(args.seed, args.salt, args.family, args.conservative, fonts_available())
     except ValueError as e:

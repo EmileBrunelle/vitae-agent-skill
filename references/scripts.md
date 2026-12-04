@@ -1,0 +1,19 @@
+# Script options
+
+The options `SKILL.md` and the step files do not already show, one line each (`<script> --help` lists all of them). Read this only when a command in a step is not enough.
+
+- `pick_design.py --list`: print every design family with its register, accents, fonts and order, then exit.
+- `pick_design.py --name "<candidate>" --field <field> --audacity expressive`: the colour dial (`sober`, `expressive` or `bold`; default `sober`), raised only on the explicit request of the candidate or user.
+- `pick_design.py --name "<candidate>" --field <field> --emit-typ`: print a paste-ready Typst preamble for the drawn recipe instead of the report.
+- `pick_design.py --name "<candidate>" --field <field> --init <cv folder> --force`: with `--init`, overwrite an existing `cv.typ` (it refuses by default).
+- `pick_design.py --name "<candidate>" --field <field> --no-font-check`: skip the local `typst fonts` availability check (tests and sandboxes without Typst).
+- `gen_palette.py --family <name> --seed "<candidate name>" [--audacity sober] [--hue <degrees>] [--typst]`: the contrast-validated palette of a family; `--hue` fixes hue A (the `vary.py` draw uses it), `--typst` prints the `#let` block instead of the report.
+- `vary.py --seed "<candidate name>" --salt <text>`: a second draw for the same name (any text changes every pick).
+- `vary.py --seed "<candidate name>" --json`: the picks and snippets as one JSON object instead of text.
+- `verify.py cv.typ PAGES --allow-placeholders`: skip the template-placeholder gate; for the shipped templates themselves, never a real CV.
+- `verify.py cv.typ PAGES --rebuild`: skip only the review-record check, for a candidate's own `rebuild.py`; never the agent's final run.
+- `verify.py --gates cv.typ cv.pdf --root <repo folder>`: the typst-query layout gates alone, on an already compiled PDF; `--root` is the Typst root when the CV imports the repo's templates.
+- `verify.py --render cv.pdf --out <dir> --ppi 90 --crops`: one PNG per page at 90 ppi (10 to 600); `--crops` adds 300 ppi crops of the fills and icons.
+- `verify_academic.py --doctor`: check the dependencies only, no files needed.
+- `verify_academic.py cv.typ data.toml --rebuild`: skip the review-record check, for the candidate's own `rebuild.py`.
+- `verify_letter.py letter.typ EMPLOYER "JOB TITLE" --allow-placeholders`: skip the template-sample check (the shipped `templates/letter.typ` only).

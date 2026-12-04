@@ -24,12 +24,12 @@ separation, tone or length of the prose.
 """
 from __future__ import annotations
 
-import argparse
 import os
 import sys
 import tempfile
 
 from vitae.core import limits, proc
+from vitae.core.cliargs import Parser
 from vitae.core.env import preflight
 from vitae.core.level import Level
 from vitae.verify.cv import ALLOW_REFUSED, placeholders_allowed
@@ -96,15 +96,19 @@ def check_letter(typ: str, employer: str, job_title: str,
     return not fail, msgs
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description="Two binary gates for a cover letter: one page; the employer and the exact job title in the text.",
+def build_parser() -> Parser:
+    ap = Parser(description="Two binary gates for a cover letter: one page; the employer and the exact job title in the text.",
                                  epilog="a positional starting with '-' needs '--' before it", allow_abbrev=False)
     ap.add_argument("typ", metavar="letter.typ", help="the cover letter source")
     ap.add_argument("employer", metavar="EMPLOYER", help="the employer name, as it must appear in the letter")
     ap.add_argument("job_title", metavar="JOB_TITLE", help="the exact job title, as it must appear in the letter")
     ap.add_argument("--allow-placeholders", action="store_true",
                     help="skip the template-sample check (the shipped templates/letter.typ only)")
-    parsed = ap.parse_args()
+    return ap
+
+
+def main() -> None:
+    parsed = build_parser().parse_intermixed_args()
     typ, employer, job_title = parsed.typ, parsed.employer, parsed.job_title
     allow_placeholders = parsed.allow_placeholders
     limits.check_size(typ, limits.MAX_TYP_BYTES)

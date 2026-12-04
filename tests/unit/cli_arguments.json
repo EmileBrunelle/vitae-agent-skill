@@ -1,0 +1,876 @@
+{
+ "gen_palette.py": [
+  {
+   "dest": "family",
+   "flags": [
+    "--family"
+   ],
+   "metavar": "",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "seed",
+   "flags": [
+    "--seed"
+   ],
+   "metavar": "",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "audacity",
+   "flags": [
+    "--audacity"
+   ],
+   "metavar": "",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [
+    "sober",
+    "expressive",
+    "bold"
+   ],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "hue",
+   "flags": [
+    "--hue"
+   ],
+   "metavar": "",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": true,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "typst",
+   "flags": [
+    "--typst"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  }
+ ],
+ "harvest_icons.py": [
+  {
+   "dest": "folder",
+   "flags": [],
+   "metavar": "",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  }
+ ],
+ "measure_fill.py": [
+  {
+   "dest": "paths",
+   "flags": [],
+   "metavar": "page.png",
+   "values": [
+    1,
+    -1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  }
+ ],
+ "pick_design.py": [
+  {
+   "dest": "name",
+   "flags": [
+    "--name"
+   ],
+   "metavar": "",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "field",
+   "flags": [
+    "--field"
+   ],
+   "metavar": "",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "market",
+   "flags": [
+    "--market"
+   ],
+   "metavar": "",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "career",
+   "flags": [
+    "--career"
+   ],
+   "metavar": "",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [
+    "early",
+    "mid",
+    "senior"
+   ],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "audacity",
+   "flags": [
+    "--audacity"
+   ],
+   "metavar": "",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [
+    "sober",
+    "expressive",
+    "bold"
+   ],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "photo",
+   "flags": [
+    "--photo"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "conservative",
+   "flags": [
+    "--conservative"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "creative",
+   "flags": [
+    "--creative"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "band",
+   "flags": [
+    "--band"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "emit_typ",
+   "flags": [
+    "--emit-typ"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "init",
+   "flags": [
+    "--init"
+   ],
+   "metavar": "FOLDER",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "force",
+   "flags": [
+    "--force"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "list",
+   "flags": [
+    "--list"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "offline",
+   "flags": [
+    "--offline"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "no_font_check",
+   "flags": [
+    "--no-font-check"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "lang",
+   "flags": [
+    "--lang"
+   ],
+   "metavar": "CODE",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": true,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "region",
+   "flags": [
+    "--region"
+   ],
+   "metavar": "CC",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": true,
+   "required": false,
+   "group": null
+  }
+ ],
+ "vary.py": [
+  {
+   "dest": "seed",
+   "flags": [
+    "--seed"
+   ],
+   "metavar": "",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": true,
+   "group": null
+  },
+  {
+   "dest": "salt",
+   "flags": [
+    "--salt"
+   ],
+   "metavar": "",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "family",
+   "flags": [
+    "--family"
+   ],
+   "metavar": "",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "conservative",
+   "flags": [
+    "--conservative"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "json",
+   "flags": [
+    "--json"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  }
+ ],
+ "verify.py": [
+  {
+   "dest": "typ",
+   "flags": [],
+   "metavar": "",
+   "values": [
+    0,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "pages",
+   "flags": [],
+   "metavar": "",
+   "values": [
+    0,
+    1
+   ],
+   "choices": [],
+   "typed": true,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "fill_min",
+   "flags": [],
+   "metavar": "",
+   "values": [
+    0,
+    1
+   ],
+   "choices": [],
+   "typed": true,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "fill_max",
+   "flags": [],
+   "metavar": "",
+   "values": [
+    0,
+    1
+   ],
+   "choices": [],
+   "typed": true,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "lo",
+   "flags": [],
+   "metavar": "",
+   "values": [
+    0,
+    1
+   ],
+   "choices": [],
+   "typed": true,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "hi",
+   "flags": [],
+   "metavar": "",
+   "values": [
+    0,
+    1
+   ],
+   "choices": [],
+   "typed": true,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "facts",
+   "flags": [
+    "--facts"
+   ],
+   "metavar": "facts.md",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "allow_placeholders",
+   "flags": [
+    "--allow-placeholders"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "rebuild",
+   "flags": [
+    "--rebuild"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "json",
+   "flags": [
+    "--json"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "all",
+   "flags": [
+    "--all"
+   ],
+   "metavar": "DIR",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": 0
+  },
+  {
+   "dest": "gates",
+   "flags": [
+    "--gates"
+   ],
+   "metavar": "cv.typ cv.pdf",
+   "values": [
+    2,
+    2
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": 0
+  },
+  {
+   "dest": "render",
+   "flags": [
+    "--render"
+   ],
+   "metavar": "cv.pdf",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": 0
+  },
+  {
+   "dest": "text",
+   "flags": [
+    "--text"
+   ],
+   "metavar": "cv.pdf",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": 0
+  },
+  {
+   "dest": "doctor",
+   "flags": [
+    "--doctor"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": 0
+  },
+  {
+   "dest": "tune",
+   "flags": [
+    "--tune"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": 0
+  },
+  {
+   "dest": "root",
+   "flags": [
+    "--root"
+   ],
+   "metavar": "DIR",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "out",
+   "flags": [
+    "--out"
+   ],
+   "metavar": "DIR",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "ppi",
+   "flags": [
+    "--ppi"
+   ],
+   "metavar": "",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": true,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "crops",
+   "flags": [
+    "--crops"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "profile",
+   "flags": [
+    "--profile"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  }
+ ],
+ "verify_academic.py": [
+  {
+   "dest": "doctor",
+   "flags": [
+    "--doctor"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "rebuild",
+   "flags": [
+    "--rebuild"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "paths",
+   "flags": [],
+   "metavar": "cv.typ data.toml",
+   "values": [
+    0,
+    -1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  }
+ ],
+ "verify_guide.py": [
+  {
+   "dest": "typ",
+   "flags": [],
+   "metavar": "guide.typ",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  }
+ ],
+ "verify_letter.py": [
+  {
+   "dest": "typ",
+   "flags": [],
+   "metavar": "letter.typ",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "employer",
+   "flags": [],
+   "metavar": "EMPLOYER",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "job_title",
+   "flags": [],
+   "metavar": "JOB_TITLE",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "allow_placeholders",
+   "flags": [
+    "--allow-placeholders"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  }
+ ]
+}

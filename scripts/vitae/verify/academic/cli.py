@@ -37,23 +37,28 @@ Hidden-text detection is the shared check_hidden_text gate.
 """
 from __future__ import annotations
 
-import argparse
 import shutil
 import sys
 
 from vitae.core import limits, proc, profiling
+from vitae.core.cliargs import Parser
 from vitae.core.env import preflight
 from vitae.core.level import Level
 from vitae.verify.academic.gate import run_gate
 from vitae.verify.review_record import asked_report_lines, check_review_record, layout_report_line, visual_report_line
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description="Five binary gates for an academic CV: the TOML data file against the rendered PDF.",
+def build_parser() -> Parser:
+    ap = Parser(description="Five binary gates for an academic CV: the TOML data file against the rendered PDF.",
                                  epilog="a positional starting with '-' needs '--' before it", allow_abbrev=False)
     ap.add_argument("--doctor", action="store_true", help="only check the dependencies (no files needed)")
     ap.add_argument("--rebuild", action="store_true", help="skip the review-record check (the candidate's own rebuild.py)")
     ap.add_argument("paths", nargs="*", metavar="cv.typ data.toml", help="the CV source and its TOML data file")
+    return ap
+
+
+def main() -> None:
+    ap = build_parser()
     args = ap.parse_intermixed_args()
     rebuild = args.rebuild
 

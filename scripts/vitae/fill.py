@@ -19,7 +19,6 @@ that want them in-process instead of via CLI.
 """
 from __future__ import annotations
 
-import argparse
 import math
 import sys
 import warnings
@@ -28,6 +27,7 @@ from collections.abc import Callable
 from PIL import Image
 
 from vitae.core import limits
+from vitae.core.cliargs import Parser
 from vitae.core.pixels import threshold_lut
 
 
@@ -156,11 +156,15 @@ def gaps(path: str, thr: int = 150) -> tuple[int, list[int]]:
     return h, [b - a for a, b in white]
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description="Measure the vertical ink coverage of rendered CV pages (PNG).",
+def build_parser() -> Parser:
+    ap = Parser(description="Measure the vertical ink coverage of rendered CV pages (PNG).",
                                  epilog="a path starting with '-' needs '--' before it", allow_abbrev=False)
     ap.add_argument("paths", nargs="+", metavar="page.png", help="a rendered page image")
-    args = ap.parse_args()
+    return ap
+
+
+def main() -> None:
+    args = build_parser().parse_intermixed_args()
     for path in args.paths:
         limits.check_size(path, limits.MAX_PNG_BYTES)
     for path in args.paths:

@@ -74,7 +74,7 @@ Each step below is a skeleton; its body lives in the linked file. Read that file
 
 ## Available scripts
 
-`uv run scripts/verify.py …` when uv is installed (dependencies install themselves), else `python3 scripts/verify.py …`; same for each script; `--help` on each gives the options.
+`uv run scripts/verify.py …` when uv is installed (dependencies install themselves), else `python3 scripts/verify.py …`; same for each script; `--help` on each gives the options, and [`references/scripts.md`](references/scripts.md) the rarely needed ones.
 
 - `verify.py cv.typ PAGES [FILL_MIN FILL_MAX] [--facts facts.md] [--json]`: the gate. `--doctor` diagnoses the toolchain, `--tune` bisects spacing to a fill target, `--all DIR` re-gates every deliverable in a folder.
 - `verify_academic.py cv.typ data.toml`: the academic-CV gate.
