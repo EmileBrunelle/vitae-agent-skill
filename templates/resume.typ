@@ -94,8 +94,8 @@
   #v(-4pt)
   #text(size: 9.5pt, fill: muted)[
     #contact(none)[\[City, Region\]]
-    #h(5pt)#drawn-marker("dot", auto)#h(5pt) #contact(none)[#link("tel:+15555550100")[(555) 555-0100]]
-    #h(5pt)#drawn-marker("dot", auto)#h(5pt) #contact-rows(2)#contact(mk.mail)[#link("mailto:me@example.com")[me\@example.com]] \
+    #contact-sep(5pt, mid: drawn-marker("dot", auto)) #contact(none)[#link("tel:+15555550100")[(555) 555-0100]]
+    #contact-sep(5pt, mid: drawn-marker("dot", auto)) #contact-rows(2)#contact(mk.mail)[#link("mailto:me@example.com")[me\@example.com]] \
     #contact(mk.web)[\[profile or portfolio — only if in the facts\]]
   ]
 ]

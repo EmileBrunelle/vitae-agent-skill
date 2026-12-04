@@ -57,17 +57,32 @@ HEADER = (
 
 
 # --- entry(date-place:) -------------------------------------------------------------------------------------------
-def test_date_place_inline_puts_the_date_on_the_org_line_after_a_separator(tmp_path):
+def test_date_place_inline_puts_the_date_on_the_head_line_after_the_role(tmp_path):
     w = _words(tmp_path, ENTRY % (NOTE, ', date-place: "inline"'))
-    assert abs(w["Acme"][1] - w["Present"][1]) < 1.0, "date shares the org line"
-    assert w["Developer"][1] < w["Acme"][1] - 5, "role is on its own line above"
+    assert abs(w["Developer"][3] - w["Jan"][3]) < 3.0, "date shares the role (head) line"
+    assert w["Acme"][1] > w["Developer"][3] - 1, "org is on its own line below"
     assert w["Present"][2] < 340 / 2 + 60, "no right-flush column"
-    assert w["·"][0] > w["Acme"][2] and w["·"][2] < w["Jan"][0]
+    assert w["Developer"][2] < w["Jan"][0]
 
 
-def test_date_place_inline_keeps_the_reading_order_role_org_date(tmp_path):
+def test_date_place_inline_keeps_the_reading_order_role_date_org(tmp_path):
     txt = _raw(tmp_path, ENTRY % (NOTE, ', date-place: "inline"'))
-    assert txt.index("Developer") < txt.index("Acme") < txt.index("Jan") < txt.index("Present") < txt.index("Lorem")
+    assert txt.index("Developer") < txt.index("Jan") < txt.index("Present") < txt.index("Acme") < txt.index("Lorem")
+
+
+def test_date_place_inline_passes_the_real_date_adjacency_gate(tmp_path):
+    """verify's gate reads the lib markers and pdftotext order: an employer line emitted before its date FAILs."""
+    from vitae.verify.groups import check_date_adjacency
+
+    body = "".join(
+        f'#entry("Role {i}", "Employer {i}", "Jan 202{i} – Dec 202{i}", [{NOTE}], date-place: "inline")\n' for i in range(3)
+    )
+    pdf = _compile(tmp_path, body)
+    stats: dict[str, int] = {}
+    warns: list[str] = []
+    fails = check_date_adjacency(str(tmp_path / "t.typ"), str(pdf), root=str(tmp_path), warns=warns, stats=stats)
+    assert stats["measured"] == 3, (stats, warns)
+    assert fails == [], fails
 
 
 def test_date_place_right_is_the_default_and_right_flushes(tmp_path):
@@ -103,10 +118,11 @@ def test_contact_style_text_drops_the_icons_and_separates_with_a_dot(tmp_path):
     assert text["CITYWORD"][2] < text["·"][0] < text["PHONEWORD"][0]
 
 
-def test_contact_style_text_is_the_explicit_form_of_set_contact_style(tmp_path):
-    a = _normalised(tmp_path, HEADER % ', contact-style: "text"')
-    b = _normalised(tmp_path, '#set-contact-style("text")\n' + HEADER % "")
-    assert a == b
+def test_set_contact_style_text_applies_to_contacts_outside_a_header(tmp_path):
+    items = "#contact(ic.pin)[CITYWORD] #contact-sep(8pt) #contact(ic.tel)[PHONEWORD]\n"
+    assert "·" not in _words(tmp_path, items)
+    text = _words(tmp_path, '#set-contact-style("text")\n' + items)
+    assert text["CITYWORD"][2] < text["·"][0] < text["PHONEWORD"][0]
 
 
 def test_contact_style_icons_is_the_default(tmp_path):
@@ -152,3 +168,32 @@ def test_section_inline_rule_works_with_a_mark(tmp_path):
     assert w["BODYWORD"][1] > w["HEADINGWORD"][3] - 1
     plain = _words(tmp_path, '#section("HEADINGWORD", [BODYWORD], rule: "inline")\n')
     assert w["HEADINGWORD"][0] > plain["HEADINGWORD"][0] + 5, "the mark pushes the heading right"
+
+
+# --- <vitae-axis> metadata ----------------------------------------------------------------------------------------
+def _axes(tmp_path: Path, body: str) -> list[tuple[str, str]]:
+    _compile(tmp_path, body)
+    out = subprocess.run(
+        ["typst", "query", "--root", str(tmp_path), str(tmp_path / "t.typ"), "<vitae-axis>", "--field", "value"],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    import json
+
+    return sorted((d["axis"], d["value"]) for d in json.loads(out))
+
+
+def test_axis_metadata_reports_what_was_applied_once_per_value(tmp_path):
+    body = (HEADER % ', contact-style: "text", contact-align: "left"') + (ENTRY % (NOTE, ', date-place: "inline"')) * 2
+    assert _axes(tmp_path, body) == [
+        ("contact-align", "left"), ("contact-style", "text"), ("date-place", "inline"),
+    ]
+
+
+def test_axis_metadata_includes_defaults_and_header_always_resets_style(tmp_path):
+    assert _axes(tmp_path, (HEADER % "") + ENTRY % (NOTE, "")) == [
+        ("contact-align", "right"), ("contact-style", "icons"), ("date-place", "right"),
+    ]
+    # a header after set-contact-style("text") with the default param puts the style back to icons
+    body = '#set-contact-style("text")\n' + HEADER % ""
+    assert ("contact-style", "icons") in _axes(tmp_path, body)
+    assert "·" not in _words(tmp_path, body)

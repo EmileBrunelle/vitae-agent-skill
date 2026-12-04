@@ -77,8 +77,8 @@
     sep: [ #box(width: 3pt, height: 3pt, fill: accent2) ])]
   #v(1pt * rhythm)
   #text(size: 9pt, fill: muted)[
-    #contact-rows(2)#contact(ic.pin)[\[City, Region\]] #h(9pt) #contact(ic.tel)[#link("tel:+15555550100")[(555) 555-0100]]
-    #h(9pt) #contact(mk.mail)[#link("mailto:me@example.com")[me\@example.com]] \
+    #contact-rows(2)#contact(ic.pin)[\[City, Region\]] #contact-sep(9pt) #contact(ic.tel)[#link("tel:+15555550100")[(555) 555-0100]]
+    #contact-sep(9pt) #contact(mk.mail)[#link("mailto:me@example.com")[me\@example.com]] \
     #contact(mk.web)[\[profile or portfolio — only if in the facts\]]
   ]
 ]

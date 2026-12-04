@@ -32,7 +32,7 @@
 // Each header contact goes through `contact`, a #box[…~…] so the mark can never
 // be orphaned at a line end (`nb` is the untagged form, for Languages and skills) — and it drops the mark cleanly if the fetch
 // failed, leaving the URL as plain text.
-#import "../../lib.typ": marks, nb, contact, ghost, drawn-marker, list-marker, workday, wd-section, wd-page, entry as wd-entry, srow, masthead
+#import "../../lib.typ": contact-sep, marks, nb, contact, ghost, drawn-marker, list-marker, workday, wd-section, wd-page, entry as wd-entry, srow, masthead
 // vertical rhythm: 1.000 as designed; a tuner stretches every pt gap through it
 #let rhythm = 0.978
 #let mk = marks(ic-col)
@@ -79,9 +79,9 @@
   #v(0pt)
   #text(size: 9pt, fill: white)[
     #contact(ic-on(ic-pin))[\[City, Region\]]
-    #h(6pt) #contact(ic-on(ic-tel))[#link("tel:+15555550100")[(555) 555-0100]]
-    #h(6pt) #contact(mk.mail)[#link("mailto:me@example.com")[me\@example.com]]
-    #h(6pt) #contact(mk.web)[\[profile or portfolio — only if in the facts\]]
+    #contact-sep(6pt) #contact(ic-on(ic-tel))[#link("tel:+15555550100")[(555) 555-0100]]
+    #contact-sep(6pt) #contact(mk.mail)[#link("mailto:me@example.com")[me\@example.com]]
+    #contact-sep(6pt) #contact(mk.web)[\[profile or portfolio — only if in the facts\]]
   ]
 ]
 

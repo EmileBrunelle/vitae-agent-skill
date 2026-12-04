@@ -121,9 +121,9 @@
   #v(1pt * rhythm)
   // Contact gaps stay >= 12pt: poppler reads a narrower gap as a column break (1 line per item).
   #text(size: 9pt, fill: muted)[
-    #contact(ic.pin)[\[City, Region\]] #h(14pt)
-    #contact(ic.tel)[#link("tel:+15555550100")[(555) 555-0100]] #h(14pt)
-    #contact(mk.mail)[#link("mailto:me@example.com")[me\@example.com]] #h(14pt)
+    #contact(ic.pin)[\[City, Region\]] #contact-sep(14pt)
+    #contact(ic.tel)[#link("tel:+15555550100")[(555) 555-0100]] #contact-sep(14pt)
+    #contact(mk.mail)[#link("mailto:me@example.com")[me\@example.com]] #contact-sep(14pt)
     #contact(mk.web)[\[profile or portfolio — only if in the facts\]]]
 ]
 

@@ -35,12 +35,26 @@
 // dropped and `contact-sep` is " · " (no icon, no gap hack). Set once per document with `set-contact-style("text")` or
 // through `header-two-row(contact-style: "text")`; every `contact` after it follows. `contact-sep(gap)` is the family's
 // gap between items in icons mode (an `h(gap)`) and " · " in text mode.
+//
+// `note-axis` records a variation axis that is really in effect as `#metadata((axis: name, value: v)) <vitae-axis>`
+// (once per document per value; no visible content), so verify reads `typst query <file> "<vitae-axis>" --field value`
+// instead of parsing Typst.
+#let axes-seen = state("vitae-axes-seen", ())
+#let note-axis(axis, value) = context {
+  let k = axis + "=" + value
+  if k not in axes-seen.get() {
+    axes-seen.update(a => a + (k,))
+    [#metadata((axis: axis, value: value)) <vitae-axis>]
+  }
+}
 #let contact-style-state = state("contact-style", "icons")
 #let set-contact-style(style) = {
   assert(style in ("icons", "text"), message: "contact-style must be \"icons\" or \"text\"")
   contact-style-state.update(style)
+  note-axis("contact-style", style)
 }
-#let contact-sep(gap) = context if contact-style-state.get() == "text" [ · ] else { h(gap) }
+// `mid`: a mark set between the two gaps in icons mode (a drawn marker, a quad space); text mode still gives " · ".
+#let contact-sep(gap, mid: none) = context if contact-style-state.get() == "text" [ · ] else if mid == none { h(gap) } else { h(gap); mid; h(gap) }
 
 // header-two-row — the two-zone header of swiss-grid / editorial-serif / keyline-corporate / clause-index.
 // `align` picks the layout (ATS tradeoff, references/design/core.md):
@@ -84,7 +98,8 @@
   assert(contact-align in ("right", "left"), message: "header-two-row: contact-align must be \"right\" or \"left\"")
   assert(contact-style in ("icons", "text"), message: "header-two-row: contact-style must be \"icons\" or \"text\"")
   assert(contact-align == "right" or align == "top", message: "header-two-row: contact-align \"left\" needs align \"top\"")
-  if contact-style != "icons" { set-contact-style(contact-style) }
+  set-contact-style(contact-style)
+  note-axis("contact-align", contact-align)
   header-two-row-body(name, title, contact, row-gutter, cap, gutter, align, contact-align)
 }
 
@@ -392,8 +407,8 @@
            above: auto, lift: 0.1em, below: 5.5pt, rhythm: 1.0, expected: false,
            // date-inline: true forces the inline date (one consistent date style per document; inline is the extractor-safe form)
            date-inline: false,
-           // date-place: "right" (DEFAULT: the automatic right-flush / inline rule below) or "inline": the date follows the
-           // organisation on the org line after " · " (no right-flush column). Reading order: role, org, date.
+           // date-place: "right" (DEFAULT: the automatic right-flush / inline rule below) or "inline": the date always sits
+           // on the HEAD line after the role (same as `date-inline: true`; no right-flush column). Reading order: role, date, org.
            date-place: "right") = context {
   assert(date-place in ("right", "inline"), message: "entry: date-place must be \"right\" or \"inline\"")
   // `rhythm` (the family's `#let rhythm`) stretches the inter-block gaps of the entry (`above`,
@@ -419,9 +434,9 @@
   // item gap above its leading.
   let ab = entry-above(above, clr, gap, lift)
   let dated = has-text(dates)
-  let org-dated = date-place == "inline" and dated
-  let line = [#org-st(org)#if org-dated [#if has-text(org) [ · ]#box[#part-mark("date", date-st(dates), extra: (inline: true))#date-st(dates)]]#if note != none [#note-st([#sep#note])]]
-  let has-line = has-text(org) or has-text(note) or org-dated
+  let date-inline = date-inline or date-place == "inline"
+  let line = [#org-st(org)#if note != none [#note-st([#sep#note])]]
+  let has-line = has-text(org) or has-text(note)
   // DATE ANCHOR. pdftotext — and the ATS extractors that cluster lines the
   // same way — reads a right-flushed date in place only when a text line set
   // under it overlaps its x-range; otherwise the date is a column of its own,
@@ -448,7 +463,7 @@
     else [#head-mark("entry", role, org: org, dated: dated, expected: expected, dates: dates)#role-st(role)],
     if inline { [] } else if dated [#date-mark(false)#date-st(dates)] else { date-st(dates) })
   let plain = block(above: ab, below: below, sticky: true)[
-    #block(spacing: 0pt, if org-dated [#head-mark("entry", role, org: org, dated: dated, expected: expected, dates: dates)#role-st(role)] else if not anchored { head(false) } else { layout(size => context {
+    #block(spacing: 0pt, if not anchored { head(false) } else { layout(size => context {
       // right-flushed only when, measured: the role fits its cell on ONE line
       // (a wrapped role sets the date beside its LAST line), and the org line
       // is ONE line (no wrap: its first line is all of it) that runs under the
@@ -463,6 +478,7 @@
     #v(clr + gap)
     #text(size: meta-size)[#if has-line { part-mark("org", line) }#line]
   ]
+  note-axis("date-place", date-place)
   if not workday { plain } else {
     // Workday parse-only copy: one field per line, Employer / Title / Dates
     // (education: School / Degree / Dates), then the descriptor line.

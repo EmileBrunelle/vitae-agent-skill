@@ -220,7 +220,7 @@
     (contact(mk.pin, seg[\[City, Region\]]),
      contact(mk.phone, seg[#link("tel:+15555550100")[(555) 555-0100]]),
      contact(mk.mail, seg[#link("mailto:me@example.com")[me\@example.com]]),
-     contact(mk.web, seg[\[profile or portfolio — only if in the facts\]])).join([#sym.space.quad])
+     contact(mk.web, seg[\[profile or portfolio — only if in the facts\]])).join(contact-sep(0pt, mid: [#sym.space.quad]))
   }]
   #v(5pt * rhythm)
   #text(font: dispf, size: 24pt, weight: "bold")[#doc-name]

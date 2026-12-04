@@ -71,8 +71,8 @@
      #v(-4pt)
      #text(size: 10.5pt, style: "italic")[[Target title, as in the facts or posting] — [Degree, always when stated]] \
      #v(-3pt)
-     #text(size: 9pt, fill: muted)[#contact(mk.pin)[\[City, Region\]] #h(7pt) #contact(mk.phone)[#link("tel:+15555550100")[(555) 555-0100]]
-       #h(7pt) #contact(mk.mail)[#link("mailto:me@example.com")[me\@example.com]] #h(7pt)
+     #text(size: 9pt, fill: muted)[#contact(mk.pin)[\[City, Region\]] #contact-sep(7pt) #contact(mk.phone)[#link("tel:+15555550100")[(555) 555-0100]]
+       #contact-sep(7pt) #contact(mk.mail)[#link("mailto:me@example.com")[me\@example.com]] #contact-sep(7pt)
        #contact(mk.web)[\[profile or portfolio — only if in the facts\]]]],
   )
 ]

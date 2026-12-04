@@ -68,9 +68,9 @@
   #v(0pt)
   #text(size: 9pt, fill: white)[
     #contact(ic.pin)[\[City, Region\]]
-    #h(6pt) #contact(ic.tel)[#link("tel:+15555550100")[(555) 555-0100]]
-    #h(6pt) #contact(mk.mail)[#link("mailto:me@example.com")[me\@example.com]]
-    #h(6pt) #contact(mk.web)[\[profile or portfolio — only if in the facts\]]
+    #contact-sep(6pt) #contact(ic.tel)[#link("tel:+15555550100")[(555) 555-0100]]
+    #contact-sep(6pt) #contact(mk.mail)[#link("mailto:me@example.com")[me\@example.com]]
+    #contact-sep(6pt) #contact(mk.web)[\[profile or portfolio — only if in the facts\]]
   ]
 ]
 
