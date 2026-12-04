@@ -9,3 +9,13 @@ def pytest_addoption(parser: pytest.Parser) -> None:
                     help="keep the template PDFs/PNGs in DIR/pdf and every check's log in DIR/log (default: a temp dir)")
     group.addoption("--quick", action="store_true", default=False,
                     help="integration suite: first 3 templates only, no spacing fixtures (`--quick`)")
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_configure(config: pytest.Config) -> None:
+    """With pytest-xdist and `-n`, schedule with `worksteal` (idle workers steal queued tests, which removes the tail
+    imbalance of the default `load`). `--dist` is an xdist-only option, so it cannot live in `addopts`: a run with
+    `-p no:xdist` or without the plugin would die on it."""
+    if config.pluginmanager.hasplugin("xdist") and getattr(config.option, "numprocesses", None) \
+            and getattr(config.option, "dist", "no") in ("no", "load"):
+        config.option.dist = "worksteal"
