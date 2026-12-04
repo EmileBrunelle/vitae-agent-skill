@@ -2,7 +2,7 @@
 
 v3 draws no device borrowed from another family: every axis is one `lib.typ` call, and lib reports it as `<vitae-axis>` metadata so `verify` compares the `// VARIATION:` banner with what the document really applied. Run `vary.py`, paste each printed line where its note says, keep the banner on line 2. The family's own look (its `section` body, header, palette) stays; the picks only change the primitives below. `heading-case`, `contact-sep` and `entry-order` are manual lib options, never drawn.
 
-**Precedence.** An axis set at document level (`set-accent-role`, `set-date-place`, `set-contact-style`, `set-meta-style`, `set-gutter-width`) wins over the styles a family wrapper passes (its explicit `date-st`, `stroke`, `title-st`, `org-st`, `note-st`), wherever the call sits relative to the wrappers: these setters are state-backed. `section.with(boundary:)` is the exception: it is a wrapper itself, so it goes right after the family's own `#let section`. Drop a wrapper's explicit style only when it should not follow the pick.
+**Precedence.** An axis set at document level (`set-accent-role`, `set-date-place`, `set-contact-style`, `set-meta-style`, `set-gutter-width`) wins over the styles a family wrapper passes (its explicit `date-st`, `stroke`, `title-st`, `org-st`, `note-st`), whether the call sits before or after the wrappers: these setters are state-backed (`set-boundary` too: the family wrappers pass `boundary: auto`). Put them before the first `section` / `entry`: state affects only later content. A `boundary:` passed to one `section(...)` call stays a per-section override. Drop a wrapper's explicit style only when it should not follow the pick.
 
 A value that is lib's default (`boundary` family, `meta-style` family, `contact-layout` line, `layout` single, `margins` family) is not drawn and not reported. `gutter-rail` gets no `boundary`. `--conservative` removes `boundary` band and both sidebars. `contact-layout` is drawn only for families whose header is `header-two-row` (clause-index, editorial-serif, keyline-corporate, swiss-grid) and needs `contact` to be an array of `contact(..)` items.
 
@@ -12,7 +12,7 @@ A value that is lib's default (`boundary` family, `meta-style` family, `contact-
 
 ## boundary
 
-`#let section = section.with(boundary: "<value>")`. `family` (the family's own), `rule-above`, `rule-below`, `bar` (short bar above the title), `band` (tinted block behind the title), `tick` (left tick), `none`.
+`#set-boundary("<value>")`. `family` (the family's own), `rule-above`, `rule-below`, `bar` (short bar above the title), `band` (tinted block behind the title), `tick` (left tick), `none`.
 
 ## meta-style
 

@@ -71,7 +71,7 @@ def lib_code(picks: dict[str, str], family: str | None = None, dates: Sequence[s
         hue = "accent2" if family in DUOTONE and role == "name-dates" else "accent"
         out["accent-role"] = f'#set-accent-role("{role}", accent: {hue})'
     if "boundary" in picks:
-        out["boundary"] = f'#let section = section.with(boundary: "{picks["boundary"]}")'
+        out["boundary"] = f'#set-boundary("{picks["boundary"]}")'
     if "meta-style" in picks:
         out["meta-style"] = f'#set-meta-style("{picks["meta-style"]}")'
     if "heading-face" in picks:
@@ -89,8 +89,7 @@ def lib_code(picks: dict[str, str], family: str | None = None, dates: Sequence[s
 
 _WHERE = {
     "accent-role": "once, after the palette lets (the role also recolours the family's own date-st / stroke / title-st)",
-    "boundary": "right after the family's own `#let section`, before `wd-section` and any call (the family's section "
-                "delegates to lib section())",
+    "boundary": "once, after the lib import, before the first section (also replaces the family's own heading device)",
     "meta-style": "once, after the lib import (also restyles the family's own org-st / note-st)",
     "languages-form": "in the body, in place of the family's languages block (`pairs` = (language, level) pairs)",
     "skills-form": "in the body, in place of the family's skills rows (`groups` = (label, items) pairs)",

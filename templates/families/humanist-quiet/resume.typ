@@ -39,7 +39,7 @@
 
 // device: none — whitespace and a size/weight step do all the delimiting
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family has no device of its own
-#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = lib-section(t, body,
+#let section(t, body, airy: false, boundary: auto, heading-case: "normal", heading-place: "above") = lib-section(t, body,
   above: if airy { 31pt } else { 26pt }, below: 10.5pt, rhythm: rhythm, rule: none, accent: accent,
   title-st: it => text(font: dispf, size: 13pt, weight: "bold", fill: dark, it),
   boundary: boundary, heading-case: heading-case, heading-place: heading-place)

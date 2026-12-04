@@ -38,7 +38,7 @@
 
 // device: heavy accent rule ABOVE the title, full width; nothing below
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
-#let section(t, body, airy: false, boundary: "family", heading-case: "normal", heading-place: "above") = {
+#let section(t, body, airy: false, boundary: auto, heading-case: "normal", heading-place: "above") = {
   lib-section(t, body,
     above: if airy { 20pt } else { 15pt }, below: 11pt, rhythm: rhythm, accent: accent,
     title-st: it => text(font: dispf, size: 12.5pt, weight: "bold", fill: dark, it),

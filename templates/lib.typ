@@ -80,7 +80,8 @@
 #let accent-auto(part) = if accent-role-state.get().used { accent-on(part) } else { none }
 // the colour a DOCUMENT-LEVEL accent role forces on `part`, or none: the accent when the role carries `part`, else the ink
 // when one was given. A style a family passes (`date-st`, `title-st`, `stroke`) is recoloured with it: the axis set for the
-// whole document wins over the family's explicit styles, wherever the setter sits relative to the family's wrappers.
+// whole document wins over the family's explicit styles, whether the setter sits before or after the family's wrappers, provided it comes BEFORE the
+// first section / entry (the state affects only content laid out after the update).
 #let accent-force(part) = {
   let s = accent-role-state.get()
   if not s.used { none } else if part in accent-roles.at(s.role) and s.accent != none { s.accent } else if s.ink != auto { s.ink } else { none }
@@ -94,6 +95,15 @@
 #let set-meta-style(value) = {
   assert(value in meta-styles, message: "meta-style must be \"family\", \"muted\", \"italic\" or \"plain\"")
   meta-style-state.update(value)
+}
+// set-boundary — document-level default of `section(boundary:)` (state, default "family"). Every setter above and this one
+// can sit anywhere BEFORE the first section / entry: state only affects content laid out after the update. A `boundary:`
+// passed to `section` (a family wrapper's default is `auto`) stays a per-section override.
+#let section-boundaries = ("family", "rule-above", "rule-below", "bar", "band", "tick", "none")
+#let boundary-state = state("boundary", "family")
+#let set-boundary(value) = {
+  assert(value in section-boundaries, message: "boundary is one of " + section-boundaries.join(", "))
+  boundary-state.update(value)
 }
 #let gutter-width-state = state("gutter-width", 2.6cm)
 #let set-gutter-width(value) = gutter-width-state.update(value)
@@ -436,7 +446,7 @@
 //
 // Opt-in page-skeleton axes of `section` (each DEFAULT keeps the rendering above exactly; a non-default value is recorded
 // with `note-axis`):
-//   boundary:      "family" (DEFAULT: whatever `rule` says) | "rule-above" | "rule-below" (hairline under the title) |
+//   boundary:      auto (DEFAULT: the document state, `set-boundary`, itself "family") | "family" (whatever `rule` says) | "rule-above" | "rule-below" (hairline under the title) |
 //                  "bar" (short thick accent bar above the title) | "band" (full-width tinted rectangle behind the title) |
 //                  "tick" (vertical accent bar, ~2pt, at the left of the title, as tall as it) | "none" (whitespace only).
 //                  `accent` is the colour of bar/band/tick (default: the colour of `stroke`).
@@ -449,12 +459,11 @@
 //   title   the heading text, only case-transformed (`heading-case`): the device styles it (face, size, colour) itself.
 //   accent  the colour `accent` resolves to (the `accent` argument, else the colour of `stroke`).
 //   height  the measured height of the heading as `title-st` would set it (a length).
-// With `boundary: "family"` (DEFAULT) the device is what is drawn, and `rule`, `mark`, `title-st` are ignored; with any
+// With `boundary: "family"` (the state default) the device is what is drawn, and `rule`, `mark`, `title-st` are ignored; with any
 // other `boundary` the drawn boundary REPLACES the device and the title is set with `title-st`, so give a `title-st`
 // that reads on the page (never the reversed-out style a band or slab device uses). The lib keeps placement, case,
 // hang, rhythm (`above`, `below`, `rhythm`) and the axis metadata. `hang-default: true` says the family's own heading
 // already hangs: `heading-place: "hang"` is then not recorded as an axis.
-#let section-boundaries = ("family", "rule-above", "rule-below", "bar", "band", "tick", "none")
 #let heading-cases = ("normal", "smallcaps", "upper")
 #let heading-places = ("above", "hang")
 #let case-heading(t, mode) = {
@@ -471,13 +480,14 @@
 }
 #let section(t, body, rule: "above", stroke: auto, title-st: auto,
              mark: none, mark-gap: 7pt, lift: 0.30em, inline-gap: 8pt, above: 16.5pt, above-gap: 4pt, below: 8pt,
-             rhythm: 1.0, airy: false, boundary: "family", heading-case: "normal", heading-place: "above",
+             rhythm: 1.0, airy: false, boundary: auto, heading-case: "normal", heading-place: "above",
              hang-width: 2.8cm, hang-gap: 0.4cm, accent: auto, device: none, hang-default: false) = {
   assert(rule in ("above", "inline", none), message: "section: rule is \"above\", \"inline\" or none")
-  assert(boundary in section-boundaries, message: "section: boundary is one of " + section-boundaries.join(", "))
+  assert(boundary == auto or boundary in section-boundaries, message: "section: boundary is auto or one of " + section-boundaries.join(", "))
   assert(heading-case in heading-cases, message: "section: heading-case is \"normal\", \"smallcaps\" or \"upper\"")
   assert(heading-place in heading-places, message: "section: heading-place is \"above\" or \"hang\"")
   context {
+    let boundary = if boundary == auto { boundary-state.get() } else { boundary }
     // stroke / title-st auto: the lib default, or the colour the accent role gives the rule / heading (`set-accent-role`);
     // the device and the bar / band / tick take the role's rule colour once `set-accent-role` was called
     let role = accent-role-state.get().used
