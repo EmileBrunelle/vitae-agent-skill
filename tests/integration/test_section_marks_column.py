@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from harness import ROOT
 from vitae.core import env
+from vitae.core.base import SecMark, is_sec_placed
 from vitae.verify import cv
 from vitae.verify.groups import typst_query
 from vitae.verify.layout import PageFacts, _column_union
@@ -66,7 +67,7 @@ def test_a_sidebar_title_is_matched_to_no_line_of_the_body_column(tmp_path: Path
 
 
 def test_title_xs_are_read_only_when_every_mark_of_the_page_carries_one() -> None:
-    marks: list[cv.Mark] = [{"text": "A", "page": 1, "y": 10.0, "x": 5.0}, {"text": "B", "page": 1, "y": 40.0},
+    marks: list[SecMark] = [{"text": "A", "page": 1, "y": 10.0, "x": 5.0}, {"text": "B", "page": 1, "y": 40.0},
                             {"text": "C", "page": 2, "y": 9.0, "x": 7.0}]
     assert cv._title_ys(marks, 1) == (10.0, 40.0)
     assert cv._title_xs(marks, 1) is None            # B has none: parallel to the ys or nothing
@@ -76,11 +77,13 @@ def test_title_xs_are_read_only_when_every_mark_of_the_page_carries_one() -> Non
 
 def test_a_section_pushed_to_the_next_page_keeps_its_mark_beside_its_heading(tmp_path: Path) -> None:
     typ, pdf = compile_doc(tmp_path, PUSHED)
-    secs = typst_query(str(typ), "<vitae-sec>")
-    assert secs is not None and [s["text"] for s in secs] == ["First", "Second"]
+    marks = typst_query(str(typ), "<vitae-sec>")
+    assert marks is not None
+    secs: list[SecMark] = [m for m in marks if is_sec_placed(m)]
+    assert [s["text"] for s in secs] == ["First", "Second"]
     pages = word_boxes(str(pdf), with_text=True)
     assert pages is not None and len(pages) == 2
-    offsets = []
+    offsets: list[float] = []
     for sec in secs:                                           # mark to heading's first word, on the mark's own page
         box = next(b for b, w in pages[sec["page"] - 1] if w == sec["text"])
         offsets.append(box[1] - sec["y"])

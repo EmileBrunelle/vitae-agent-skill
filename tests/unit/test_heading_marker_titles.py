@@ -80,3 +80,42 @@ def test_title_reach_is_a_line_height_and_a_half(tmp_path: Path) -> None:
     assert len(heading_marker_bands(png, boxes, white, med, column=near)) == 4
     far = ColumnScan([(t - 13) / SC for t in tops])           # 1.625 line heights
     assert heading_marker_bands(png, boxes, white, med, column=far) == []
+
+
+def _bands_with_xs(tmp: Path, xs: list[float]) -> list[tuple[int, int]]:
+    png, boxes, white, med, tops = _raster(tmp, 4, entry_marks=False)
+    ys = [t / SC for t in tops]
+    return heading_marker_bands(png, boxes, white, med, column=ColumnScan(ys, (150 / SC, 1100 / SC), xs))
+
+
+def test_a_title_at_either_edge_of_the_column_span_belongs_to_it_and_one_pixel_beyond_does_not(tmp_path: Path) -> None:
+    for edge in (150, 1100):
+        assert len(_bands_with_xs(tmp_path, [edge / SC] * 4)) == 4
+    for beyond in (149, 1101):
+        assert _bands_with_xs(tmp_path, [beyond / SC] * 4) == []
+
+
+def test_each_title_is_judged_by_its_own_x_and_only_its_own_heading_goes(tmp_path: Path) -> None:
+    every = _bands_with_xs(tmp_path, [200.0] * 4)
+    assert len(every) == 4
+    for k in range(1, 4):                                         # not the first: its gap is under the tier (it follows the header)
+        xs = [200.0] * 4
+        xs[k] = 20.0                                              # the k-th title is a sidebar title
+        assert _bands_with_xs(tmp_path, xs) == [b for i, b in enumerate(every) if i != k]
+
+
+def test_title_without_x_is_judged_by_the_words_of_its_own_line_inside_the_column(tmp_path: Path) -> None:
+    png, boxes, white, med, tops = _raster(tmp_path, 4, entry_marks=False)
+    ys = [t / SC for t in tops]
+    first_word = 150 + 44 / 2                                     # the words of a row are 44 px wide, from x = 150
+    inside = ColumnScan(ys, (first_word / SC, 1100 / SC))        # the first word's centre is on the edge: it counts
+    assert len(heading_marker_bands(png, boxes, white, med, column=inside)) == 4
+    outside = ColumnScan(ys, ((first_word + 1) / SC, 1100 / SC))
+    assert len(heading_marker_bands(png, boxes, white, med, column=outside)) == 4   # the other words of the line are inside
+    right = ColumnScan(ys, (150 / SC, (first_word - 1) / SC))
+    assert heading_marker_bands(png, boxes, white, med, column=right) == []         # no word centre left of the first one's
+    # only the heading rows lose their words inside the span: the rows around them still have some, and do not count
+    narrow = [b for b in boxes if not any(t - 4 <= b[1] * SC <= t + 4 for t in tops) or b[0] * SC < 151]
+    span = ColumnScan(ys, (180 / SC, 1100 / SC))                  # the first word (centre 172) is left of it
+    assert heading_marker_bands(png, narrow, white, med, column=span) == []
+    assert len(heading_marker_bands(png, boxes, white, med, column=span)) == 4
