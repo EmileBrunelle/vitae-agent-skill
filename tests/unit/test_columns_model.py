@@ -67,12 +67,18 @@ def test_a_gutter_exactly_wide_cuts_without_heads():
 def test_a_narrow_gutter_cuts_only_with_a_head_strictly_left_of_it_and_one_at_its_end():
     boxes = _two_columns(20, right=(262.0, 560.0))
     g = (250.0, 262.0)
-    assert column_gutters(boxes, None) == [g]                 # heads unknown: every gutter cuts
+    assert column_gutters(boxes, None) == []                  # heads unknown: a narrow gutter never cuts (pre-lot rule)
     assert column_gutters(boxes, [60.0, 262.0]) == [g]
     assert column_gutters(boxes, [60.0, 260.0]) == [g]        # a head mark _EDGE short of the words (rounding)
     assert column_gutters(boxes, [60.0, 259.5]) == []
     assert column_gutters(boxes, [250.0, 262.0]) == []        # at the gutter's start is not left of it
     assert column_gutters(boxes, [261.0]) == []               # the body's heads alone: a date gutter
+
+
+def test_unknown_heads_cut_wide_gutters_only():
+    wide = _two_columns(20, right=(265.0, 560.0))              # exactly WIDE_GUTTER_PT
+    assert column_gutters(wide, None) == [(250.0, 265.0)]
+    assert column_gutters(_two_columns(20, right=(264.5, 560.0)), None) == []   # half a point short
 
 
 def test_a_column_starts_at_its_first_word_never_at_a_line_across_the_gutter():

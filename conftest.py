@@ -1,5 +1,7 @@
 """Command-line options of the integration suite (tests/integration); they live here because pytest only reads
 `pytest_addoption` from conftests it loads at start-up, and a run of `pytest tests` must accept them too."""
+from collections.abc import Sequence
+
 import pytest
 
 
@@ -11,11 +13,16 @@ def pytest_addoption(parser: pytest.Parser) -> None:
                     help="integration suite: first 3 templates only, no spacing fixtures (`--quick`)")
 
 
+def _dist_given(args: Sequence[str]) -> bool:
+    """True when the command line names `--dist` itself (`--dist load`, `--dist=load`): an explicit choice is kept."""
+    return any(a == "--dist" or a.startswith("--dist=") for a in args)
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_configure(config: pytest.Config) -> None:
     """With pytest-xdist and `-n`, schedule with `worksteal` (idle workers steal queued tests, which removes the tail
     imbalance of the default `load`). `--dist` is an xdist-only option, so it cannot live in `addopts`: a run with
     `-p no:xdist` or without the plugin would die on it."""
     if config.pluginmanager.hasplugin("xdist") and getattr(config.option, "numprocesses", None) \
-            and getattr(config.option, "dist", "no") in ("no", "load"):
+            and getattr(config.option, "dist", "no") in ("no", "load") and not _dist_given(config.invocation_params.args):
         config.option.dist = "worksteal"
