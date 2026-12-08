@@ -277,7 +277,8 @@ def _column_union(path: str, boxes: Sequence[Box] | None, page_union: list[Band]
             return page_union
         off = int(scan[0] * 0.02)       # the bands are in the crop's frame (see _boundary_union)
         out = [b for b in _boundary_union(png, mine, scan, med,
-                                          BoundaryScan(column=True, first_page=facts.first_page, titles=facts.title_ys))
+                                          BoundaryScan(column=True, first_page=facts.first_page, titles=facts.title_ys,
+                                                       title_xs=facts.title_xs, x_span=(x0 / sc, x1 / sc)))
                if not _crosses_gutter(im, (b[0] + off, b[1] + off), crossings, paper)]
     return out if len(out) > len(page_union) else page_union
 
@@ -289,6 +290,8 @@ class BoundaryScan:
     column: bool = False
     first_page: bool = False
     titles: tuple[float, ...] | None = None  # y (pt) of the page's <vitae-sec> titles; None: the CV has no such marks
+    title_xs: tuple[float, ...] | None = None   # x (pt) of each title, parallel to `titles`; None: the marks carry none
+    x_span: tuple[float, float] | None = None   # x extent (pt) of the scanned column
 
 
 @dataclass(frozen=True)
@@ -299,6 +302,7 @@ class PageFacts:
     declared_none: bool = False
     head_xs: tuple[float, ...] | None = None   # x (pt) of the page's head marks (a date gutter is no column); None: unknown
     title_ys: tuple[float, ...] | None = None   # y (pt) of the page's section titles; None: the CV carries no <vitae-sec> marks
+    title_xs: tuple[float, ...] | None = None   # ... and their x, parallel; None when a mark carries none
 
 
 def _boundary_union(path: str, boxes: Sequence[Box] | None, scan: tuple[int, list[Band], list[Band]], med: float,
@@ -339,7 +343,7 @@ def _boundary_union(path: str, boxes: Sequence[Box] | None, scan: tuple[int, lis
             union.append(band)
     # A compact mark left of each heading (a gutter bar, a numbered pastille) is under every row floor and is ink at
     # every boundary all the same: found from the heading line, counted once per heading, repeated or not at all.
-    for band in heading_marker_bands(path, boxes, white, med, ColumnScan(mode.titles) if mode.column else None):
+    for band in heading_marker_bands(path, boxes, white, med, ColumnScan(mode.titles, mode.x_span, mode.title_xs) if mode.column else None):
         if not any(_overlap(band, u) for u in union):
             union.append(band)
     return union

@@ -64,8 +64,9 @@ class HeadMark(_MarkExtras):
 
 
 class SecMark(_MarkExtras):
-    """A section title mark (<vitae-sec>) with its position. The lib gives it no kind and no x; the optional
-    keys are only here so that a Mark with a page and a y narrows to it (is_sec_placed)."""
+    """A section title mark (<vitae-sec>) with its position. The lib gives it no kind; its x is absent from a document
+    built on an older lib (the column scan then falls back on the words). The optional key is here so that a Mark with a
+    page and a y narrows to it (is_sec_placed)."""
     text: ReadOnly[str]
     page: ReadOnly[int]
     y: ReadOnly[float]
@@ -78,7 +79,7 @@ def is_placed(m: Mark) -> TypeIs[HeadMark]:
 
 
 def is_sec_placed(m: Mark) -> TypeIs[SecMark]:
-    """A mark that carries the page and y a section title is measured from (its x, if any, is not read)."""
+    """A mark that carries the page and y a section title is measured from (its x, if any, is read by `title_xs`)."""
     return "page" in m and "y" in m
 
 

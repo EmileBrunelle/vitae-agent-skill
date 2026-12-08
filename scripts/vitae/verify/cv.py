@@ -262,6 +262,17 @@ def _title_ys(secs: Sequence[Mark] | None, page: int) -> tuple[float, ...] | Non
     return tuple(s["y"] for s in placed if s["page"] == page)
 
 
+def _title_xs(secs: Sequence[Mark] | None, page: int) -> tuple[float, ...] | None:
+    """The x (pt) of the section titles of one page, parallel to `_title_ys`; None when any of them carries none (a
+    document built on a lib that did not emit it): the column scan then falls back on the words."""
+    if not secs:
+        return None
+    placed: list[SecMark] = [s for s in secs if is_sec_placed(s) and s["page"] == page]
+    if not all("x" in s for s in placed):
+        return None
+    return tuple(s["x"] for s in placed if "x" in s)
+
+
 def lib_text(path: str) -> str:
     """The text of a lib file."""
     return _normalised(path).decode("utf-8", errors="replace")
@@ -583,7 +594,8 @@ def _check_cv(typ: str, target: PageTarget, *, facts: str | None = None, allow_p
             for is_fail, msg in check_whitespace(path, boxes=boxes, family=family, degraded=boxes is None,
                                                  facts=PageFacts(first_page=i == 0, declared_none=declared_none,
                                                                  head_xs=_head_xs(ctx.heads, i + 1),
-                                                                 title_ys=_title_ys(ctx.secs, i + 1))):
+                                                                 title_ys=_title_ys(ctx.secs, i + 1),
+                                                                 title_xs=_title_xs(ctx.secs, i + 1))):
                 label = "FAIL" if is_fail else "INFO" if msg.startswith(WHITESPACE_ONLY_NOTE) else "OK  "
                 print(f"{label}  {msg}")
                 fail = fail or int(is_fail)
