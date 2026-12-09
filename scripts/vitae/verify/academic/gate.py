@@ -61,7 +61,7 @@ def _run_gate(typ: str, toml_path: str) -> tuple[bool, list[tuple[bool | None, s
         # fill, and a rough prose/list share. academic-mode.md "Correctness properties" and "What does not apply here".
         reported = [f'{total_pages} page(s)']
         pages_from_cli = count_pages(pdf, backend)
-        if pages_from_cli and pages_from_cli != str(total_pages):
+        if pages_from_cli and str(pages_from_cli) != str(total_pages):  # pyrefly: ignore[unnecessary-type-conversion]  # count_pages is typed str, a test feeds an int: compared as text either way
             reported.append(f'note: pdfinfo reports {pages_from_cli} page(s)')
         pngs = render_pngs(typ, tmp)
         unrendered: list[tuple[bool | None, str]] = []
