@@ -124,6 +124,15 @@ def _norm(text: str, work: Path, skill: Path) -> str:
     return re.sub(r"/tmp/vitae-render-\w+|/tmp/[^\s]*vitae-render-\w+", "{RENDER}", text)
 
 
+DEPENDENCY_VERSION = re.compile(r"\b(Pillow|typst|pikepdf|pypdfium2) \d+(?:\.\d+)+")
+
+
+def _deps(out: dict[str, object]) -> dict[str, object]:
+    """The versions of the installed dependencies (`--doctor` prints them) differ between machines and move with every
+    release (CI installs them unpinned): compared as `{VERSION}`; the snapshot keeps what verify prints."""
+    return {k: DEPENDENCY_VERSION.sub(r"\1 {VERSION}", v) if isinstance(v, str) else v for k, v in out.items()}
+
+
 def _run(args: list[str], work: Path, skill: Path) -> dict[str, object]:
     argv = [a.replace(T, str(work)).replace("{ROOT}", str(skill)) for a in args]
     env = {**os.environ, "PYTHONHASHSEED": "0"}
@@ -148,4 +157,4 @@ def test_verify_cli_snapshot(name, args, fonts, scratch, request):
         SNAPSHOT.write_text(json.dumps(dict(sorted(data.items())), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         return
     want = json.loads(SNAPSHOT.read_text(encoding="utf-8"))[name]
-    assert got == want
+    assert _deps(got) == _deps(want)

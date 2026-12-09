@@ -313,7 +313,14 @@ MARKER_TIER = 0.8
 MARKER_COVERAGE = 2 / 3
 MARKER_CAP = 120          # more unaccounted marks than this on a page is a pattern or a figure, not a heading system
 MARKER_ROW = 32           # px rows of the word-box index
-MARKER_TITLE_REACH = 1.5  # line heights: a section title's mark (<vitae-sec>) and the top of its heading line differ by at most this
+# A section title's mark (<vitae-sec>) is emitted BEFORE its block (templates/lib.typ `section`: above 16.5 pt, the rule 0.6 pt,
+# above-gap 4 pt = 21.1 pt), so it sits ABOVE the heading words: 1.60-1.82 line heights at 9-12 pt, measured. A title belongs to
+# the FIRST candidate heading line at or below its mark, MARKER_TITLE_TOL line heights of rounding above it allowed (so it never
+# takes the line of the next title, which is that title's first candidate). MARKER_TITLE_BELOW bounds the downward search: the mark cannot lie farther above the heading than the
+# whole above geometry, 21.1 pt, and the heading's line box is ~0.98 em, so 21.1 pt / 8.5 pt (an 8.7 pt heading, the smallest
+# one) = 2.5 line heights (measured 1.60-1.82); a title whose heading is not a marked candidate must not steal a farther line.
+MARKER_TITLE_TOL = 0.5    # line heights a heading line may start above its title's mark
+MARKER_TITLE_BELOW = 2.5  # line heights a heading line may start below its title's mark, at most
 
 
 def _boundary_gap(band: Band, white: list[Band], ends: list[int], med: float) -> int:
@@ -352,8 +359,7 @@ def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band
     marked one, a decorative bullet, is judged like every other heading, as on a single-column page).
 
     `column.titles`: In a column, a first marked line that is a decorative bullet looks on the raster exactly like a real lead heading, so only a
-    marked line that is the nearest candidate line of a title (within MARKER_TITLE_REACH line heights) is a heading
-    in column mode; the others are decoration, counted nowhere. None: the CV carries no such marks (hand-built), the
+    marked line that is the first candidate line at or below a title's mark (within MARKER_TITLE_BELOW line heights) is a heading in column mode; the others are decoration, counted nowhere. None: the CV carries no such marks (hand-built), the
     raster alone decides."""
     if not boxes:
         return []
@@ -415,16 +421,21 @@ def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band
     real: set[int] | None = None
     if column is not None and column.titles is not None:
         real = set()
+        span = column.x_span
+        cands = sorted(gaps)
+        tall = max(lhs.values())
         for i, ty in enumerate(column.titles):
-            span = column.x_span
             if span is not None and column.title_xs is not None and not span[0] <= column.title_xs[i] <= span[1]:
                 continue                                         # a title of another column
-            line = min(gaps, key=lambda k: abs(k - ty * sc))     # one title names one line: its nearest candidate
-            if abs(line - ty * sc) > MARKER_TITLE_REACH * lhs[line]:
+            mark = ty * sc
+            # the first candidate at or below the mark: the next title's mark never needs a test of its own, the first
+            # candidate at or below THAT mark is this same line or a later one
+            line = next((k for k in cands[bisect.bisect_left(cands, mark - MARKER_TITLE_TOL * tall):] if k >= mark - MARKER_TITLE_TOL * lhs[k]), None)
+            if line is None or line - mark > MARKER_TITLE_BELOW * lhs[line]:
                 continue
             if span is not None and column.title_xs is None and not any(
                     span[0] <= (bx[0] + bx[2]) / 2 <= span[1] and abs(bx[1] * sc - line) <= lhs[line] // 2 for bx in boxes):
-                continue                                         # its nearest line is not in this column
+                continue                                         # its line is not in this column
             real.add(line)
         if not any(m[4] in real for m in found):
             return []
