@@ -5,7 +5,7 @@ of a pick is inserted right after the lib import of a real family resume.typ (pr
 other mechanical FAIL but page count, fill and canyon, which are tuned after the pick) may come out of it.
 Matrix, per family: every `boundary` value (not for the families without heading axes), `date-place` gutter and `layout` sidebar-left / sidebar-right (not for
 hanging-title families), `skills-form` table, `languages-form` table; the
-exclusions are the draw's own tables (`NO_HEADING_AXES`, `HANG_FAMILIES`). The review-record FAIL (step 7) is not the subject."""
+exclusions are the draw's own tables (`NO_HEADING_AXES`, `INDEX_MARGIN_FAMILIES`). The review-record FAIL (step 7) is not the subject."""
 from __future__ import annotations
 
 import re
@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 from vitae.design.tables import FAMILIES as FAMILY_TABLE
-from vitae.variation import BOUNDARIES, FAMILIES, HANG_FAMILIES, NO_HEADING_AXES, draw
+from vitae.variation import BOUNDARIES, FAMILIES, INDEX_MARGIN_FAMILIES, NO_HEADING_AXES, draw
 from vitae.variation_snippets import lib_code
 
 IMPORT = '#import "../../lib.typ": *\n'
@@ -31,20 +31,13 @@ PREAMBLE = ("boundary", "date-place")          # axes whose line goes right afte
 
 # Findings of the runs (gates NOT loosened): combinations that FAIL a mechanical gate. strict xfail: the day one is fixed
 # (or a gate changes) the test says so and the entry goes. Key: (family, case id).
-_MI = (
-    "reading-order gate: margin-index hangs its section titles in the margin; pdftotext's default mode reads a title AFTER",
-    "the first line of its section (Education after its credential, Expertise after its first group), as on the gallery page",
-)
-KNOWN: dict[tuple[str, str], tuple[str, ...]] = {
-    ("margin-index", "boundary=family"): _MI,
-    ("margin-index", "languages-form=table"): _MI,
-}
+KNOWN: dict[tuple[str, str], tuple[str, ...]] = {}
 
 
 def excluded(family: str, axis: str, value: str) -> bool:
-    """What the draw never yields (its own tables): no heading axis for NO_HEADING_AXES, no date gutter for HANG_FAMILIES."""
+    """What the draw never yields (its own tables): no heading axis for NO_HEADING_AXES, no date gutter for INDEX_MARGIN_FAMILIES (a wide left index margin)."""
     return ((axis == "boundary" and family in NO_HEADING_AXES)
-            or (axis == "date-place" and value == "gutter" and family in HANG_FAMILIES))
+            or (axis == "date-place" and value == "gutter" and family in INDEX_MARGIN_FAMILIES))
 
 
 def test_the_draw_never_yields_the_combination_the_gates_reject() -> None:

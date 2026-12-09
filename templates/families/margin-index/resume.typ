@@ -20,7 +20,11 @@
 #let ic-col = ink
 #let mk = marks(ic-col)
 
-#set page(paper: "us-letter", margin: (x: 1.5cm, top: 1.2cm, bottom: 1.2cm))
+// the wide left margin (MW + MG beside the 1.5cm page edge) is the family's index column: it holds the section rules, and
+// nothing else, so the content keeps the 15.5cm measure
+#let MW = 2.5cm
+#let MG = 12pt
+#set page(paper: "us-letter", margin: (left: 1.5cm + MW + MG, right: 1.5cm, top: 1.2cm, bottom: 1.2cm))
 #set page(..wd-page) if workday
 // PDF/UA-1 needs a document title: the person's name. Fill it once here; the header below reuses it.
 #let doc-name = "Firstname Lastname"
@@ -29,12 +33,11 @@
   number-type: "old-style", number-width: "proportional")
 #set par(justify: false, leading: 0.695em, spacing: 0.895em)
 
-// device: NO rule, NO bar — the title hangs in the left margin column beside
-// its own content. Single-ROW grid per section (safe: ats.md), title cell first
-// so the extraction order stays heading → body.
-#let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
-#let section(t, body, airy: false, boundary: auto, heading-case: "normal", heading-place: "hang") = {
-  let above = if airy { 36pt } else { 31pt }
+// device: the title sits ABOVE its content (a title hanging beside its first line is read AFTER that line by
+// pdftotext: reading-order gate); a short accent rule in the left margin column, level with the title, marks each section.
+#let lib-section = section   // lib.typ: placement, case, rhythm, axes; this family keeps its device
+#let section(t, body, airy: false, boundary: auto, heading-case: "normal", heading-place: "above") = {
+  let above = if airy { 30pt } else { 25pt }
   let title-st = it => text(size: 10.5pt, weight: "bold", fill: accent, it)
   if workday {
     // parse copy: title ABOVE the body, so the extraction order stays heading → body
@@ -44,20 +47,13 @@
       #v(3pt * rhythm)
       #body
     ]
-  } else if heading-place == "hang" {
-    lib-section(t, body, above: above, rhythm: rhythm, accent: accent, title-st: title-st,
-      boundary: boundary, heading-case: heading-case, heading-place: "hang", hang-width: 2.5cm, hang-gap: 12pt,
-      hang-default: true,
-      device: (title, acc, h) => [
-  #align(right)[#line(length: 100%, stroke: 1pt + acc)
-   #v(3pt * rhythm)
-   #text(size: 10.5pt, weight: "bold", fill: acc)[#title]]
-])
   } else {
-    // not the family's margin column: the title above its content, no device unless a `boundary` is asked for
-    note-axis("heading-place", "above")
-    lib-section(t, body, above: above, below: 3pt, rhythm: rhythm, rule: none, accent: accent, title-st: title-st,
-      boundary: boundary, heading-case: heading-case)
+    lib-section(t, body, above: above, below: 3pt, rhythm: rhythm, accent: accent, title-st: title-st,
+      boundary: boundary, heading-case: heading-case, heading-place: heading-place, hang-width: MW, hang-gap: MG,
+      device: (title, acc, h) => {
+        place(left + top, dx: -(MW + MG), dy: 6pt, box(width: MW, line(length: 100%, stroke: 1pt + acc)))
+        title-st(title)
+      })
   }
 }
 
@@ -73,19 +69,16 @@
 
 #set list(marker: list-marker("emdash", accent), indent: 9pt, spacing: 0.912em, body-indent: 6pt)
 
-// header: name and role in the content column, contacts on one line under it;
-// the margin column stays empty here (extraction keeps the name first)
+// header: name and role, contacts on one line under it; the margin column stays empty here (extraction keeps the name
+// first, and it is the photo slot when a market asks for one)
 #block(above: 0pt, below: 13pt * rhythm)[
-  #grid(columns: (2.5cm, 1fr), column-gutter: 12pt,
-    [],
-    [#text(font: dispf, size: 23pt, weight: "bold")[#doc-name] \
-     #v(-4pt)
-     #text(size: 10.5pt, style: "italic")[[Target title, as in the facts or posting] — [Degree, always when stated]] \
-     #v(-3pt)
-     #text(size: 9pt, fill: muted)[#contact(mk.pin)[\[City, Region\]] #contact-sep(7pt) #contact(mk.phone)[#link("tel:+15555550100")[(555) 555-0100]]
-       #contact-sep(7pt) #contact(mk.mail)[#link("mailto:me@example.com")[me\@example.com]] #contact-sep(7pt)
-       #contact(mk.web)[\[profile or portfolio — only if in the facts\]]]],
-  )
+  #text(font: dispf, size: 23pt, weight: "bold")[#doc-name] \
+  #v(-4pt)
+  #text(size: 10.5pt, style: "italic")[[Target title, as in the facts or posting] — [Degree, always when stated]] \
+  #v(-3pt)
+  #text(size: 9pt, fill: muted)[#contact(mk.pin)[\[City, Region\]] #contact-sep(7pt) #contact(mk.phone)[#link("tel:+15555550100")[(555) 555-0100]]
+    #contact-sep(7pt) #contact(mk.mail)[#link("mailto:me@example.com")[me\@example.com]] #contact-sep(7pt)
+    #contact(mk.web)[\[profile or portfolio — only if in the facts\]]]
 ]
 
 // ---------- Profile ----------

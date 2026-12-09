@@ -10,13 +10,6 @@ from collections.abc import Callable
 import pytest
 from harness import QUICK_TEMPLATES, ROOT, TWO_PAGE_FILL, CheckResult, Template, assert_passed, discover_templates
 
-# Gallery pages the reading-order gate FAILs (gate not loosened; the gallery stays as it is): strict xfail, so the day the
-# family is fixed the test says so and the entry goes.
-READING_ORDER_FINDINGS = {
-    "margin-index": "reading-order: titles hang in the margin and pdftotext's default mode reads Education and Expertise "
-                    "after the first line of their section",
-}
-
 
 def test_every_family_has_its_templates() -> None:
     from vitae.design.tables import FAMILIES
@@ -29,10 +22,7 @@ def test_every_family_has_its_templates() -> None:
     assert two == set(TWO_PAGE_FILL), f"resume-2page.typ without a declared fill target (or target without file): {sorted(two ^ set(TWO_PAGE_FILL))}"
 
 
-def test_template(template: Template, run_template: Callable[[Template], CheckResult], quick: bool,
-                  request: pytest.FixtureRequest) -> None:
+def test_template(template: Template, run_template: Callable[[Template], CheckResult], quick: bool) -> None:
     if quick and discover_templates().index(template) >= QUICK_TEMPLATES:
         pytest.skip("--quick: first 3 templates only")
-    if template.family in READING_ORDER_FINDINGS:
-        request.applymarker(pytest.mark.xfail(strict=True, reason=READING_ORDER_FINDINGS[template.family]))
     assert_passed(run_template(template))
