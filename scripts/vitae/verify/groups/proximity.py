@@ -183,7 +183,7 @@ def _measure_head(h: HeadMark, page_marks: list[KMark], idx: PageIndex | None,
     column edges of that page's heads."""
     if idx is None:
         return None, True
-    run = idx.find_run(h["text"], h["y"])
+    run = idx.find_run(h.get("first") or h["text"], h["y"])
     if run is None:
         return None, True
     hx = min(w[0] for w in run)
@@ -281,7 +281,7 @@ def measure_groups(heads: Sequence[Mark], secs: Sequence[Mark], pages_words: lis
     rows: list[Measure] = []
     skipped = 0
     # the marks tagged with their kind ("h" head / "s" section)
-    marks: list[KMark] = [KMark("h", h["text"], h["page"], h["y"], h["x"]) for h in placed]
+    marks: list[KMark] = [KMark("h", h.get("first") or h["text"], h["page"], h["y"], h["x"]) for h in placed]
     marks.extend(KMark("s", s["text"], s["page"], s["y"], s.get("x")) for s in placed_secs)
     by_page: dict[int, list[KMark]] = {}
     for m in marks:

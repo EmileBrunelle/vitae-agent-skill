@@ -47,6 +47,20 @@ def vitae_header(pg: Page) -> str:
     return "// vitae: pages=1 fill={}".format(pg["fill"])
 
 
+# ISO 3166-1 alpha-2 regions where US Letter is the print/CV norm (North America + Philippines + Letter LatAm).
+# Every other explicit `--region` uses ISO 216 A4; omitted `--region` keeps "us-letter" for backward compatibility.
+LETTER_REGIONS: frozenset[str] = frozenset({
+    "us", "ca", "mx", "ph", "cl", "co", "pr", "do", "gt", "pa", "ve", "cr", "ni", "sv", "hn", "bz",
+})
+
+
+def paper_for(region: str | None) -> str:
+    """Typst paper name from `--region`: "us-letter" when omitted or a Letter region, "a4" otherwise."""
+    if not region or region.lower() in LETTER_REGIONS:
+        return "us-letter"
+    return "a4"
+
+
 def lang_arg(lang: str, region: str | None = None) -> str:
     """The Typst `lang: "xx"[, region: "yy"]` fragment (shape-validated upstream)."""
     return f'lang: "{lang}"' + (f', region: "{region}"' if region else "")
@@ -119,7 +133,7 @@ def emit_typ(p: Pick, market: str, lang: str = "en",
     o += ["",
           "// ---------- Gabarit (fill target {}% is derived from the bottom "
           "margin) ----------".format(pg["fill"]),
-          '#set page(paper: "us-letter", margin: ({}))'.format(pg["margin"]),
+          '#set page(paper: "{}", margin: ({}))'.format(paper_for(region), pg["margin"]),
           '#set text(font: bodyf, size: {}, {}, fill: dark, '
           "hyphenate: false)".format(pg["body"], lang_arg(lang, region)),
           *(['#set page(background: accent-band(accent))   // opt-in --band: '

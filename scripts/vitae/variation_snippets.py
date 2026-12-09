@@ -10,7 +10,7 @@ from collections.abc import Sequence
 
 from vitae.design.font_classes import FACE_CLASS
 from vitae.design.fonts import installed_face
-from vitae.design.tables import FONTS
+from vitae.design.tables import FONTS, MARGIN_FILL
 from vitae.palette import DUOTONE
 
 DISPLAY_FACES = frozenset(n for pool in FONTS.values() for n, _ in pool["display"])
@@ -97,6 +97,12 @@ def _style_code(picks: dict[str, str], family: str | None, have: set[str] | None
         out["entry-order"] = f'#set-entry-order("{picks["entry-order"]}")'
     if "org-style" in picks:
         out["org-style"] = f'#set-org-style("{picks["org-style"]}")'
+    if "entry-sep" in picks:
+        out["entry-sep"] = f'#set-entry-sep("{picks["entry-sep"]}")'
+    if "header-style" in picks:
+        hs = picks["header-style"]
+        acc = "" if hs in ("plain", "centered") else ", accent: accent"
+        out["header-style"] = f'#header-frame(style: "{hs}"{acc})[...]'
     if picks.get("bullet", "family") != "family":   # family: the family's own marker, nothing to apply
         ink = picks.get("bullet-ink", "accent")
         hue = "accent2" if family in DUOTONE else "accent"   # a duotone family's markers belong to hue B
@@ -141,6 +147,8 @@ _WHERE = {
                  "chain (coverage faces stay); a family that aliases `dispf = bodyf` keeps the alias unless heading-face says otherwise",
     "entry-order": "once, after the lib import (the family's own `entry(..)` calls follow it)",
     "org-style": "once, after the lib import (wraps the family's org-st: weight and size stay)",
+    "entry-sep": "once, after the lib import (separator inside entry(), employer(), languages(lines) and text contact-sep)",
+    "header-style": "wrap the header block in place of the family's outer header `#block(..)[..]` (do not add an extra top bar or rule)",
     "bullet": "a top-level show rule AFTER the family's own `#set list(marker: ..)`, before the body (list indent and spacing stay)",
     "accent-hue": "the palette call with `--hue` (replaces the drawn hue A; saturation and lightness stay drawn); not Typst",
     "contact-style": "once, after the imports, before the header",
@@ -170,4 +178,7 @@ def snippets(picks: dict[str, str], family: str | None = None, dates: Sequence[s
     if "date-place" in out and picks["date-place"] == "gutter":
         out["date-place"] += (f"; gutter-width sized for a {longest_word(dates) or ASSUMED_LONGEST_WORD}-character "
                               f"longest date word{'' if dates else no_dates_note}")
+    if "margins" in out and picks["margins"] in MARGIN_FILL and picks["margins"] != "narrow":
+        lo, hi = MARGIN_FILL[picks["margins"]]
+        out["margins"] += f" (bottom margin adjusts verify fill target to {lo}-{hi}%)"
     return out

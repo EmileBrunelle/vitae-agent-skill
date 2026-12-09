@@ -7,7 +7,7 @@ import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from vitae.design.emit import font_chain, lang_arg, vitae_header
+from vitae.design.emit import font_chain, lang_arg, paper_for, vitae_header
 from vitae.design.libapi import OLD_LIB_NOTE, api_line, is_old_lib
 from vitae.design.pick import Pick
 from vitae.design.tables import FONTS
@@ -131,6 +131,11 @@ def init_folder(p: Pick, folder: str, force: bool = False, lang: str = "en",
             src = _sub1(src, lead("monof"), sub(
                 font_chain(mono_pool, p.mono, "mono", p.have)),
                 "#let monof", fam)
+    if paper_for(region) != "us-letter":  # worked files ship paper: "us-letter"
+        paper = paper_for(region)
+        src = _sub1(src, r'^(#set page\([^\n]*?paper: )"us-letter"',
+                    lambda mm: mm.group(1) + f'"{paper}"',
+                    '#set page(paper: "us-letter")', fam)
     if lang != "en" or region:            # worked files ship lang: "en"
         src, n_lang = re.subn(r'(#set text\([^\n]*?)lang: "en"',
                      lambda mm: mm.group(1) + lang_arg(lang, region), src,

@@ -45,6 +45,7 @@ def is_num(v: object) -> bool:
 # The Mark keys other than `text` and the check a value must pass when the key is present.
 _MARK_FIELDS: tuple[tuple[str, Callable[[object], bool]], ...] = (
     ("kind", lambda v: isinstance(v, str)), ("org", lambda v: isinstance(v, str)),
+    ("first", lambda v: isinstance(v, str)),
     ("page", lambda v: isinstance(v, int) and not isinstance(v, bool)),
     ("x", is_num), ("y", is_num), ("w", is_num), ("h", is_num),
     ("dated", lambda v: isinstance(v, bool)), ("anchor", lambda v: isinstance(v, bool)),

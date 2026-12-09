@@ -26,6 +26,7 @@ CHECKED_DEFAULTS: dict[str, str | None] = {
     "contact-style": "icons", "bullet": None, "boundary": "family", "meta-style": None, "contact-layout": "line",
     "layout": "single", "margins": "family", "accent-role": None, "skills-form": None, "languages-form": None,
     "date-place": None, "entry-order": "role-first", "org-style": "family", "bullet-ink": None,
+    "entry-sep": "em", "header-style": None,
 }
 
 # Likely causes of a mismatch, per axis: where the banner's call goes (variation_snippets._WHERE says it in full).
@@ -33,6 +34,8 @@ CAUSES: dict[str, str] = {
     "boundary": "snippet not pasted, or placed after the first section (put it before it), or a section passing its own `boundary:`",
     "meta-style": "snippet not pasted (a document-level setter wins over the family's wrappers, wherever it sits)",
     "date-place": "snippet not pasted (a document-level setter wins over the family's wrappers, wherever it sits)",
+    "entry-sep": "snippet not pasted (put `#set-entry-sep(..)` after the lib import, before the first entry)",
+    "header-style": "header block not wrapped in `#header-frame(style: ..)[..]`",
 }
 DEFAULT_CAUSE = "snippet not pasted, or the family's own code overriding it (see where the fix says it goes)"
 

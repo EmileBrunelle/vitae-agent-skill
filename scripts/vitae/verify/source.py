@@ -9,6 +9,7 @@ import unicodedata
 from collections.abc import Sequence
 
 from vitae.core.base import Mark
+from vitae.core.typst_source import strip_typst_comments
 from vitae.verify.lang import is_latin, strip_latin_marks
 from vitae.verify.pdf import family_from_path
 from vitae.verify.typst import mask_non_markup
@@ -203,6 +204,14 @@ _BANNER_RE = re.compile(r"^\s*//\s*FAMILY:\s*([\w-]+)", re.MULTILINE)
 
 
 _HEADER1_RE = re.compile(r"//\s*vitae:\s*pages=(\d+)(?:\s+fill=(\d+)-(\d+))?")
+_PAGE_MARGINS_RE = re.compile(r'page-margins\(\s*"(narrow|regular|wide|asym)"\s*\)')
+
+
+def _margin_fill(src: str) -> tuple[int, int] | None:
+    """Fill target derived from the last uncommented `page-margins("<kind>")` call in `src`, or None."""
+    from vitae.design.tables import MARGIN_FILL
+    matches = _PAGE_MARGINS_RE.findall(strip_typst_comments(src))
+    return MARGIN_FILL.get(matches[-1]) if matches else None
 
 
 def drawn_fill(typ: str) -> tuple[tuple[int, int] | None, list[str]]:
@@ -210,14 +219,17 @@ def drawn_fill(typ: str) -> tuple[tuple[int, int] | None, list[str]]:
 
     The `// vitae:` header is editable, so it is NOT the authority when the family
     is known (banner `// FAMILY:` or families/ directory): the target is that
-    family's `page.fill` in pick_design.FAMILIES, whatever the header says. The
+    family's `page.fill` in pick_design.FAMILIES, adjusted when `page-margins(kind)`
+    changes the page's bottom margin (e.g. `regular` 2.0cm -> 91-93%). The
     header is used only when no family is known, and only on line 1."""
     try:
         with open(typ, encoding="utf-8") as fh:
-            first = fh.readline()
-            head = first + "".join(fh.readline() for _ in range(2))
+            full = fh.read()
     except OSError:
         return None, []
+    lines = full.splitlines(keepends=True)
+    first = lines[0] if lines else ""
+    head = "".join(lines[:3])
     hm = _HEADER1_RE.match(first.strip())
     header = (int(hm.group(2)), int(hm.group(3))) if hm and hm.group(2) else None
     family = family_from_path(typ)
@@ -228,16 +240,18 @@ def drawn_fill(typ: str) -> tuple[tuple[int, int] | None, list[str]]:
         if fam:
             lo, hi = fam["page"]["fill"].split("-")
             table = (int(lo), int(hi))
+    mfill = _margin_fill(full)
     if table is None:
-        return header, []
+        return (mfill or header) if header is not None else None, []
+    effective = mfill or table
     warns: list[str] = []
-    if _BANNER_RE.search(head) and header != table:
+    if _BANNER_RE.search(head) and header not in (table, effective):
         got = (f"{header[0]}-{header[1]}" if header
                else "no `// vitae: pages=N fill=A-B` header on line 1")
         warns.append(f"WARN  cv.typ header disagrees with family {family}: {got}; the drawn fill "
-                     f"target is {table[0]}-{table[1]} (pick_design.FAMILIES) and is what is "
+                     f"target is {effective[0]}-{effective[1]} (pick_design.FAMILIES) and is what is "
                      "enforced — restore the header, do not edit the target")
-    return table, warns
+    return effective, warns
 
 
 def fill_args_ok(*vals: str | None) -> bool:

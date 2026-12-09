@@ -84,6 +84,11 @@ class FontPool(TypedDict):
 ORDER_ROLES = ("profile", "skills", "experience", "other", "education", "languages")
 STD_PAGE = Page(margin="x: 1.5cm, top: 1.2cm, bottom: 1.2cm", body="10.5pt",
                 fill="94-96")
+# Fill target derived from the bottom margin of each non-family `page-margins(kind)` preset:
+# narrow 1.2cm -> 94-96, asym 1.6cm -> 92-94, wide 1.8cm / regular 2.0cm -> 91-93 (reachable on both US-Letter and A4).
+MARGIN_FILL: dict[str, tuple[int, int]] = {
+    "narrow": (94, 96), "asym": (92, 94), "wide": (91, 93), "regular": (91, 93),
+}
 CHRONO = ("profile", "experience", "other", "education", "skills", "languages")
 SKILLS_FIRST = ("profile", "skills", "experience", "other", "education",
                 "languages")
@@ -103,7 +108,7 @@ FAMILIES: dict[str, Family] = {
                   body="10.5pt", fill="92-94"),
         order=CHRONO,          # narrative-led: education before skills
         spec=True,
-        leading="0.548em", spacing="0.638em",
+        leading="0.552em", spacing="0.642em",
         above="15pt / 20pt airy, 6pt after"),
     "bold-display": Family(
         register="modern",
@@ -116,7 +121,7 @@ FAMILIES: dict[str, Family] = {
         header="oversized hue-A name, role line, contacts on two wide-gap lines",
         photo_ok=False, conservative_ok=False,
         page=STD_PAGE, order=CHRONO, spec=True,
-        leading="0.536em", spacing="0.616em", above="14pt / 19pt airy, 6pt after"),
+        leading="0.502em", spacing="0.582em", above="14pt / 19pt airy, 6pt after"),
     "clause-index": Family(
         register="neutral",
         current="numbered-clause technical-standard document "
@@ -132,7 +137,7 @@ FAMILIES: dict[str, Family] = {
         page=STD_PAGE,
         order=SKILLS_FIRST,    # skills-forward hybrid
         spec=True,
-        leading="0.849em", spacing="0.929em",
+        leading="0.517em", spacing="0.597em",
         above="22pt / 27pt airy, 5pt after"),
     "color-band": Family(
         register="modern",
@@ -145,7 +150,7 @@ FAMILIES: dict[str, Family] = {
         header="full-width hue-A band: name + role + contacts reversed out",
         photo_ok=True, conservative_ok=False,
         page=STD_PAGE, order=CHRONO, spec=False,
-        leading="0.583em", spacing="0.643em", above="7pt / 12pt airy, 5pt after"),
+        leading="0.583em", spacing="0.631em", above="7pt / 12pt airy, 5pt after"),
     "gutter-rail": Family(
         register="creative",
         current="the themed developer environment read in print: editor chrome "
@@ -176,7 +181,7 @@ FAMILIES: dict[str, Family] = {
                   body="10.5pt", fill="93-95"),
         order=SKILLS_FIRST,    # skills-forward hybrid
         spec=False,
-        leading="0.761em", spacing="0.851em",
+        leading="0.534em", spacing="0.624em",
         above="16pt / 21pt airy, 4.5pt after"),
     "editorial-serif": Family(
         register="classic",
@@ -188,7 +193,7 @@ FAMILIES: dict[str, Family] = {
         header="serif name row, then accent role line left + compact 2-line contact block right",
         photo_ok=True, conservative_ok=True,
         page=STD_PAGE, order=CHRONO, spec=False,
-        leading="0.550em", spacing="0.630em", above="15pt / 20pt airy, 3pt after"),
+        leading="0.528em", spacing="0.601em", above="15pt / 20pt airy, 3pt after"),
     "engraved-card": Family(
         register="classic",
         current="engraved stationery / social-card typography "
@@ -206,7 +211,7 @@ FAMILIES: dict[str, Family] = {
         order=("profile", "education", "experience", "other", "skills",
                "languages"),
         spec=False,
-        leading="0.556em", spacing="0.656em",
+        leading="0.546em", spacing="0.643em",
         above="15pt / 20pt airy, 5pt after"),
     "hard-edge": Family(
         register="creative",
@@ -223,7 +228,7 @@ FAMILIES: dict[str, Family] = {
                   body="10.5pt", fill="94-96"),
         order=SKILLS_FIRST,    # skills-forward hybrid
         spec=True,
-        leading="0.786em", spacing="0.876em",
+        leading="0.529em", spacing="0.613em",
         above="20pt / 25pt airy, 6pt after"),
     "humanist-quiet": Family(
         register="neutral",
@@ -235,7 +240,7 @@ FAMILIES: dict[str, Family] = {
         header="name + role left, contacts on two left-aligned lines below",
         photo_ok=False, conservative_ok=True,
         page=STD_PAGE, order=CHRONO, spec=False,
-        leading="0.545em", spacing="0.645em", above="26pt / 31pt airy, 4pt after"),
+        leading="0.518em", spacing="0.618em", above="26pt / 31pt airy, 4pt after"),
     "keyline-corporate": Family(
         register="modern",
         current="contemporary corporate report: accent keylines, accent labels",
@@ -246,7 +251,7 @@ FAMILIES: dict[str, Family] = {
         header="name row, then role left + compact 2-line contact block right, soft hairline under",
         photo_ok=True, conservative_ok=True,
         page=STD_PAGE, order=CHRONO, spec=False,
-        leading="0.540em", spacing="0.620em", above="23pt / 28pt airy, 5pt after"),
+        leading="0.544em", spacing="0.624em", above="23pt / 28pt airy, 5pt after"),
     "margin-index": Family(
         register="classic",
         current="classic marginalia / book typography (a wide left index margin, section rules in it)",
@@ -262,7 +267,7 @@ FAMILIES: dict[str, Family] = {
         page=Page(margin="left: 1.5cm + 2.5cm + 12pt, right: 1.5cm, top: 1.2cm, bottom: 1.2cm", body="11pt",
                   fill="94-96"),
         order=CHRONO, spec=False,
-        leading="0.800em", spacing="1.000em", above="22pt / 27pt airy, body 11pt"),
+        leading="0.695em", spacing="0.895em", above="22pt / 27pt airy, body 11pt"),
     "mono-technical": Family(
         register="modern",
         current="technical-documentation / spec-sheet aesthetic (mono headings, "
@@ -279,7 +284,7 @@ FAMILIES: dict[str, Family] = {
         page=Page(margin="x: 1.6cm, top: 1.25cm, bottom: 1.2cm", body="10.5pt",
                   fill="94-96"),
         order=CHRONO, spec=False,
-        leading="0.651em", spacing="0.771em",
+        leading="0.489em", spacing="0.566em",
         above="20pt / 25pt airy, 4pt after"),
     "quiet-luxury": Family(
         register="neutral",
@@ -296,7 +301,7 @@ FAMILIES: dict[str, Family] = {
         page=Page(margin="x: 1.6cm, top: 1.3cm, bottom: 1.2cm", body="10.5pt",
                   fill="94-96"),
         order=CHRONO, spec=False,
-        leading="0.580em", spacing="0.680em",
+        leading="0.508em", spacing="0.570em",
         above="20pt / 25pt airy, 4pt after"),
     "swiss-grid": Family(
         register="neutral",
@@ -308,7 +313,7 @@ FAMILIES: dict[str, Family] = {
         header="name row, then role left + 2-line contact block right",
         photo_ok=True, conservative_ok=True,
         page=STD_PAGE, order=CHRONO, spec=False,
-        leading="0.555em", spacing="0.615em", above="13pt / 18pt airy, 6pt after"),
+        leading="0.490em", spacing="0.550em", above="13pt / 18pt airy, 6pt after"),
 }
 
 # ---------------------------------------------------------------- font pools

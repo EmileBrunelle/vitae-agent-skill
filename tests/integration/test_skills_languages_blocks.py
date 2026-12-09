@@ -100,26 +100,39 @@ def _extractions(tmp_path: Path) -> dict[str, str]:
 
 
 def test_skills_table_is_one_group_per_row_for_every_extractor(tmp_path: Path) -> None:
-    """Five groups: each label is immediately followed by its own items, whatever the extractor."""
+    """Five groups: each label is immediately followed by its own comma-separated items, whatever the extractor."""
     groups = [(f"Lab{i}", [f"it{i}a", f"it{i}b", f"it{i}c"]) for i in range(5)]
     src = ", ".join(f'("{g}", ({", ".join(chr(34) + x + chr(34) for x in it)}))' for g, it in groups)
-    render(tmp_path, f'#skills(({src}), form: "table")')
+    render(tmp_path, f'#skills(({src}), form: "table")', lang="en")
     for name, text in _extractions(tmp_path).items():
-        expected = " ".join(f"{g} {' '.join(it)}" for g, it in groups)
+        expected = " ".join(f"{g}: {', '.join(it)}" for g, it in groups)
         assert expected in text, f"{name}: {text!r}"
+
+
+def test_skills_table_unequal_labels_and_in_skills_languages_never_split_columns(tmp_path: Path) -> None:
+    """Regression (conv10 p5): unequal label widths stay row-wise in pdftotext, and languages(in-skills) keep commas."""
+    src = ('#skills((("Consenting & Reporting", ("RMA consenting", "AEE reporting")), '
+           '("Spatial", ("QGIS", "R")), '
+           'languages((("English", "native"), ("Spanish", "conversational"), ("Māori", "basic")), '
+           'form: "in-skills", label: "Languages")), form: "table")')
+    render(tmp_path, src, lang="en")
+    for name, text in _extractions(tmp_path).items():
+        assert "Consenting & Reporting: RMA consenting, AEE reporting" in text, f"{name}: {text!r}"
+        assert "Spatial: QGIS, R" in text, f"{name}: {text!r}"
+        assert "Languages: English (native), Spanish (conversational), Māori (basic)" in text, f"{name}: {text!r}"
 
 
 def test_skills_table_long_group_wraps_without_mixing_groups(tmp_path: Path) -> None:
     long = ", ".join(f'"item{i}word"' for i in range(40))
-    render(tmp_path, f'#skills((("Big", ({long})), ("Next", ("n1", "n2"))), form: "table")')
+    render(tmp_path, f'#skills((("Big", ({long})), ("Next", ("n1", "n2"))), form: "table")', lang="en")
     for name, text in _extractions(tmp_path).items():
-        assert re.search(r"Big( item\d+word)+ Next n1 n2", text), f"{name}: {text!r}"
+        assert re.search(r"Big:( item\d+word,)+ item\d+word Next: n1, n2", text), f"{name}: {text!r}"
 
 
 def test_skills_table_unlabelled_keeps_group_order(tmp_path: Path) -> None:
     render(tmp_path, '#skills(((none, ("a1", "b2")), (none, ("c3", "d4"))), form: "table")')
     for name, text in _extractions(tmp_path).items():
-        assert "a1 b2 c3 d4" in text, f"{name}: {text!r}"
+        assert "a1, b2 c3, d4" in text, f"{name}: {text!r}"
 
 
 def test_a_lone_string_is_one_item_not_its_characters(tmp_path: Path) -> None:
@@ -139,9 +152,9 @@ def test_a_language_given_as_a_bare_string_is_a_name_without_level(tmp_path: Pat
     assert lines == ["English"]
 
 
-def test_skills_run_separates_every_item_with_a_dot_and_drops_labels(tmp_path: Path) -> None:
+def test_skills_run_separates_groups_and_items_without_dangling_middots(tmp_path: Path) -> None:
     lines, _ = render(tmp_path, f'#skills({GROUPS}, form: "run")')
-    assert lines == ["Python · SQL · Rust · Git · Docker · Typst · Linux · AWS · GCP"]
+    assert lines == ["Python, SQL, Rust; Git, Docker, Typst, Linux; AWS, GCP"]
 
 
 def test_skills_inline_label_uses_the_french_colon_rule(tmp_path: Path) -> None:
@@ -156,10 +169,12 @@ def test_skills_list_is_one_item_per_line_without_markers(tmp_path: Path) -> Non
     assert lines == ["Python", "SQL", "Rust", "Git", "Docker", "Typst", "Linux", "AWS", "GCP"]
 
 
-def test_skills_marked_grid_has_a_marker_per_item_in_row_order(tmp_path: Path) -> None:
-    lines, _ = render(tmp_path, f'#skills({GROUPS}, form: "marked-grid")')
+def test_skills_marked_grid_has_a_marker_per_group_in_row_order(tmp_path: Path) -> None:
+    lines, _ = render(tmp_path, f'#skills({GROUPS}, form: "marked-grid")', lang="en")
     marked = [ln for ln in lines if ln.startswith("•")]
-    assert [m.lstrip("• ") for m in marked] == ["Python", "SQL", "Rust", "Git", "Docker", "Typst", "Linux", "AWS", "GCP"]
+    assert [m.lstrip("• ") for m in marked] == [
+        "Langages: Python, SQL, Rust", "Outils: Git, Docker, Typst, Linux", "Cloud: AWS, GCP",
+    ]
 
 
 def test_skills_marked_grid_long_item_wraps_inside_its_cell(tmp_path: Path) -> None:

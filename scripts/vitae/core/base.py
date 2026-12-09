@@ -30,6 +30,7 @@ class _MarkExtras(TypedDict, total=False):
     """The keys only some marks carry (shared by Mark and HeadMark)."""
     kind: ReadOnly[str]           # "entry" / "skill" (heads) or "date" / "org" / "date-col" (parts)
     org: ReadOnly[str]            # heads only
+    first: ReadOnly[str]          # heads whose first visual line differs from `text` (date-place "above" / entry-order "org-first")
     w: ReadOnly[float]            # measured cell width (parts)
     h: ReadOnly[float]            # measured cell height (parts)
     dated: ReadOnly[bool]         # entry heads of a lib that tags them: given a date?

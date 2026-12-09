@@ -62,7 +62,7 @@ def test_same_input_same_banner_and_shape() -> None:
     assert a == draw("Marie Curie", family="swiss-grid", have=HAVE)
     b = banner(a)
     assert a["v"] == "4" and len(a["seed"]) == 12 and b.startswith("// VARIATION: v=4 seed=") and b.count("\n") == 0
-    assert len(AXES) == 18 and len(set(AXES)) == 18
+    assert len(AXES) == 20 and len(set(AXES)) == 20
     assert AXES[:11] == ("accent-role", "boundary", "meta-style", "languages-form", "skills-form", "heading-face",
                          "contact-style", "contact-layout", "layout", "margins", "date-place")   # order is load-bearing
 
@@ -361,8 +361,10 @@ def build_cv(picks: dict[str, str], family: str | None, date: str = "Jan 2023 â€
     then the head, skills, languages and entry calls, laid out by `page-frame` when a layout was drawn."""
     code = lib_code(picks, family, [date])
     pre = [c for a, c in code.items() if a in ("accent-role", "meta-style", "date-place", "boundary", "contact-style",
-                                               "heading-face", "body-face", "margins", "entry-order", "org-style", "bullet")]
+                                               "heading-face", "body-face", "margins", "entry-order", "org-style", "entry-sep", "bullet")]
     head = code.get("contact-layout", "header-two-row(name, title, contact)")
+    if "header-style" in code:
+        head = code["header-style"].removeprefix("#").replace("[...]", f"[#{head}]")
     skills = code.get("skills-form", "#skills(groups)")
     langs = code.get("languages-form", '#languages(pairs)') if not skills.count("in-skills") else ""
     if langs.startswith("//"):

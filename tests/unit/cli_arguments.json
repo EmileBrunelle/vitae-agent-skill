@@ -452,6 +452,21 @@
    "group": null
   },
   {
+   "dest": "no_languages",
+   "flags": [
+    "--no-languages"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
    "dest": "json",
    "flags": [
     "--json"

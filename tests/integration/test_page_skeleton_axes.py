@@ -111,7 +111,7 @@ def test_unknown_layout_is_refused(tmp_path: Path) -> None:
 
 
 # ---------------- margins ----------------
-@pytest.mark.parametrize(("kind", "left"), [("narrow", 1.4), ("regular", 2.0), ("wide", 2.6), ("asym", 3.4)])
+@pytest.mark.parametrize(("kind", "left"), [("narrow", 1.5), ("regular", 2.0), ("wide", 2.6), ("asym", 3.4)])
 def test_margins_kinds_set_the_page_margin_and_are_recorded(tmp_path: Path, kind: str, left: float) -> None:
     src = build(tmp_path, f'#set page(margin: page-margins("{kind}"))\n#margins-axis("{kind}")\nhello world')
     assert axes(src) == [("margins", kind)]

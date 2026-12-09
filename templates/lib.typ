@@ -55,8 +55,8 @@
 // set by `page-frame` with a sidebar layout: narrow columns wrap their rows (see `srow`)
 #let narrow-columns-state = state("narrow-columns", false)
 #let set-date-place(value) = {
-  assert(value in ("right", "inline", "above", "gutter"),
-    message: "date-place must be \"right\", \"inline\", \"above\" or \"gutter\"")
+  assert(value in ("right", "inline", "meta", "above", "gutter"),
+    message: "date-place must be \"right\", \"inline\", \"meta\", \"above\" or \"gutter\"")
   date-place-state.update(value)
 }
 // accent-role — WHICH parts of the document carry the accent colour. Opt-in: until `set-accent-role` is called, every
@@ -131,6 +131,47 @@
   org-style-state.update(value)
   note-axis("org-style", value)
 }
+// entry-sep — separator inside `entry` (between org and note, and before an inline / meta date), `employer`, and
+// `languages(form: "lines")`: "em" (DEFAULT: " — "), "pipe" (" | "), "dot" (" · "), "paren" (", " between org and
+// note; inline/meta dates in parentheses "(…)"; languages lines with colon).
+#let entry-seps = ("em", "pipe", "dot", "paren")
+#let entry-sep-state = state("entry-sep", "em")
+#let set-entry-sep(value) = {
+  assert(value in entry-seps, message: "entry-sep must be \"em\", \"pipe\", \"dot\" or \"paren\"")
+  entry-sep-state.update(value)
+  note-axis("entry-sep", value)
+}
+// header-frame — wraps a CV header block with a drawn header treatment so headers do not converge on the same
+// top accent bar. Styles: "plain" (clean unframed block), "top-rule" (weighted top accent rule), "bottom-rule"
+// (bottom accent rule), "left-bar" (vertical accent bar on the left), "tinted" (soft 9% accent tint behind the
+// header, contrast >= 4.8:1 even on 6:1 accents), "centered" (centred axis). ATS-safe (pure visual framing,
+// no text emitted). Recorded as the `header-style` axis.
+#let header-styles = ("plain", "top-rule", "bottom-rule", "left-bar", "tinted", "centered")
+#let header-frame(body, style: "plain", accent: auto, below: 8pt, rhythm: 1.0) = {
+  assert(style in header-styles, message: "header-frame: style must be one of " + header-styles.join(", "))
+  context {
+    let acc = if accent != auto { accent } else {
+      let c = accent-auto("rule")
+      if c != none { c } else { luma(60) }
+    }
+    let note = note-axis("header-style", style)
+    if style == "top-rule" {
+      block(width: 100%, above: 0pt, below: below * rhythm, stroke: (top: 2pt + acc), inset: (top: 6pt))[#note#body]
+    } else if style == "bottom-rule" {
+      block(width: 100%, above: 0pt, below: below * rhythm, stroke: (bottom: 1.2pt + acc), inset: (bottom: 6pt))[#note#body]
+    } else if style == "left-bar" {
+      block(width: 100%, above: 0pt, below: below * rhythm, stroke: (left: 3pt + acc), inset: (left: 9pt, y: 2pt))[#note#body]
+    } else if style == "tinted" {
+      let bg = color.mix((white, 91%), (rgb(acc), 9%), space: rgb)
+      let brd = color.mix((white, 65%), (rgb(acc), 35%), space: rgb)
+      block(width: 100%, above: 0pt, below: below * rhythm, fill: bg, stroke: (bottom: 0.5pt + brd), inset: (x: 8pt, y: 6pt))[#note#body]
+    } else if style == "centered" {
+      block(width: 100%, above: 0pt, below: below * rhythm, align(center)[#note#body])
+    } else {
+      block(width: 100%, above: 0pt, below: below * rhythm)[#note#body]
+    }
+  }
+}
 #let gutter-width-state = state("gutter-width", 2.6cm)
 #let set-gutter-width(value) = {
   assert(type(value) in (length, relative, ratio), message: "set-gutter-width: the width is a length, a relative or a ratio (2.6cm, 18 %)")
@@ -147,16 +188,31 @@
   contact-style-state.update(style)
   note-axis("contact-style", style)
 }
-// `mid`: a mark set between the two gaps in icons mode (a drawn marker, a quad space); text mode still gives " · ".
+// `mid`: a mark set between the two gaps in icons mode (a drawn marker, a quad space); text mode respects an
+// explicit text `mid` (e.g. `[|]`) and otherwise uses " | " when `entry-sep` is "pipe" or " · ".
 #let set-contact-sep-style(style) = {
   assert(style in ("dot", "pipe", "space"), message: "contact-sep must be \"dot\", \"pipe\" or \"space\"")
   contact-sep-style-state.update(style)
   note-axis("contact-sep", style)
 }
+#let _sep-has-text(c) = {
+  if c == none { return false }
+  if type(c) == str { return c.trim() != "" }
+  if c == [ ] { return false }
+  if c.has("text") { return type(c.text) == str and c.text.trim() != "" }
+  if c.has("body") { return _sep-has-text(c.body) }
+  if c.has("child") { return _sep-has-text(c.child) }
+  if c.has("children") { return c.children.any(_sep-has-text) }
+  false
+}
 #let contact-sep(gap, mid: none) = context {
   let k = contact-sep-style-state.get()
   if k == "pipe" [ | ] else if k == "space" { h(1.2em) }
-  else if contact-style-state.get() == "text" [ · ] else if mid == none { h(gap) } else { h(gap); mid; h(gap) }
+  else if contact-style-state.get() == "text" {
+    if _sep-has-text(mid) { h(gap); mid; h(gap) }
+    else if entry-sep-state.get() == "pipe" [ | ]
+    else [ · ]
+  } else if mid == none { h(gap) } else { h(gap); mid; h(gap) }
 }
 
 // header-two-row — the two-zone header of swiss-grid / editorial-serif / keyline-corporate / clause-index.
@@ -411,11 +467,12 @@
 // `expected: true` or `expected: "YYYY-MM"` (entry only) declares a date that is an expected / planned one (a degree
 // not yet earned): the mark then carries `expected` (as given) and the date text as `dates`; verify.py compares them
 // with today (the year for `true`, the month for "YYYY-MM").
-#let head-mark(kind, label, org: none, dated: none, expected: false, dates: none) = context [#metadata((
+#let head-mark(kind, label, org: none, dated: none, expected: false, dates: none, first: none) = context [#metadata((
   kind: kind, text: head-plain(label), org: if org == none { "" } else { head-plain(org) },
   page: here().position().page, x: here().position().x.pt(), y: here().position().y.pt())
   + if dated == none { (:) } else { (dated: dated, anchor: true) }
-  + if expected != false and expected != none { (expected: expected, dates: if dates == none { "" } else { head-plain(dates) }) } else { (:) }) <vitae-head>]
+  + if expected != false and expected != none { (expected: expected, dates: if dates == none { "" } else { head-plain(dates) }) } else { (:) }
+  + if first != none { (first: head-plain(first)) } else { (:) }) <vitae-head>]
 #let part-mark(kind, c, extra: (:)) = context {
   let p = here().position()
   let m = measure(c)
@@ -581,13 +638,14 @@
 
 // page-margins — the page margin dictionary for `#set page(margin: page-margins("wide"))`.
 //   "family" (DEFAULT) returns `family` (the family's own margin, any value `margin:` takes) and records nothing;
-//   "narrow" 1.4cm all round | "regular" 2cm | "wide" 2.6cm left/right, 1.8cm top/bottom |
+//   "narrow" 1.5cm left/right, 1.2cm top/bottom (matches core.md >= 1.5cm horizontal / >= 1.2cm vertical) |
+//   "regular" 2cm | "wide" 2.6cm left/right, 1.8cm top/bottom |
 //   "asym" left 3.4cm, right 1.6cm, top/bottom 1.6cm.
 // The axis is recorded by `margins-axis(kind)` (content: place it once in the body) or by `page-frame(margins:)`.
 #let page-margin-kinds = ("family", "narrow", "regular", "wide", "asym")
 #let page-margins(kind, family: 2cm) = {
   assert(kind in page-margin-kinds, message: "margins is one of " + page-margin-kinds.join(", "))
-  if kind == "narrow" { (left: 1.4cm, right: 1.4cm, top: 1.4cm, bottom: 1.4cm) }
+  if kind == "narrow" { (left: 1.5cm, right: 1.5cm, top: 1.2cm, bottom: 1.2cm) }
   else if kind == "regular" { (left: 2cm, right: 2cm, top: 2cm, bottom: 2cm) }
   else if kind == "wide" { (left: 2.6cm, right: 2.6cm, top: 1.8cm, bottom: 1.8cm) }
   else if kind == "asym" { (left: 3.4cm, right: 1.6cm, top: 1.6cm, bottom: 1.6cm) }
@@ -690,16 +748,16 @@
            date-st: auto,
            org-st: auto,
            note-st: auto,
-           sep: [ — ], meta-size: 9pt, gap: 1.5pt,
+           sep: auto, meta-size: 9pt, gap: 1.5pt,
            above: auto, lift: 0.1em, below: 5.5pt, rhythm: 1.0, expected: false,
            // date-inline: true forces the inline date (one consistent date style per document; inline is the extractor-safe form)
            date-inline: false,
            // date-place: auto (DEFAULT: the document state, `set-date-place`, itself "right" by default), "right" (the
-           // automatic right-flush / inline rule below) or "inline": the date always sits on the HEAD line after the
-           // role (same as `date-inline: true`; no right-flush column). Reading order: role, date, org.
+           // automatic right-flush / inline rule below), "inline" (date on the HEAD line after the role), or "meta"
+           // (date on LINE 2 with org/location: ATS-safe, never collapses to Role — Date).
            date-place: auto,
            // OPT-IN LAYOUTS (every default below is today's rendering):
-           // date-place "above": the date range on its own small letter-spaced line ABOVE the first line;
+           // date-place "above": the date range on its own small line ABOVE the first line;
            // date-place "gutter": the dates in a left column of `gutter-width`, right-aligned, the lines and `body` in the
            // right column (a long date wraps inside the gutter). Reading order: date, then the lines.
            // entry-order "org-first": the org/employer line (with the date, when date-place is right or inline) first,
@@ -708,10 +766,13 @@
            // lib's own), "muted" (grey), "italic" (body colour, italic) or "plain" (body colour, roman).
            // body: content set after the lines (in the right column with "gutter"); none = the caller sets it after.
            entry-order: auto, meta-style: auto, gutter-width: auto, body: none) = context {
-  assert(date-place == auto or date-place in ("right", "inline", "above", "gutter"),
-    message: "entry: date-place must be auto, \"right\", \"inline\", \"above\" or \"gutter\"")
+  assert(date-place == auto or date-place in ("right", "inline", "meta", "above", "gutter"),
+    message: "entry: date-place must be auto, \"right\", \"inline\", \"meta\", \"above\" or \"gutter\"")
   assert(entry-order == auto or entry-order in entry-orders, message: "entry: entry-order must be auto, \"role-first\" or \"org-first\"")
   let entry-order = if entry-order == auto { entry-order-state.get() } else { entry-order }
+  let es = entry-sep-state.get()
+  let paren-date = sep == auto and es == "paren"
+  let sep = if sep != auto { sep } else if es == "pipe" [ | ] else if es == "dot" [ · ] else if es == "paren" [, ] else [ — ]
   assert(meta-style == auto or meta-style in meta-styles,
     message: "entry: meta-style must be \"family\", \"muted\", \"italic\" or \"plain\"")
   // auto: the document state (`set-meta-style`), which then also recolours / restyles the family's org-st / note-st
@@ -779,13 +840,14 @@
   // does not depend on the page, the layout converges, each entry is O(1).
   let anchored = dated
   let sc = trim-sep(sep)
-  let date-mark(inline) = part-mark("date", date-st(dates), extra: if inline { (inline: true) } else { (:) })
+  let date-disp = if paren-date [(#date-st(dates))] else { date-st(dates) }
+  let date-mark(inline) = part-mark("date", if inline { date-disp } else { date-st(dates) }, extra: if inline { (inline: true) } else { (:) })
   // the inline separator and date never make the role line taller than the
   // role alone: their line box is cut to the role's own height above baseline
   let ascent = measure(role-st(text(bottom-edge: "baseline")[H])).height
   let head(inline) = grid(columns: (1fr, auto), align: (left + bottom, right + bottom),
     if inline [#head-mark("entry", role, org: org, dated: dated, expected: expected, dates: dates)#role-st(role)#text(top-edge: ascent,
-      bottom-edge: "baseline")[#if sc != none [~#sc] #box[#date-mark(true)#date-st(dates)]]]
+      bottom-edge: "baseline")[#if paren-date [ #box[#date-mark(true)#date-disp]] else [#if sc != none [~#sc] #box[#date-mark(true)#date-st(dates)]]]]
     else [#head-mark("entry", role, org: org, dated: dated, expected: expected, dates: dates)#role-st(role)],
     if inline { [] } else if dated [#date-mark(false)#date-st(dates)] else { date-st(dates) })
   let plain = block(above: ab, below: below, sticky: true)[
@@ -812,28 +874,30 @@
   note-axis("meta-style", meta-style)
   // The opt-in layouts. The date's mark is flagged `inline` (verify then reads the date by position, whatever the
   // column) and the entry's head mark comes FIRST, in the first cell, so the date is emitted before every line of text.
-  // org-first emits no `org` mark (the org line is the first line, there is nothing under the date to anchor).
-  let alt = date-place in ("above", "gutter") or (entry-order == "org-first" and has-line)
+  // org-first and meta emit no `org` mark (there is no org line below a right-flushed date to anchor).
+  let alt = date-place in ("above", "gutter", "meta") or (entry-order == "org-first" and has-line)
   let alt-block = {
     let org-first = entry-order == "org-first" and has-line
-    let hm = head-mark("entry", role, org: org, dated: dated, expected: expected, dates: dates)
-    let dm = if dated { part-mark("date", date-st(dates), extra: (inline: true)) } else { [] }
+    let first-txt = if date-place == "above" and dated { dates } else if org-first { org } else { none }
+    let hm = head-mark("entry", role, org: org, dated: dated, expected: expected, dates: dates, first: first-txt)
     let date-c = date-st(dates)
+    let dm = if dated { part-mark("date", date-c, extra: (inline: true)) } else { [] }
+    let dm-disp = if dated { part-mark("date", date-disp, extra: (inline: true)) } else { [] }
+    let inline-date-frag = if not dated { [] }
+      else if paren-date [ #box[#dm-disp#date-disp]]
+      else [#if sc != none [#note-st([~#sc])] #box[#dm#date-c]]
     // gutter: the date's mark spans the whole gutter cell (placed at its left edge), so a date wrapped over several
     // lines is measured as one box and never reaches into the right column
     let dm-gutter = if dated { part-mark("date", box(width: gutter-width, date-c), extra: (inline: true)) } else { [] }
     let org-line = text(size: meta-size, line)
-    let org-mk = if org-first { [] } else { part-mark("org", line) }
+    let org-mk = if org-first or date-place == "meta" { [] } else { part-mark("org", line) }
     let role-line = role-st(role)
     let first = if org-first { org-line } else { role-line }
     let second = if org-first { role-line } else { [#org-mk#org-line] }
     let between = v(clr + gap)
     // par.spacing 0pt: the family's `par.spacing` (0.63em) must not land between role and org (the plain entry's head is a
-    // grid, never a paragraph break), or the lines of one entry sit farther apart than the gap to the next entry
-    // (role-first only: org-first puts the org line BEFORE the role, which verify's group measure counts as the previous
-    // group's last block, so its org -> role step must stay the wide one)
-    let lines = if not has-line { role-line } else if org-first { [#first#between#second] }
-      else { { set par(spacing: 0pt); [#first#between#second] } }
+    // grid, never a paragraph break), or the lines of one entry sit farther apart than the gap to the next entry.
+    let lines = if not has-line { role-line } else { { set par(spacing: 0pt); [#first#between#second] } }
     if date-place == "gutter" {
       // baseline of the date on the first line's baseline (the first line is the role, or the org line when org-first)
       let cap(st) = measure(st(text(bottom-edge: "baseline")[H])).height
@@ -844,25 +908,45 @@
           { lines; if body != none { body } }))
     } else if date-place == "above" {
       block(above: ab, below: below, sticky: true)[
-        #hm#dm#if dated { text(size: meta-size, tracking: 0.08em, date-c); v(gap + 1pt) }
-        #lines
+        #{ set par(spacing: 0pt); hm; if dated [#dm#text(size: meta-size, date-c)#between]; lines }
+        #if body != none { body }
+      ]
+    } else if date-place == "meta" {
+      // meta: line 1 is role (or org when org-first), line 2 is org/location + date (or role + date when org-first).
+      // Strictly linear, ATS-safe, never collapses to `Role — Date`.
+      block(above: ab, below: below, sticky: true)[
+        #{
+          set par(spacing: 0pt)
+          if org-first {
+            [#hm#org-line#between#role-line#text(top-edge: ascent, bottom-edge: "baseline")[#inline-date-frag]]
+          } else {
+            [#hm#role-line#if has-line or dated {
+              between
+              if has-line [#org-line#text(size: meta-size)[#inline-date-frag]]
+              else [#text(size: meta-size)[#box[#dm#date-c]]]
+            }]
+          }
+        }
         #if body != none { body }
       ]
     } else {
       // org-first, date right or inline: the org line (+ note) and the date share the FIRST line. Right-flushed only
       // when measured to stay in reading order (the DATE ANCHOR rule above): the org line fits left of the date AND the
       // role line below runs under it; anything else sets the date inline after the org line.
-      let inline-row = [#hm#org-line#if dated [#text(size: meta-size)[#if sc != none [~#sc~] else [~]]#box[#dm#date-c]]]
+      let inline-row = [#hm#org-line#if dated [#text(size: meta-size)[#inline-date-frag]]]
       let right-row = grid(columns: (1fr, auto), align: (left + bottom, right + bottom), [#hm#org-line], [#dm#date-c])
       block(above: ab, below: below, sticky: true)[
-        #if date-place == "inline" or not dated { inline-row } else { layout(size => context {
-          let dw = measure(date-c).width
-          let lw = measure(org-line).width
-          let rw = measure(role-line).width
-          if not sidebar-right-state.get() and lw + dw + 8pt <= size.width and rw >= size.width - dw + 0.5pt and rw <= size.width { right-row } else { inline-row }
-        }) }
-        #v(clr + gap)
-        #role-line
+        #{
+          set par(spacing: 0pt)
+          if date-place == "inline" or not dated { inline-row } else { layout(size => context {
+            let dw = measure(date-c).width
+            let lw = measure(org-line).width
+            let rw = measure(role-line).width
+            if not sidebar-right-state.get() and lw + dw + 8pt <= size.width and rw >= size.width - dw + 0.5pt and rw <= size.width { right-row } else { inline-row }
+          }) }
+          between
+          role-line
+        }
         #if body != none { body }
       ]
     }
@@ -905,7 +989,9 @@
 // are `it => …` functions; the defaults are neutral: the name is 12pt bold, one step above the
 // roles' 11pt bold, so the employer reads as the level above them.
 #let employer(name, place, body, name-st: it => text(size: 12pt, weight: "bold", it),
-              place-st: it => it, sep: [ — ], above: auto, below: 5pt, indent: 8pt, rhythm: 1.0) = context {
+              place-st: it => it, sep: auto, above: auto, below: 5pt, indent: 8pt, rhythm: 1.0) = context {
+  let es = entry-sep-state.get()
+  let sep = if sep != auto { sep } else if es == "pipe" [ | ] else if es == "dot" [ · ] else if es == "paren" [, ] else [ — ]
   // `above`: the gap over the employer line when it follows earlier content (an employer boundary reads
   // stronger than a role boundary, which reads stronger than a bullet gap): by default one step (1.35x)
   // over the role gap `employer-role` computes (grp-gap headroom included), scaled by `rhythm`; an explicit
@@ -1361,18 +1447,20 @@
 #let skills(groups, form: "grid") = {
   assert(form in _skills-forms, message: "skills form must be one of " + _skills-forms.join(", "))
   let groups = _as-items(groups).map(g => (g.at(0), _as-items(g.at(1)))).filter(g => g.at(1).len() > 0)
-  let has-labels = groups.any(g => g.at(0) != none)
   let body = if groups.len() == 0 { none }
   else if form == "grid" {
-    context {
-      let w = calc.max(..groups.map(g => if g.at(0) == none { 0pt } else { measure(strong(g.at(0))).width })) + 1em.to-absolute()
-      for g in groups {
-        par(hanging-indent: if g.at(0) == none { 0pt } else { w },
-          [#if g.at(0) != none { box(width: w, strong(g.at(0))) }#_join-items(g.at(1), [, ])])
-      }
+    // stacked two-line groups (label on its own tight line above comma-separated items): no fixed-width label box,
+    // so unequal label widths never create a vertical whitespace gutter that pdftotext splits into columns.
+    for (i, g) in groups.enumerate() {
+      block(above: if i == 0 { 0pt } else { 0.55em }, below: 0pt)[
+        #set par(spacing: 0pt)
+        #if g.at(0) != none [#par[#strong(g.at(0))]#v(0.18em)]
+        #par[#_join-items(g.at(1), [, ])]
+      ]
     }
   } else if form == "run" {
-    par(groups.map(g => _join-items(g.at(1), [ · ])).join([ · ]))
+    // comma within a group, semicolon between groups: never leaves dangling trailing middots at wrapped line ends
+    par(groups.map(g => _join-items(g.at(1), [, ])).join([; ]))
   } else if form == "inline-label" {
     for g in groups {
       par[#if g.at(0) != none [#strong[#g.at(0)#label-colon] ]#_join-items(g.at(1), [, ])]
@@ -1380,23 +1468,23 @@
   } else if form == "list" {
     for g in groups { for i in g.at(1) { par(i) } }
   } else if form == "table" {
-    // one group per row, never two groups side by side: a label cell of fixed width, then the items on the same
-    // baseline (wrapping under themselves). Every extractor (pdftotext plain or -layout, vertical-overlap clustering)
-    // therefore reads "Label items" in order. Unlabelled groups are plain item rows.
-    context {
-      let w = if has-labels {
-        calc.max(..groups.map(g => if g.at(0) == none { 0pt } else { measure(text(size: 0.85em, strong(g.at(0)))).width })) + 1em.to-absolute()
-      } else { 0pt }
-      for g in groups {
-        par(hanging-indent: w,
-          [#if g.at(0) != none { box(width: w, text(size: 0.85em, strong(g.at(0)))) } else { box(width: w) }#_join-items(g.at(1), h(0.9em))])
-      }
+    // ruled linear rows (small bold label + comma-separated items, hairline between rows): strictly single-flow
+    // so unequal label widths never split columns in pdftotext and `languages(form: "in-skills")` keeps punctuation.
+    for (i, g) in groups.enumerate() {
+      let sep-stroke = if i < groups.len() - 1 { (bottom: 0.4pt + luma(210)) } else { none }
+      block(width: 100%, above: 0pt, below: 0pt, stroke: sep-stroke, inset: (y: 2.5pt))[
+        #par[#if g.at(0) != none [#text(size: 0.85em, strong[#g.at(0)#label-colon]) ]#_join-items(g.at(1), [, ])]
+      ]
     }
-  } else {   // marked-grid: row-wise cells (marker + item)
-    let items = groups.map(g => g.at(1)).flatten()
-    for r in items.chunks(3) {
-      grid(columns: (1fr, 1fr, 1fr), column-gutter: 1em, row-gutter: 0.4em,
-        ..r.map(i => par(hanging-indent: 1em, [#box(width: 1em, current-marker)#i])))
+  } else {   // marked-grid: marked linear rows (one marked row per labelled group, or per item when unlabelled)
+    for g in groups {
+      if g.at(0) != none {
+        par(hanging-indent: 1em, [#box(width: 1em, current-marker)#strong[#g.at(0)#label-colon] #_join-items(g.at(1), [, ])])
+      } else {
+        for i in g.at(1) {
+          par(hanging-indent: 1em, [#box(width: 1em, current-marker)#i])
+        }
+      }
     }
   }
   [#note-axis("skills-form", form)#body]
@@ -1415,15 +1503,19 @@
   } else if form == "inline" {
     [#note-axis("languages-form", form)#pairs.map(p => box(_lang-item(p))).join([#h(8pt)#drawn-marker("dot", auto)#h(8pt)])]
   } else if form == "lines" {
-    [#note-axis("languages-form", form)#for p in pairs {
-      par[#p.at(0)#if p.len() > 1 and p.at(1) != none [ — #p.at(1)]]
-    }]
-  } else {   // table: language | level, one paragraph per row so each language is read with its level
     [#note-axis("languages-form", form)#context {
-      let w = if pairs.len() == 0 { 0pt } else { calc.max(..pairs.map(p => measure(p.at(0)).width)) + 1.5em.to-absolute() }
+      let es = entry-sep-state.get()
+      let lsep = if es == "pipe" [ | ] else if es == "dot" [ · ] else if es == "paren" [#label-colon ] else [ — ]
       for p in pairs {
-        par(hanging-indent: w, [#box(width: w, p.at(0))#if p.len() > 1 and p.at(1) != none { p.at(1) }])
+        par[#p.at(0)#if p.len() > 1 and p.at(1) != none [#lsep#p.at(1)]]
       }
+    }]
+  } else {   // table: ruled linear rows (bold language + colon + level), never splits unequal names into columns
+    [#note-axis("languages-form", form)#for (i, p) in pairs.enumerate() {
+      let sep-stroke = if i < pairs.len() - 1 { (bottom: 0.4pt + luma(210)) } else { none }
+      block(width: 100%, above: 0pt, below: 0pt, stroke: sep-stroke, inset: (y: 2pt))[
+        #par[#strong(p.at(0))#if p.len() > 1 and p.at(1) != none [#label-colon #p.at(1)]]
+      ]
     }]
   }
 }

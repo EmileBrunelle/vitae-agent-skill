@@ -41,9 +41,9 @@ T = TypeVar("T")
 # second draw an axis needs (a class, then a face of it; a hue bin, then a degree) and are never emitted.
 AXES: tuple[str, ...] = ("accent-role", "boundary", "meta-style", "languages-form", "skills-form", "heading-face",
                          "contact-style", "contact-layout", "layout", "margins", "date-place", "body-face", "accent-hue",
-                         "entry-order", "org-style", "bullet", "bullet-ink", "heading-class")
+                         "entry-order", "org-style", "bullet", "bullet-ink", "heading-class", "entry-sep", "header-style")
 EXTRA_SLOTS: tuple[str, ...] = ("body-class", "hue-degree")
-SLOTS: tuple[str, ...] = AXES + EXTRA_SLOTS
+SLOTS: tuple[str, ...] = (*AXES[:18], *EXTRA_SLOTS, *AXES[18:])
 
 # Options per axis, lib.typ's own vocabulary. A value in SILENT is lib's default: lib reports nothing for it.
 ACCENT_ROLES = ("decor", "text", "name-dates")
@@ -57,18 +57,24 @@ CONTACT_LAYOUTS = ("line", "stacked-right", "two-lines")
 # reading-order gate). `layout` keeps its AXES slot (order is load-bearing) but is never drawn: always lib's default.
 LAYOUTS = ("single",)
 MARGINS = ("family", "narrow", "regular", "wide", "asym")
-DATE_PLACES = ("right", "inline", "above", "gutter")
+# "right" is no longer drawn: on real employer names without long descriptors it silently collapses to "inline",
+# giving Role — Date on 50% of CVs. "meta" places the date on line 2 with org/location (ATS-safe, distinct).
+DATE_PLACES = ("meta", "inline", "above", "gutter")
 ENTRY_ORDERS = ("role-first", "org-first")
 ORG_STYLES = ("family", "italic", "caps")
-BULLETS = ("family", "dash", "dot", "square", "bar", "mid", "circle")
+# "mid" dropped: visually identical to "dot" at 110 dpi (stays valid in lib.typ for shipped templates).
+BULLETS = ("family", "dash", "dot", "square", "bar", "circle")
 BULLET_INKS = ("accent", "text", "muted")
+ENTRY_SEPS = ("em", "pipe", "dot", "paren")
+HEADER_STYLES = ("plain", "top-rule", "bottom-rule", "left-bar", "tinted", "centered")
 SILENT: dict[str, str] = {"boundary": "family", "meta-style": "family", "contact-layout": "line", "layout": "single",
-                          "margins": "family", "entry-order": "role-first", "org-style": "family", "bullet": "family"}
+                          "margins": "family", "entry-order": "role-first", "org-style": "family", "bullet": "family",
+                          "entry-sep": "em"}
 OPTIONS: dict[str, tuple[str, ...]] = {
     "accent-role": ACCENT_ROLES, "boundary": BOUNDARIES, "meta-style": META_STYLES, "languages-form": LANGUAGES_FORMS,
     "skills-form": SKILLS_FORMS, "contact-style": CONTACT_STYLES, "contact-layout": CONTACT_LAYOUTS,
     "margins": MARGINS, "date-place": DATE_PLACES, "entry-order": ENTRY_ORDERS, "org-style": ORG_STYLES,
-    "bullet": BULLETS, "bullet-ink": BULLET_INKS,
+    "bullet": BULLETS, "bullet-ink": BULLET_INKS, "entry-sep": ENTRY_SEPS, "header-style": HEADER_STYLES,
 }
 
 # Accent hue bins (degrees, inclusive, mod 360): none in palette's brown band (10-35) nor within 12 degrees of the 40-70
@@ -85,6 +91,7 @@ BODY_CLASSES: tuple[FontClass, ...] = ("text-serif", "classic-serif", "humanist"
 CONSERVATIVE_DROP: dict[str, frozenset[str]] = {
     "boundary": frozenset({"band"}),
     "org-style": frozenset({"caps"}),
+    "header-style": frozenset({"tinted"}),
 }
 # ... and the heading classes it forbids (condensed display headings are loud).
 CONSERVATIVE_HEADING_DROP: frozenset[FontClass] = frozenset({"condensed-display"})
@@ -99,6 +106,8 @@ FAMILIES = ("avant-poster", "bold-display", "clause-index", "color-band", "edito
             "quiet-luxury", "swiss-grid")
 # gutter-rail's rail wraps title and body and does not delegate to lib section(): no heading axis (boundary) for it.
 NO_HEADING_AXES = frozenset({"gutter-rail"})
+# Families whose header IS their signature masthead / statusline / monogram: header-style is never drawn for them.
+NO_HEADER_AXES = frozenset({"avant-poster", "color-band", "gutter-rail", "hard-edge"})
 # Families whose page has a wide left index margin (margin-index: 2.5cm + 12pt of the page margin, section rules in it):
 # a date gutter would narrow the body twice (index margin + gutter), and a drawn `margins` would replace the margin the
 # rules stand in: neither `date-place` "gutter" nor `margins` is ever drawn for them.
@@ -185,12 +194,13 @@ def _faces(d: _Digest, family: str | None, have: set[str] | None) -> dict[str, s
 
 
 def _style(d: _Digest) -> dict[str, str]:
-    """accent-hue (a bin, then a degree in it), entry-order, org-style, bullet and, for a drawn bullet, its ink."""
+    """accent-hue (a bin, then a degree in it), entry-order, org-style, entry-sep, bullet and, for a drawn bullet, its ink."""
     hue_bin = d.take("accent-hue", list(HUE_BINS))
     lo, hi = HUE_BINS[hue_bin]
     picks = {"accent-hue": f"{hue_bin}:{d.take('hue-degree', range(lo, hi + 1)) % 360}",
              "entry-order": d.take("entry-order", d.options("entry-order")),
              "org-style": d.take("org-style", d.options("org-style")),
+             "entry-sep": d.take("entry-sep", d.options("entry-sep")),
              "bullet": d.take("bullet", d.options("bullet"))}
     if picks["bullet"] != SILENT["bullet"]:
         picks["bullet-ink"] = d.take("bullet-ink", d.options("bullet-ink"))
@@ -217,6 +227,10 @@ def draw(seed: str, salt: str = "", family: str | None = None, conservative: boo
     picks["contact-style"] = take("contact-style", options("contact-style"))
     if family in TWO_ROW_FAMILIES:
         picks["contact-layout"] = take("contact-layout", options("contact-layout"))
+    if family not in NO_HEADER_AXES:
+        hstyles = [o for o in options("header-style")
+                   if o != "centered" or family not in (TWO_ROW_FAMILIES | INDEX_MARGIN_FAMILIES)]
+        picks["header-style"] = take("header-style", hstyles)
     margins = [o for o in options("margins") if family not in INDEX_MARGIN_FAMILIES and o not in MARGIN_DROP.get(family or "", ())]
     if margins:
         picks["margins"] = take("margins", margins)
@@ -270,6 +284,8 @@ def build_parser() -> Parser:
     ap.add_argument("--date", action="append", default=[], metavar="TEXT",
                     help="a date string of the CV (repeatable): sizes the date gutter so no word overflows it "
                          "(absent: a 12-character longest word is assumed)")
+    ap.add_argument("--no-languages", action="store_true",
+                    help="the CV has no Languages section (monolingual home-market CV): omit languages-form from the draw")
     ap.add_argument("--json", action="store_true", help="print JSON (picks and snippets) instead of text")
     return ap
 
@@ -279,6 +295,8 @@ def main(argv: list[str] | None = None) -> None:
     try:
         have = fonts_available()
         picks = draw(args.seed, args.salt, args.family, args.conservative, have)
+        if args.no_languages:
+            picks.pop("languages-form", None)
     except ValueError as e:
         print(f"vary: {e}", file=sys.stderr)
         raise SystemExit(2) from e

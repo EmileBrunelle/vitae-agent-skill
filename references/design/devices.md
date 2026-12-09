@@ -4,7 +4,7 @@ v4 draws no device borrowed from another family: every axis is one `lib.typ` cal
 
 **Precedence.** An axis set at document level (`set-accent-role`, `set-date-place`, `set-contact-style`, `set-meta-style`, `set-gutter-width`) wins over the styles a family wrapper passes (its explicit `date-st`, `stroke`, `title-st`, `org-st`, `note-st`), whether the call sits before or after the wrappers: these setters are state-backed (`set-boundary` too: the family wrappers pass `boundary: auto`). Put them before the first `section` / `entry`: state affects only later content. A `boundary:` passed to one `section(...)` call stays a per-section override. Drop a wrapper's explicit style only when it should not follow the pick.
 
-A value that is lib's default (`boundary` family, `meta-style` family, `contact-layout` line, `layout` single, `margins` family, `entry-order` role-first, `org-style` family, `bullet` family) is not drawn and not reported. `gutter-rail` gets no `boundary`. `margin-index` (a wide left index margin, section rules in it) never draws `date-place` `gutter` (index margin plus gutter squeeze the body into overflow). `--conservative` removes `boundary` band, `org-style` caps and the condensed-display heading class. `contact-layout` is drawn only for families whose header is `header-two-row` (clause-index, editorial-serif, keyline-corporate, swiss-grid) and needs `contact` to be an array of `contact(..)` items.
+A value that is lib's default (`boundary` family, `meta-style` family, `contact-layout` line, `layout` single, `margins` family, `entry-order` role-first, `org-style` family, `bullet` family, `entry-sep` em) is not drawn and not reported. `gutter-rail` gets no `boundary`. `avant-poster`, `color-band`, `gutter-rail` and `hard-edge` keep their own signature header (no `header-style`). `margin-index` (a wide left index margin, section rules in it) never draws `date-place` `gutter` (index margin plus gutter squeeze the body into overflow). `--conservative` removes `boundary` band, `org-style` caps, `header-style` tinted and the condensed-display heading class. `--no-languages` omits `languages-form` on monolingual home-market CVs with no Languages section. `contact-layout` is drawn only for families whose header is `header-two-row` (clause-index, editorial-serif, keyline-corporate, swiss-grid) and needs `contact` to be an array of `contact(..)` items.
 
 ## accent-role
 
@@ -24,7 +24,7 @@ A value that is lib's default (`boundary` family, `meta-style` family, `contact-
 
 ## skills-form
 
-`#skills(groups, form: "<value>")`, `groups` = (label, items). `grid` (hanging labels), `run` (items only, dot-separated), `table` (one group per row, small bold label), `inline-label` (`Label: items`), `list` (one item per line), `marked-grid` (3 columns with the list marker).
+`#skills(groups, form: "<value>")`, `groups` = (label, items). `grid` (stacked two-line groups), `run` (items only, comma/semicolon-separated), `table` (ruled linear rows, small bold label), `inline-label` (`Label: items`), `list` (one item per line), `marked-grid` (marked linear rows with the list marker).
 
 ## heading-face
 
@@ -44,11 +44,11 @@ A value that is lib's default (`boundary` family, `meta-style` family, `contact-
 
 ## margins
 
-`#set page(margin: page-margins("<value>"))`, plus `#margins-axis("<value>")` when no `page-frame` records it. `family` (default, not drawn), `narrow` 1.4 cm all round, `regular` 2 cm, `wide` 2.6 cm sides / 1.8 cm top and bottom, `asym` 3.4 cm left / 1.6 cm right.
+`#set page(margin: page-margins("<value>"))`, plus `#margins-axis("<value>")` when no `page-frame` records it. `family` (default, not drawn), `narrow` 1.5 cm sides / 1.2 cm top and bottom (fill 94-96%), `regular` 2 cm all round (fill 91-93%), `wide` 2.6 cm sides / 1.8 cm top and bottom (fill 91-93%), `asym` 3.4 cm left / 1.6 cm right / 1.6 cm top and bottom (fill 92-94%).
 
 ## date-place
 
-`#set-date-place("<value>")`: `right` (flush right, the lib default), `inline` (after the role), `above` (own small line above the entry), `gutter` (dates in a left column; right-aligned, long dates wrap between words). `gutter` also emits `#set-gutter-width(<n>cm)`, sized from the longest word of the `--date "<text>"` strings given (repeatable; none: a 12-character word is assumed), within 2.6 to 5.0 cm.
+`#set-date-place("<value>")`: `meta` (line 2 with org/location: ATS-safe, never collapses to `Role — Date`), `inline` (after the role), `above` (own small line above the entry), `gutter` (dates in a left column; right-aligned, long dates wrap between words). `right` stays valid in `lib.typ` as the family default, no longer drawn by `vary`. `gutter` also emits `#set-gutter-width(<n>cm)`, sized from the longest word of the `--date "<text>"` strings given (repeatable; none: a 12-character word is assumed), within 2.6 to 5.0 cm.
 
 ## body-face
 
@@ -68,7 +68,7 @@ A value that is lib's default (`boundary` family, `meta-style` family, `contact-
 
 ## bullet
 
-`#show: set-bullet.with("<value>", ink: "<bullet-ink>", accent: accent)` (`accent2` on a duotone family; `accent:` only when the ink is `accent`), a top-level show rule after the family's own `#set list(marker: ..)`. `family` (default, not drawn), `dash`, `dot`, `square`, `bar`, `mid`, `circle` (a ring).
+`#show: set-bullet.with("<value>", ink: "<bullet-ink>", accent: accent)` (`accent2` on a duotone family; `accent:` only when the ink is `accent`), a top-level show rule after the family's own `#set list(marker: ..)`. `family` (default, not drawn), `dash`, `dot`, `square`, `bar`, `circle` (a ring). (`mid` stays valid in `lib.typ` for shipped templates, no longer drawn.)
 
 ## bullet-ink
 
@@ -77,3 +77,11 @@ Ink of the `bullet` marker: `accent`, `text` or `muted`. Drawn only when `bullet
 ## heading-class
 
 Typographic class of `heading-face`, drawn first among the classes with an installed face: `geometric`, `grotesque`, `humanist`, `condensed-display`, `text-serif`, `classic-serif` (never `mono`, the register of mono-technical and hard-edge), minus the class of the family's own display face and the class of the body face (the family's own, or `body-face` when drawn). A builder who keeps the family's heading class is the collision this axis removes. `--conservative` also drops `condensed-display`. A class (body or heading) is a candidate only with at least 2 installed faces in its pool. Informational: no line of its own.
+
+## entry-sep
+
+`#set-entry-sep("<value>")`: separator inside `entry()` (between org and note, and before an inline or meta date), `employer()`, `languages(form: "lines")`, and `contact-sep` in text mode (`pipe`). `em` (default, not drawn: ` — `), `pipe` (` | `), `dot` (` · `), `paren` (`, ` between org and note, inline/meta dates in parentheses `(...)`, colon in `languages(lines)`).
+
+## header-style
+
+`#header-frame(style: "<value>", accent: accent)[...]` wraps the header block in place of the family's outer `#block(...)`. `plain` (clean unframed typography), `top-rule` (weighted top accent rule), `bottom-rule` (bottom accent rule), `left-bar` (left vertical accent bar), `tinted` (soft 9% accent tint behind the header; omitted under `--conservative`), `centered` (centred axis; omitted on `header-two-row` and `margin-index`). Omitted on `avant-poster`, `color-band`, `gutter-rail`, and `hard-edge` (which keep their own signature headers).
