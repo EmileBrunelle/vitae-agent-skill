@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib
 import itertools
+import math
 import os
 import tempfile
 from collections.abc import Iterator, Sequence
@@ -235,10 +236,17 @@ def _crosses_gutter(im: Image.Image, band: Band, crossings: Sequence[Crossing], 
         x0, x1 = max(0, start), min(w - 1, end)
         if x1 < x0:
             continue
-        need = CROSS_INK_SHARE * (x1 - x0 + 1)
+        width = x1 - x0 + 1
+        room = width - math.ceil(CROSS_INK_SHARE * width)    # paper pixels a crossing row may hold (ink >= share * width)
         for y in range(max(0, band[0]), min(h - 1, band[1]) + 1):
             row = im.crop((x0, y, x1 + 1, y + 1)).tobytes()
-            if sum(abs(p - paper) > measure_fill.RULE_CONTRAST for p in row) >= need:
+            gaps = 0
+            for p in row:
+                if abs(p - paper) <= measure_fill.RULE_CONTRAST:
+                    gaps += 1
+                    if gaps > room:
+                        break
+            else:
                 return True
     return False
 

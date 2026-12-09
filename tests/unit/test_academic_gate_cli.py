@@ -24,7 +24,7 @@ class Cfg:
     results: list[tuple[str, bool, str]] = field(default_factory=list[tuple[str, bool, str]])
     headings: list[tuple[str, bool, str]] = field(default_factory=list[tuple[str, bool, str]])
     pages: int = 3
-    cli_pages: str | int | None = "3"
+    cli_pages: str | None = "3"
     pngs: list[str] = field(default_factory=lambda: ["p1.png"])
     hidden: list[tuple[bool | None, str]] = field(default_factory=list[tuple[bool | None, str]])
     fill: str = "fill 80%"
@@ -165,7 +165,7 @@ def test_gate_measures_the_last_rendered_page(stages):
     assert calls["measure"] == ("p3.png",)
 
 
-@pytest.mark.parametrize("cli_pages, noted", [("3", False), (3, False), ("4", True), (None, False), ("", False)])
+@pytest.mark.parametrize("cli_pages, noted", [("3", False), ("4", True), (None, False), ("", False)])
 def test_gate_notes_a_pdfinfo_page_count_only_when_it_differs(stages, cli_pages, noted):
     toml, _, cfg = stages
     cfg.cli_pages = cli_pages
