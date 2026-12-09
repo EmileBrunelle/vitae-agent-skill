@@ -189,9 +189,10 @@ def test_faces_are_installed_faces_of_the_drawn_class_only() -> None:
             for axis in ("heading-face", "body-face"):
                 if axis in p:
                     assert p[axis] in HAVE and p[axis] != "Unrelated Face", (family, n, axis)
-    only = {f"{ALL_FACES[1]} 16pt"}   # installed under the optical-size name: that name is emitted
-    got = {draw(n, have=only).get("heading-face", draw(n, have=only).get("body-face")) for n in NAMES[:20]}
-    assert got <= only
+    two = class_faces(BODY_FACES, "grotesque", None)[:2]
+    only = {f"{f} 16pt" for f in two}   # installed under the optical-size name: that name is emitted
+    got = {draw(n, have=only)["body-face"] for n in NAMES[:30]}
+    assert got and got <= only
 
 
 def test_no_installed_face_means_no_face_axes_and_unknown_means_the_pools() -> None:
@@ -202,18 +203,54 @@ def test_no_installed_face_means_no_face_axes_and_unknown_means_the_pools() -> N
     assert q["heading-face"] in DISPLAY_FACES and q["body-face"] in BODY_FACES   # nothing to check against
 
 
-def test_the_mono_class_is_allowed_for_headings_but_not_when_conservative() -> None:
+def test_mono_is_never_a_heading_class_and_conservative_drops_condensed_and_caps() -> None:
     picks = [draw(n, family="swiss-grid", have=FULL) for n in NAMES]
-    assert "mono" in {p["heading-class"] for p in picks}
+    assert "mono" not in {p["heading-class"] for p in picks} and "condensed-display" in {p["heading-class"] for p in picks}
     cons = [draw(n, family="swiss-grid", conservative=True, have=FULL) for n in NAMES]
     assert not {p["heading-class"] for p in cons} & CONSERVATIVE_HEADING_DROP
     assert "caps" not in {p.get("org-style") for p in cons} and "caps" in {p.get("org-style") for p in picks}
+    assert {"family", "italic", "caps"} == set(OPTIONS["org-style"])   # smallcaps is a no-op on most installed faces
+
+
+def test_a_class_needs_two_installed_faces_in_its_pool() -> None:
+    only_big = {"Big Shoulders Display"}   # condensed-display: one installed face
+    for n in NAMES[:40]:
+        assert "heading-face" not in draw(n, family="swiss-grid", have=only_big)
+    two = {"Big Shoulders Display", "Fira Sans Condensed"}
+    assert {draw(n, family="swiss-grid", have=two)["heading-class"] for n in NAMES[:40]} == {"condensed-display"}
+    one_serif = {"Newsreader"}   # a single text-serif body face: the class is not a body candidate
+    assert all("body-face" not in draw(n, family="swiss-grid", have=one_serif) for n in NAMES[:40])
+
+
+def test_every_hue_bin_avoids_the_brown_band_and_the_veto_margin() -> None:
+    from vitae.palette import BROWN_HUE, EXCLUDE_HUE
+    for name, (lo, hi) in HUE_BINS.items():
+        for deg in range(lo, hi + 1):
+            h = deg % 360
+            assert not BROWN_HUE[0] <= h <= BROWN_HUE[1], (name, h)
+            assert not EXCLUDE_HUE[0] - 12 <= h <= EXCLUDE_HUE[1] + 12, (name, h)
+    assert not {"orange", "ochre"} & set(HUE_BINS)
+
+
+def test_face_chains_keep_the_family_coverage_and_stay_in_their_pool() -> None:
+    for family in FAMILIES:
+        for n in NAMES[:30]:
+            p = draw(n, family=family, have=FULL)
+            sn = lib_code(p, family, have=FULL)
+            for axis, tup, pool in (("body-face", "bodyf", BODY_FACES), ("heading-face", "dispf", DISPLAY_FACES)):
+                if axis not in p:
+                    continue
+                line = sn[axis]
+                assert line.startswith(f"#let {tup} = (") and line.endswith(f", ..{tup})"), line
+                faces = re.findall(r'"([^"]+)"', line)
+                assert faces[0] == p[axis] and 1 <= len(faces) <= 3, line
+                assert all(re.sub(r" \d+pt$", "", f) in pool for f in faces), (axis, line)   # no display-only face in a body chain
 
 
 def test_classes_and_hue_bins_are_all_drawn_over_500_seeds() -> None:
     picks = [draw(f"Prenom{i} Nom{i * i % 997}", family="keyline-corporate", have=FULL) for i in range(500)]
     heads = Counter(p["heading-class"] for p in picks)
-    assert set(heads) == set(FONT_CLASSES) - {display_class("keyline-corporate")}
+    assert set(heads) == set(FONT_CLASSES) - {display_class("keyline-corporate"), "mono"}
     assert set(Counter(FACE_CLASS[p["body-face"]] for p in picks)) == set(BODY_CLASSES) - {body_class_of("keyline-corporate")}
     bins = Counter(p["accent-hue"].split(":")[0] for p in picks)
     assert set(bins) == set(HUE_BINS), bins

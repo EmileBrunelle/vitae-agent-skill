@@ -10,7 +10,11 @@ from collections.abc import Sequence
 
 from vitae.design.font_classes import FACE_CLASS
 from vitae.design.fonts import installed_face
+from vitae.design.tables import FONTS
 from vitae.palette import DUOTONE
+
+DISPLAY_FACES = frozenset(n for pool in FONTS.values() for n, _ in pool["display"])
+BODY_FACES = frozenset(n for pool in FONTS.values() for n, _ in pool["body"])
 
 # Faces of the same class listed behind a drawn face (the family file's own tuple is replaced), at most this many.
 MATES = 2
@@ -68,25 +72,27 @@ def _page(picks: dict[str, str]) -> dict[str, str]:
     return out
 
 
-def _chain(face: str, have: set[str] | None) -> str:
-    """The Typst tuple of a drawn face and up to MATES installed faces of its class (just the face when the installed
-    set is unknown): the fallbacks keep the register if the face is missing on the reader's machine."""
+def _chain(face: str, pool: frozenset[str], family_tuple: str, have: set[str] | None) -> str:
+    """The Typst tuple: the drawn face, up to MATES installed faces of its class from the SAME pool (body faces for a
+    body face, display faces for a heading face: never a display-only cut in a body chain), then the family's own tuple
+    (`..bodyf` / `..dispf`) so its script-coverage faces (Cyrillic, Greek, Vietnamese) stay behind. Without the installed
+    set there are no mates."""
     base = re.sub(r" \d+pt$", "", face)   # the optical-size name Typst reports ("Newsreader 16pt")
     cls = FACE_CLASS.get(base)
     mates: list[str] = []
     if have is not None and cls is not None:
-        mates = sorted({got for m, c in FACE_CLASS.items() if c == cls and m != base
+        mates = sorted({got for m in pool if m != base and FACE_CLASS.get(m) == cls
                         and (got := installed_face(m, have)) is not None})[:MATES]
-    return "(" + ", ".join(f'"{f}"' for f in (face, *mates)) + ",)"
+    return "(" + ", ".join(f'"{f}"' for f in (face, *mates)) + f", ..{family_tuple})"
 
 
 def _style_code(picks: dict[str, str], family: str | None, have: set[str] | None) -> dict[str, str]:
     """The lines of the v4 axes that are Typst: heading-face, body-face, entry-order, org-style, bullet (with its ink)."""
     out: dict[str, str] = {}
     if "heading-face" in picks:
-        out["heading-face"] = f'#let dispf = {_chain(picks["heading-face"], have)}'
+        out["heading-face"] = f'#let dispf = {_chain(picks["heading-face"], DISPLAY_FACES, "dispf", have)}'
     if "body-face" in picks:
-        out["body-face"] = f'#let bodyf = {_chain(picks["body-face"], have)}'
+        out["body-face"] = f'#let bodyf = {_chain(picks["body-face"], BODY_FACES, "bodyf", have)}'
     if "entry-order" in picks:
         out["entry-order"] = f'#set-entry-order("{picks["entry-order"]}")'
     if "org-style" in picks:
@@ -129,10 +135,10 @@ _WHERE = {
     "meta-style": "once, after the lib import (also restyles the family's own org-st / note-st)",
     "languages-form": "in the body, in place of the family's languages block (`pairs` = (language, level) pairs)",
     "skills-form": "in the body, in place of the family's skills rows (`groups` = (label, items) pairs)",
-    "heading-face": "replaces the family's own `#let dispf` tuple (same class fallbacks behind the drawn face); keep any "
-                    "script-coverage face the family chain carries",
-    "body-face": "replaces the family's own `#let bodyf` tuple, before the `#set text(font: bodyf, ..)`; a family that aliases "
-                 "`dispf = bodyf` keeps the alias unless heading-face says otherwise",
+    "heading-face": "right after the family's own `#let dispf`, which it extends (drawn face, same-class fallbacks, then the "
+                    "family's own chain: its script-coverage faces stay)",
+    "body-face": "right after the family's own `#let bodyf`, before the `#set text(font: bodyf, ..)`; it extends the family's "
+                 "chain (coverage faces stay); a family that aliases `dispf = bodyf` keeps the alias unless heading-face says otherwise",
     "entry-order": "once, after the lib import (the family's own `entry(..)` calls follow it)",
     "org-style": "once, after the lib import (wraps the family's org-st: weight and size stay)",
     "bullet": "a top-level show rule AFTER the family's own `#set list(marker: ..)`, before the body (list indent and spacing stay)",
@@ -159,6 +165,7 @@ def snippets(picks: dict[str, str], family: str | None = None, dates: Sequence[s
     if "accent-hue" in picks:
         fam = f" --family {family}" if family else " --family <family>"
         out["accent-hue"] = (f'gen_palette.py{fam} --seed "<candidate full name>" --hue {hue_degrees(picks["accent-hue"])} '
+                             f'--audacity <same value as pick_design.py> '
                              f'--typst   // {picks["accent-hue"].split(":")[0]} hue A: {_WHERE["accent-hue"]}')
     if "date-place" in out and picks["date-place"] == "gutter":
         out["date-place"] += (f"; gutter-width sized for a {longest_word(dates) or ASSUMED_LONGEST_WORD}-character "

@@ -384,7 +384,7 @@ def test_no_setter_means_no_new_axis_metadata(tmp_path):
     assert not names & {"org-style", "entry-order", "bullet"}
 
 
-@pytest.mark.parametrize("style", ["family", "italic", "smallcaps", "caps"])
+@pytest.mark.parametrize("style", ["family", "italic", "caps"])
 def test_set_org_style_applies_reports_and_keeps_letters(tmp_path, style):
     body = f'#set-org-style("{style}")\n' + E % ""
     assert ("org-style", style) in _axes(tmp_path, body) or style == "family"  # _axes hides the "family" value
@@ -394,12 +394,20 @@ def test_set_org_style_applies_reports_and_keeps_letters(tmp_path, style):
 
 
 def test_set_org_style_variants_render_differently(tmp_path):
-    pdfs = {s: _normalised(tmp_path, f'#set-org-style("{s}")\n' + E % "") for s in ("family", "italic", "smallcaps", "caps")}
-    assert len(set(pdfs.values())) == 4
+    pdfs = {s: _normalised(tmp_path, f'#set-org-style("{s}")\n' + E % "") for s in ("family", "italic", "caps")}
+    assert len(set(pdfs.values())) == 3
+
+
+@pytest.mark.parametrize("note", ["2020", "2020 – 2021"])
+def test_entry_takes_a_non_text_note_as_before(tmp_path, note):
+    # a number is not text: `#entry("Developer", "Acme", "2020 – 2021", 2020)` compiled before org-style existed
+    body = '#entry("Developer", "Acme", "2020 – 2021", 2020)\n' if note == "2020" else '#entry("Developer", "Acme", "2020 – 2021", box(width: 1cm, height: 3pt, fill: red))\n'
+    assert "Acme" in _raw(tmp_path, body)
+    assert "2020" in _raw(tmp_path, body) if note == "2020" else "Acme" in _raw(tmp_path, body)
 
 
 @pytest.mark.parametrize("call", [
-    '#set-org-style("bold")', '#set-entry-order("middle")', '#show: set-bullet.with("star")',
+    '#set-org-style("bold")', '#set-org-style("smallcaps")', '#set-entry-order("middle")', '#show: set-bullet.with("star")',
     '#show: set-bullet.with("dot", ink: "red")',
 ])
 def test_invalid_values_panic_with_a_message(tmp_path, call):
@@ -411,7 +419,7 @@ def test_invalid_values_panic_with_a_message(tmp_path, call):
 def test_set_bullet_overrides_the_family_marker_and_reports_the_axis(tmp_path, ink):
     fam = '#set list(marker: list-marker("dot", black), indent: 0pt)\n'
     body = fam + f'#show: set-bullet.with("square", ink: "{ink}", accent: red)\n- ITEM0\n- ITEM1\n'
-    assert _axes(tmp_path, body) == [("bullet", "square")]
+    assert _axes(tmp_path, body) == [("bullet", "square"), ("bullet-ink", ink)]
     assert _normalised(tmp_path, body) != _normalised(tmp_path, fam + "- ITEM0\n- ITEM1\n")
     assert _raw(tmp_path, body).split() == ["ITEM0", "ITEM1"]
 

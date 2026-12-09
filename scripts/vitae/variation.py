@@ -29,6 +29,8 @@ from vitae.core.cliargs import Parser
 from vitae.design.font_classes import FACE_CLASS, FONT_CLASSES, FontClass, display_class
 from vitae.design.fonts import fonts_available, installed_face
 from vitae.design.tables import FONTS
+from vitae.variation_snippets import BODY_FACES as BODY_FACES  # re-exported: the face pools of the draws
+from vitae.variation_snippets import DISPLAY_FACES as DISPLAY_FACES
 from vitae.variation_snippets import snippets as snippets  # re-exported: the snippets of the picks
 
 VERSION = 4
@@ -55,7 +57,7 @@ LAYOUTS = ("single", "sidebar-left", "sidebar-right")
 MARGINS = ("family", "narrow", "regular", "wide", "asym")
 DATE_PLACES = ("right", "inline", "above", "gutter")
 ENTRY_ORDERS = ("role-first", "org-first")
-ORG_STYLES = ("family", "italic", "smallcaps", "caps")
+ORG_STYLES = ("family", "italic", "caps")
 BULLETS = ("family", "dash", "dot", "square", "bar", "mid", "circle")
 BULLET_INKS = ("accent", "text", "muted")
 SILENT: dict[str, str] = {"boundary": "family", "meta-style": "family", "contact-layout": "line", "layout": "single",
@@ -67,9 +69,10 @@ OPTIONS: dict[str, tuple[str, ...]] = {
     "bullet": BULLETS, "bullet-ink": BULLET_INKS,
 }
 
-# Accent hue bins (degrees, inclusive, mod 360), none inside palette.EXCLUDE_HUE (the muddy yellow-brown band).
+# Accent hue bins (degrees, inclusive, mod 360): none in palette's brown band (10-35) nor within 12 degrees of the 40-70
+# veto (orange renders brown and ochre olive at the sober dial, so neither is a bin).
 HUE_BINS: dict[str, tuple[int, int]] = {
-    "red": (350, 369), "orange": (12, 32), "ochre": (74, 98), "green": (100, 150), "teal": (162, 190),
+    "red": (350, 369), "green": (100, 150), "teal": (162, 190),
     "blue": (200, 225), "indigo": (232, 255), "violet": (262, 290), "plum": (298, 335),
 }
 
@@ -81,8 +84,13 @@ CONSERVATIVE_DROP: dict[str, frozenset[str]] = {
     "boundary": frozenset({"band"}), "layout": frozenset({"sidebar-left", "sidebar-right"}),
     "org-style": frozenset({"caps"}),
 }
-# ... and the heading classes it forbids (monospaced and condensed display headings are loud).
-CONSERVATIVE_HEADING_DROP: frozenset[FontClass] = frozenset({"mono", "condensed-display"})
+# ... and the heading classes it forbids (condensed display headings are loud).
+CONSERVATIVE_HEADING_DROP: frozenset[FontClass] = frozenset({"condensed-display"})
+# Never a heading class: mono is the register of mono-technical / hard-edge, and reads as costume elsewhere.
+HEADING_NEVER: frozenset[FontClass] = frozenset({"mono"})
+# A class is a candidate (body or heading) only with this many installed faces in its pool: a one-face class would take a
+# whole class share for that single face.
+MIN_CLASS_FACES = 2
 # The 3-column marked grid is too cramped in a sidebar column (table is one group per row: fine).
 SIDEBAR_SKILLS_DROP = frozenset({"marked-grid"})
 
@@ -97,10 +105,6 @@ NO_HEADING_AXES = frozenset({"gutter-rail"})
 HANG_FAMILIES = frozenset({"margin-index"})
 # The families whose header is lib's header-two-row, the only one that takes `contact-layout`.
 TWO_ROW_FAMILIES = frozenset({"clause-index", "editorial-serif", "keyline-corporate", "swiss-grid"})
-
-# Face pools of the draws: every family's display pool (heading faces, monospaced included) and body pool (body faces).
-DISPLAY_FACES = frozenset(n for pool in FONTS.values() for n, _ in pool["display"])
-BODY_FACES = frozenset(n for pool in FONTS.values() for n, _ in pool["body"])
 
 BANNER_PREFIX = "// VARIATION:"
 BANNER_RE = re.compile(r"^\s*//\s*VARIATION:\s*(?P<body>.*)$", re.MULTILINE)
@@ -159,16 +163,15 @@ def _faces(d: _Digest, family: str | None, have: set[str] | None) -> dict[str, s
     class (builders keep the family's heading class otherwise)."""
     picks: dict[str, str] = {}
     own_body = body_class_of(family)
-    body_classes = [c for c in BODY_CLASSES if c != own_body and class_faces(BODY_FACES, c, have)]
+    body_classes = [c for c in BODY_CLASSES if c != own_body and len(class_faces(BODY_FACES, c, have)) >= MIN_CLASS_FACES]
     body = own_body
     if body_classes:
         drawn_body = d.take("body-class", body_classes)
         body = drawn_body
         picks["body-face"] = d.take("body-face", class_faces(BODY_FACES, drawn_body, have))
     shut = {c for c in (body, display_class(family) if family is not None else None) if c is not None}
-    if d.conservative:
-        shut |= CONSERVATIVE_HEADING_DROP
-    head_classes = [c for c in FONT_CLASSES if c not in shut and class_faces(DISPLAY_FACES, c, have)]
+    shut |= HEADING_NEVER | (CONSERVATIVE_HEADING_DROP if d.conservative else frozenset())
+    head_classes = [c for c in FONT_CLASSES if c not in shut and len(class_faces(DISPLAY_FACES, c, have)) >= MIN_CLASS_FACES]
     if head_classes:
         head = d.take("heading-class", head_classes)
         picks["heading-class"] = head
@@ -260,7 +263,7 @@ def build_parser() -> Parser:
     ap.add_argument("--seed", required=True, help="the candidate's full name")
     ap.add_argument("--salt", default="", help="changes every pick (a second look for the same name)")
     ap.add_argument("--family", help="the chosen family: its own heading and body classes are never drawn, gutter-rail gets no heading axis")
-    ap.add_argument("--conservative", action="store_true", help="regulated / traditional market: no band boundary, no sidebar, no caps employer line, no monospaced or condensed heading")
+    ap.add_argument("--conservative", action="store_true", help="regulated / traditional market: no band boundary, no sidebar, no caps employer line, no condensed heading")
     ap.add_argument("--date", action="append", default=[], metavar="TEXT",
                     help="a date string of the CV (repeatable): sizes the date gutter so no word overflows it "
                          "(absent: a 12-character longest word is assumed)")
@@ -271,11 +274,12 @@ def build_parser() -> Parser:
 def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_intermixed_args(argv)
     try:
-        picks = draw(args.seed, args.salt, args.family, args.conservative, fonts_available())
+        have = fonts_available()
+        picks = draw(args.seed, args.salt, args.family, args.conservative, have)
     except ValueError as e:
         print(f"vary: {e}", file=sys.stderr)
         raise SystemExit(2) from e
-    snips = snippets(picks, args.family, args.date, have=fonts_available())
+    snips = snippets(picks, args.family, args.date, have=have)
     if args.json:
         print(json.dumps({**picks, "snippets": snips, "guidance": GUIDANCE}, ensure_ascii=False))
         return

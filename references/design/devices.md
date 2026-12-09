@@ -4,7 +4,7 @@ v4 draws no device borrowed from another family: every axis is one `lib.typ` cal
 
 **Precedence.** An axis set at document level (`set-accent-role`, `set-date-place`, `set-contact-style`, `set-meta-style`, `set-gutter-width`) wins over the styles a family wrapper passes (its explicit `date-st`, `stroke`, `title-st`, `org-st`, `note-st`), whether the call sits before or after the wrappers: these setters are state-backed (`set-boundary` too: the family wrappers pass `boundary: auto`). Put them before the first `section` / `entry`: state affects only later content. A `boundary:` passed to one `section(...)` call stays a per-section override. Drop a wrapper's explicit style only when it should not follow the pick.
 
-A value that is lib's default (`boundary` family, `meta-style` family, `contact-layout` line, `layout` single, `margins` family, `entry-order` role-first, `org-style` family, `bullet` family) is not drawn and not reported. `gutter-rail` gets no `boundary`. `margin-index` (titles hang in the margin) never draws `date-place` `gutter` (hang column plus gutter squeeze the body into overflow) nor `layout` `sidebar-*` (two rails, body about half width, overflow mid-section). `--conservative` removes `boundary` band, both sidebars, `org-style` caps and the mono and condensed-display heading classes. `contact-layout` is drawn only for families whose header is `header-two-row` (clause-index, editorial-serif, keyline-corporate, swiss-grid) and needs `contact` to be an array of `contact(..)` items.
+A value that is lib's default (`boundary` family, `meta-style` family, `contact-layout` line, `layout` single, `margins` family, `entry-order` role-first, `org-style` family, `bullet` family) is not drawn and not reported. `gutter-rail` gets no `boundary`. `margin-index` (titles hang in the margin) never draws `date-place` `gutter` (hang column plus gutter squeeze the body into overflow) nor `layout` `sidebar-*` (two rails, body about half width, overflow mid-section). `--conservative` removes `boundary` band, both sidebars, `org-style` caps and the condensed-display heading class. `contact-layout` is drawn only for families whose header is `header-two-row` (clause-index, editorial-serif, keyline-corporate, swiss-grid) and needs `contact` to be an array of `contact(..)` items.
 
 ## accent-role
 
@@ -28,7 +28,7 @@ A value that is lib's default (`boundary` family, `meta-style` family, `contact-
 
 ## heading-face
 
-`#let dispf = ("<face>", "<same-class face>", ..)` replaces the family's own `dispf` tuple. The face is drawn by CLASS first (see `heading-class`), then among the installed display faces of that class: two faces of one class (Chivo, Familjen Grotesk, Geist) read as the same face. No metadata.
+`#let dispf = ("<face>", "<same-class face>", ..dispf)` extends the family's own `dispf` tuple (its coverage faces stay behind). The face is drawn by CLASS first (see `heading-class`), then among the installed display faces of that class: two faces of one class (Chivo, Familjen Grotesk, Geist) read as the same face. No metadata.
 
 ## contact-style
 
@@ -52,11 +52,11 @@ A value that is lib's default (`boundary` family, `meta-style` family, `contact-
 
 ## body-face
 
-`#let bodyf = ("<face>", "<same-class face>", ..)` replaces the family's own `bodyf` tuple, before its `#set text(font: bodyf, ..)`. Drawn like the heading face: a body class among `text-serif`, `classic-serif`, `humanist`, `grotesque`, `geometric`, never the class of the family's own first body face, then an installed body-pool face of it; absent when none is installed. Drawn before the heading class. No metadata.
+`#let bodyf = ("<face>", "<same-class face>", ..bodyf)` extends the family's own `bodyf` tuple (its coverage faces stay behind), before its `#set text(font: bodyf, ..)`. Drawn like the heading face: a body class among `text-serif`, `classic-serif`, `humanist`, `grotesque`, `geometric`, never the class of the family's own first body face, then an installed body-pool face of it; absent when none is installed. Drawn before the heading class. No metadata.
 
 ## accent-hue
 
-`gen_palette.py --family <family> --seed "<candidate full name>" --hue <degrees> --typst`: hue A of the palette. Banner value `<bin>:<degrees>`; bins `red` (350 to 9), `orange` (12 to 32), `ochre` (74 to 98), `green` (100 to 150), `teal` (162 to 190), `blue` (200 to 225), `indigo` (232 to 255), `violet` (262 to 290), `plum` (298 to 335); the muddy 40 to 70 band is never drawn. Saturation and lightness stay drawn within the dial. No metadata.
+`gen_palette.py --family <family> --seed "<candidate full name>" --hue <degrees> --audacity <as pick_design.py> --typst`: hue A of the palette. Banner value `<bin>:<degrees>`; bins `red` (350 to 9), `green` (100 to 150), `teal` (162 to 190), `blue` (200 to 225), `indigo` (232 to 255), `violet` (262 to 290), `plum` (298 to 335); the muddy 40 to 70 band is never drawn. Saturation and lightness stay drawn within the dial. No metadata.
 
 ## entry-order
 
@@ -64,7 +64,7 @@ A value that is lib's default (`boundary` family, `meta-style` family, `contact-
 
 ## org-style
 
-`#set-org-style("<value>")`: look of the employer line. `family` (default, not drawn), `italic`, `smallcaps`, `caps` (not under `--conservative`).
+`#set-org-style("<value>")`: look of the employer line. `family` (default, not drawn), `italic`, `caps` (not under `--conservative`; `smallcaps` is not offered: most installed faces have no real small caps).
 
 ## bullet
 
@@ -76,4 +76,4 @@ Ink of the `bullet` marker: `accent`, `text` or `muted`. Drawn only when `bullet
 
 ## heading-class
 
-Typographic class of `heading-face`, drawn first among the classes with an installed face: `geometric`, `grotesque`, `humanist`, `condensed-display`, `text-serif`, `classic-serif`, `mono`, minus the class of the family's own display face and the class of the body face (the family's own, or `body-face` when drawn). A builder who keeps the family's heading class is the collision this axis removes. `--conservative` also drops `mono` and `condensed-display`. Informational: no line of its own.
+Typographic class of `heading-face`, drawn first among the classes with an installed face: `geometric`, `grotesque`, `humanist`, `condensed-display`, `text-serif`, `classic-serif`, `mono`, never `mono` (the register of mono-technical and hard-edge), minus the class of the family's own display face and the class of the body face (the family's own, or `body-face` when drawn). A builder who keeps the family's heading class is the collision this axis removes. `--conservative` also drops `condensed-display`. A class (body or heading) is a candidate only with at least 2 installed faces in its pool. Informational: no line of its own.

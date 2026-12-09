@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from vitae.core.level import Finding, Level
 from vitae.core.narrow import is_object_dict
-from vitae.palette import DUOTONE
 from vitae.variation import parse_banner
 from vitae.variation_snippets import snippets
 from vitae.verify.pdf import banner_from_text
@@ -26,7 +25,7 @@ from vitae.verify.pdf import banner_from_text
 CHECKED_DEFAULTS: dict[str, str | None] = {
     "contact-style": "icons", "bullet": None, "boundary": "family", "meta-style": None, "contact-layout": "line",
     "layout": "single", "margins": "family", "accent-role": None, "skills-form": None, "languages-form": None,
-    "date-place": None, "entry-order": "role-first", "org-style": "family",
+    "date-place": None, "entry-order": "role-first", "org-style": "family", "bullet-ink": None,
 }
 
 # Likely causes of a mismatch, per axis: where the banner's call goes (variation_snippets._WHERE says it in full).
@@ -59,10 +58,13 @@ def declares_boundary_none(values: list[object]) -> bool:
     return applied_axes(values).get("boundary") == {"none"}
 
 
-def _fix(axis: str, want: str, family: str | None = None) -> str:
-    if axis == "bullet":
-        hue = "accent2" if family in DUOTONE else "accent"   # a duotone family's markers belong to hue B
-        return f'#set list(marker: list-marker("{want}", {hue}))   // lib list-marker, in the family colour'
+def _fix(axis: str, want: str, family: str | None = None, picks: dict[str, str] | None = None) -> str:
+    if axis in ("bullet", "bullet-ink"):
+        # one line for both: the kind and the ink of the banner (a banner without an ink, v2/v3, is the accent)
+        banner_picks = picks or {}
+        kind = want if axis == "bullet" else banner_picks.get("bullet", "dot")
+        ink = want if axis == "bullet-ink" else banner_picks.get("bullet-ink", "accent")
+        return snippets({"v": "4", "seed": "", "bullet": kind, "bullet-ink": ink}, family)["bullet"]
     if axis == "contact-style":
         return f'#set-contact-style("{want}")   // once, after the imports, before the header'
     if axis == "languages-form" and want == "in-skills":
@@ -97,7 +99,7 @@ def check_variation(src: str, axis_values: list[object] | None = None) -> list[F
         if want is None:
             continue
         got = applied.get(axis)
-        fix, cause = _fix(axis, want, family), _cause(axis)
+        fix, cause = _fix(axis, want, family, picks), _cause(axis)
         if got is not None and len(got) > 1:
             out.append((Level.WARN, f"variation: mixed {axis} values ({', '.join(sorted(got))}); one value per CV, "
                         f"banner says {want}; apply: {fix}; likely cause: {cause}"))

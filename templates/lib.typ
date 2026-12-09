@@ -121,13 +121,13 @@
   entry-order-state.update(value)
   note-axis("entry-order", value)
 }
-// org-style — how the employer line of `entry` looks: "family" (DEFAULT: the family's own org-st), "italic", "smallcaps"
-// (Typst `smallcaps`) or "caps" (`upper` with light tracking). The style wraps the family's org-st, so its weight and size
+// org-style — how the employer line of `entry` looks: "family" (DEFAULT: the family's own org-st), "italic"
+// or "caps" (`upper` with light tracking). The style wraps the family's org-st, so its weight and size
 // stay; the text is still real letters for extraction. Recorded as the `org-style` axis.
-#let org-styles = ("family", "italic", "smallcaps", "caps")
+#let org-styles = ("family", "italic", "caps")
 #let org-style-state = state("org-style", "family")
 #let set-org-style(value) = {
-  assert(value in org-styles, message: "org-style must be \"family\", \"italic\", \"smallcaps\" or \"caps\"")
+  assert(value in org-styles, message: "org-style must be \"family\", \"italic\" or \"caps\"")
   org-style-state.update(value)
   note-axis("org-style", value)
 }
@@ -731,7 +731,7 @@
   let org-st = {
     let os = org-style-state.get()
     if os == "family" { org-st } else if os == "italic" { it => org-st(text(style: "italic", it)) }
-    else if os == "smallcaps" { it => org-st(smallcaps(it)) } else { it => org-st(text(tracking: 0.04em, upper(it))) }
+    else { it => org-st(text(tracking: 0.04em, upper(it))) }
   }
   // `rhythm` (the family's `#let rhythm`) stretches the inter-block gaps of the entry (`above`,
   // `below`); `gap` and `lift` are font clearances inside it and stay as given.
@@ -756,6 +756,7 @@
   // item gap above its leading.
   let ab = entry-above(above, clr, gap, lift)
   let dated = has-text(dates)
+  let note = if type(note) in (str, content) or note == none { note } else [#note]   // an int / length note is content, as before
   let date-inline = date-inline or date-place == "inline"
   let line = [#org-st(org)#if has-text(note) [#note-st([#sep#note])]]
   let has-line = has-text(org) or has-text(note)
@@ -1326,7 +1327,7 @@
   set list(marker: context {
     let c = if ink == "accent" { if accent != none { accent } else if accent-role-state.get().accent != none { accent-role-state.get().accent } else { text.fill } }
       else if ink == "muted" { luma(110) } else { text.fill }
-    drawn-marker(kind, c, bold: bold, tag: true)
+    [#note-axis("bullet-ink", ink)#drawn-marker(kind, c, bold: bold, tag: true)]
   })
   body
 }
