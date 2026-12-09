@@ -243,6 +243,12 @@ def _crosses_gutter(im: Image.Image, band: Band, crossings: Sequence[Crossing], 
     return False
 
 
+def _words_extent(col: tuple[float, float, list[Box]]) -> float:
+    """The horizontal extent of a column's words (the widest column is the body)."""
+    words = col[2]
+    return max(b[2] for b in words) - min(b[0] for b in words)
+
+
 def _column_union(path: str, boxes: Sequence[Box] | None, page_union: list[Band],
                   facts: PageFacts) -> list[Band]:
     """The devices of the body column when the page has several, else `page_union`. The body is the WIDEST column (its
@@ -261,7 +267,7 @@ def _column_union(path: str, boxes: Sequence[Box] | None, page_union: list[Band]
     bodies = [c for c in cols if c[2]]
     if not bodies:                      # no word falls in any column (boxes off the raster): nothing to scan
         return page_union
-    x0, x1, mine = max(bodies, key=lambda c: max(b[2] for b in c[2]) - min(b[0] for b in c[2]))
+    x0, x1, mine = max(bodies, key=_words_extent)
     crossings = _crossings(cols, cuts, im.size[0])
     col = Image.new("L", im.size, paper)
     col.paste(im.crop((x0, 0, x1, im.size[1])), (x0, 0))

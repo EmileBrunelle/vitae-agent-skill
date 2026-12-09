@@ -109,7 +109,7 @@ class TestPaletteSecondHue:
 
     def test_colour_without_hsl_or_roles_is_a_bug_and_asserts(self):
         p = P.build("color-band", "s")
-        broken: P.Palette = {**p, "hsl2": None}
+        broken: P.Palette = {**p, "hsl2": None}  # pyrefly: ignore[bad-unpacking]  # a TypedDict with ReadOnly keys is not re-spreadable; the point is a deliberately broken palette
         with pytest.raises(AssertionError):
             P._second(broken)
 

@@ -566,7 +566,9 @@ def _reading_order(words: list[WordBox]) -> list[WordBox]:
         blocks.setdefault(find(n), []).append(n)
     # by row (the rows are clustered on the baseline with a tolerance), not by the box top: a bold role
     # and a regular date of one size differ by a point or two of box top
-    order = sorted(blocks.values(), key=lambda bl: (min(piece_row[n] for n in bl), min(geo[n][0] for n in bl)))
+    def block_key(bl: list[int]) -> tuple[int, float]:
+        return min(piece_row[n] for n in bl), min(geo[n][0] for n in bl)
+    order = sorted(blocks.values(), key=block_key)
     return [words[k] for bl in order for n in sorted(bl, key=lambda n: (piece_row[n], geo[n][0])) for k in pieces[n]]
 
 

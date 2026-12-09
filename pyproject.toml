@@ -13,7 +13,10 @@ target-version = "py311"
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "ANN401", "C901", "PLR0915", "PLR0913", "PLW", "SIM115", "BLE001", "RUF012", "RUF100", "RUF059", "PT011", "RET", "PIE", "C4", "PERF", "FURB", "RUF", "UP031", "UP032"]  # UP031/UP032: no printf-style % formatting (f-strings keep the output visible in the source). ANN401: no explicit Any; a third-party boundary that needs one carries `# noqa: ANN401` and a reason. C901/PLR0915/PLR0913: function complexity, length and argument-count caps (see [tool.ruff.lint.mccabe] and per-file-ignores)
+# preview + explicit-preview-rules: only the preview rules named in `select` (PLC2701) switch on; every other rule keeps its stable behaviour.
+preview = true
+explicit-preview-rules = true
+select = ["E", "F", "I", "B", "ANN401", "C901", "PLR0915", "PLR0913", "PLW", "SIM115", "BLE001", "RUF012", "RUF100", "RUF059", "PT011", "RET", "PIE", "C4", "PERF", "FURB", "RUF", "UP031", "UP032", "PLC2701", "SLF001"]  # PLC2701: no import of a private name from another module, SLF001: no access to `module._private` (pyrefly reports neither; PLC2701 is the only preview rule, see explicit-preview-rules).  UP031/UP032: no printf-style % formatting (f-strings keep the output visible in the source). ANN401: no explicit Any; a third-party boundary that needs one carries `# noqa: ANN401` and a reason. C901/PLR0915/PLR0913: function complexity, length and argument-count caps (see [tool.ruff.lint.mccabe] and per-file-ignores)
 ignore = [
     "E501",  # long lines: no reformatting of the codebase (code lines reach ~250 chars)
     "E702",  # several statements on one line with ';' is this repo's style
@@ -56,21 +59,54 @@ max-statements = 50     # ruff default
 "scripts/vitae/verify/text.py" = ["C901", "PLR0913"]
 "scripts/vitae/verify/tune.py" = ["C901", "PLR0915", "PLR0913"]
 "scripts/vitae/verify/typst.py" = ["C901"]
-"tests/**" = ["PLR0913"]   # pytest fixtures count as arguments; reference implementations mirror the old signatures
+"tests/**" = ["PLR0913", "PLC2701", "SLF001"]   # pytest fixtures count as arguments; reference implementations mirror the old signatures; the tests import their private helper modules (_paths, _typst_ref...) by bare name and reach into the code under test
 "tests/backend_equiv.py" = ["C901", "PLR0915"]
 "tests/unit/_typst_ref.py" = ["C901"]   # the replaced mask_non_markup, verbatim (oracle)
 
-[tool.pyright]
-# Mirrors mypy.ini: the minimum supported Python (CI tests 3.11), and scripts/ on the import path the way tests/conftest.py puts it there, so `vitae` and the façades resolve in editors and the CLI.
-pythonVersion = "3.11"
-include = ["scripts", "tests"]
-typeCheckingMode = "strict"
-extraPaths = ["scripts"]
-# Tests are not annotated (mypy.ini checks scripts/ only): strict stays on for real type errors, but the rules that only flag missing annotations or intended access to module internals are off under tests/, and so is reportMissingTypeStubs (pypdfium2 ships no stubs; scripts/ reaches it through the typed vitae.core.pdfium wrapper).
-executionEnvironments = [
-    { root = "tests", extraPaths = ["scripts"], reportMissingParameterType = false, reportUnknownParameterType = false, reportUnknownArgumentType = false, reportUnknownMemberType = false, reportUnknownVariableType = false, reportUnknownLambdaType = false, reportPrivateUsage = false, reportMissingTypeStubs = false },
-    { root = "scripts" },
-]
+[tool.pyrefly]
+# Type checker of the local gate and of the CI "Type check" step (pyrefly==1.5.3; mypy.ini stays for no-any-return). Replaces pyright strict: `pyrefly init` does not carry the unknown-type rules, so they are listed here.
+python-version = "3.11"
+project-includes = ["scripts", "tests"]
+# scripts/ on the import path the way tests/conftest.py puts it there (`vitae` and the façades); the unit and integration tests import their helpers (`_paths`, `harness`) by bare name.
+search-path = ["scripts", "tests/unit", "tests/integration"]
+# Containers keep the type of their annotation or first literal (no inference from later uses): 9 false positives otherwise, none fixed.
+infer-with-first-use = false
+
+[tool.pyrefly.errors]
+# Pyright strict's unknown-type rules, and the checks that keep annotations and ignores honest.
+unknown-attribute-access = "error"
+unknown-attribute-type = "error"
+unknown-from-error = "error"
+unknown-variable-type = "error"
+unknown-return-type = "error"
+unknown-argument-type = "error"
+implicit-any-parameter = "error"
+implicit-any-lambda = "error"
+implicit-any-type-argument = "error"
+implicit-any-attribute = "error"
+untyped-import = "error"
+protected-access = "error"
+redundant-cast = "error"
+unused-ignore = "error"
+unnecessary-type-conversion = "error"
+
+# Tests are not annotated (mypy.ini checks scripts/ and tests/integration): real type errors stay on, the rules that only flag missing annotations or intended access to module internals are off under tests/ (pypdfium2 ships no stubs, hence untyped-import).
+[[tool.pyrefly.sub-config]]
+matches = "tests/**"
+
+[tool.pyrefly.sub-config.errors]
+unknown-attribute-access = "ignore"
+unknown-attribute-type = "ignore"
+unknown-from-error = "ignore"
+unknown-variable-type = "ignore"
+unknown-return-type = "ignore"
+unknown-argument-type = "ignore"
+implicit-any-parameter = "ignore"
+implicit-any-lambda = "ignore"
+implicit-any-type-argument = "ignore"
+implicit-any-attribute = "ignore"
+untyped-import = "ignore"
+protected-access = "ignore"
 
 [tool.pytest.ini_options]
 # Unmarked tests are pure unit tests. `pytest tests/unit` runs everything; `-m "not integration and not lint"` is the fast loop.

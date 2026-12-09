@@ -45,10 +45,11 @@ def hidden_word_stats_per_colour(pdf: str, pages: list[tuple[float, float, list[
                 if xb > xa and yb > ya:
                     cols = colour_counts(im.crop((xa, ya, xb, yb)), (xb - xa) * (yb - ya))
                     lb = _lum(max(cols)[1])
-                    ratio = 1.0
+                    worst = 1.0
                     for _, col in cols:
                         lc = _lum(col)
-                        ratio = max(ratio, (max(lc, lb) + 0.05) / (min(lc, lb) + 0.05))
+                        worst = max(worst, (max(lc, lb) + 0.05) / (min(lc, lb) + 0.05))
+                    ratio = worst
                 elif not off:
                     ratio = 1.0   # the whole box rounds to nothing: no ink can be there
             out.append((pno, word, (x0, y0, x1, y1), y1 - y0, ratio, off))

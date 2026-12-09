@@ -69,7 +69,7 @@ def test_every_entry_point_turns_a_tool_timeout_into_a_fail(row, hung, monkeypat
     assert "timed out after" in out.out + out.err, (row, out)
     assert "Traceback" not in out.err
     assert not isinstance(ei.value.code, str)
-    assert subprocess.SubprocessError  # the timeout is a SubprocessError: the class of handler this guards against
+    assert issubclass(subprocess.TimeoutExpired, subprocess.SubprocessError)  # the timeout is a SubprocessError: the class of handler this guards against
 
 
 def test_pick_design_turns_a_hung_typst_fonts_into_a_fail(hung, monkeypatch, capsys):

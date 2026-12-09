@@ -1,6 +1,6 @@
 """Narrowing helpers for values of unknown shape (parsed JSON/TOML, third-party returns).
 
-`isinstance(v, list)` narrows `object` to `list[Unknown]`, which strict pyright then reports at every use;
+`isinstance(v, list)` narrows `object` to `list[Unknown]`, which the type checker (unknown-type rules on) then reports at every use;
 these guards narrow to the element type the caller will actually check next."""
 from __future__ import annotations
 
