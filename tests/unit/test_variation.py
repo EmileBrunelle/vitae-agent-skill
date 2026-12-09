@@ -27,6 +27,7 @@ from vitae.variation import (
     FAMILIES,
     HUE_BINS,
     INDEX_MARGIN_FAMILIES,
+    MARGIN_DROP,
     NO_HEADING_AXES,
     OPTIONS,
     SILENT,
@@ -160,7 +161,8 @@ def test_spread_every_value_appears_and_none_exceeds_twice_its_share(family: str
     for axis in ("accent-role", "languages-form", "contact-style", "date-place", "margins", "meta-style", "entry-order", "org-style", "bullet") + (
             ("boundary",) if family != "gutter-rail" else ()):
         counts = Counter(p.get(axis, SILENT.get(axis)) for p in picks)
-        assert set(counts) == set(OPTIONS[axis]), (family, axis, counts)   # silent values count as "absent"
+        offered = set(OPTIONS[axis]) - (MARGIN_DROP.get(family or "", frozenset()) if axis == "margins" else frozenset())
+        assert set(counts) == offered, (family, axis, counts)   # silent values count as "absent"
         assert max(counts.values()) <= 2 * len(picks) / len(counts), (family, axis, counts)
     skills = Counter(p["skills-form"] for p in picks)
     assert set(skills) == set(OPTIONS["skills-form"]) and max(skills.values()) <= 2 * len(picks) / len(skills)

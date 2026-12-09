@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 from vitae.design.tables import FAMILIES as FAMILY_TABLE
-from vitae.variation import BOUNDARIES, FAMILIES, INDEX_MARGIN_FAMILIES, MARGINS, NO_HEADING_AXES, draw
+from vitae.variation import BOUNDARIES, FAMILIES, INDEX_MARGIN_FAMILIES, MARGIN_DROP, MARGINS, NO_HEADING_AXES, draw
 from vitae.variation_snippets import lib_code
 
 IMPORT = '#import "../../lib.typ": *\n'
@@ -30,20 +30,14 @@ PREAMBLE = ("boundary", "date-place")          # axes whose line goes right afte
 
 # Findings of the runs (gates NOT loosened): combinations that FAIL a mechanical gate. strict xfail: the day one is fixed
 # (or a gate changes) the test says so and the entry goes. Key: (family, case id).
-_WRAP = ("a drawn wide / asym margin narrows the page so the one-row contact line of this family wraps onto 2 rows",
-         "(contact-line gate: the layout declares 1); found when `margins` joined the matrix, gate not loosened")
-KNOWN: dict[tuple[str, str], tuple[str, ...]] = {
-    ("hard-edge", "margins=wide"): _WRAP, ("hard-edge", "margins=asym"): _WRAP,
-    ("gutter-rail", "margins=wide"): _WRAP,
-    ("mono-technical", "margins=wide"): _WRAP, ("mono-technical", "margins=asym"): _WRAP,
-}
+KNOWN: dict[tuple[str, str], tuple[str, ...]] = {}
 
 
 def excluded(family: str, axis: str, value: str) -> bool:
     """What the draw never yields (its own tables): no heading axis for NO_HEADING_AXES, no date gutter for INDEX_MARGIN_FAMILIES (a wide left index margin)."""
     return ((axis == "boundary" and family in NO_HEADING_AXES)
             or (axis == "date-place" and value == "gutter" and family in INDEX_MARGIN_FAMILIES)
-            or (axis == "margins" and family in INDEX_MARGIN_FAMILIES))
+            or (axis == "margins" and (family in INDEX_MARGIN_FAMILIES or value in MARGIN_DROP.get(family, ()))))
 
 
 def test_the_draw_never_yields_the_combination_the_gates_reject() -> None:
@@ -52,6 +46,16 @@ def test_the_draw_never_yields_the_combination_the_gates_reject() -> None:
             seen = {draw(f"cv-{i}", family=family).get(axis) for i in range(300)}
             assert (value in seen) != excluded(family, axis, value), (family, axis, value)
     assert not any("boundary" in draw(f"cv-{i}", family=f) for f in NO_HEADING_AXES for i in range(50))
+
+
+def test_every_margins_value_the_draw_emits_is_in_the_gated_matrix() -> None:
+    """The matrix below runs every (family, margins value) the draw does not exclude: so exactly the emitted ones."""
+    for family in FAMILIES:
+        seen = {draw(f"cv-{i}", family=family).get("margins") for i in range(600)} - {None, "family"}
+        matrix = {v for f, a, v in DRAWABLE if f == family and a == "margins"}
+        assert seen <= matrix, (family, seen - matrix)
+        if family not in INDEX_MARGIN_FAMILIES:
+            assert matrix <= seen | {"family"}, (family, matrix - seen)
 
 
 AXIS_CASES = ([("boundary", b) for b in BOUNDARIES] + [("date-place", "gutter"), ("skills-form", "table"), ("languages-form", "table")]

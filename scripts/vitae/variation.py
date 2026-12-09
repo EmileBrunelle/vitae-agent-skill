@@ -104,6 +104,11 @@ NO_HEADING_AXES = frozenset({"gutter-rail"})
 # rules stand in: neither `date-place` "gutter" nor `margins` is ever drawn for them.
 INDEX_MARGIN_FAMILIES = frozenset({"margin-index"})
 # The families whose header is lib's header-two-row, the only one that takes `contact-layout`.
+# `margins` values a family's page cannot take: the narrower measure wraps its one-row contact line onto two rows (the
+# contact-line gate; measured with the drawn-lines matrix). A draw never offers a value that breaks a gate.
+MARGIN_DROP: dict[str, frozenset[str]] = {
+    "hard-edge": frozenset({"wide", "asym"}), "gutter-rail": frozenset({"wide"}), "mono-technical": frozenset({"wide", "asym"}),
+}
 TWO_ROW_FAMILIES = frozenset({"clause-index", "editorial-serif", "keyline-corporate", "swiss-grid"})
 
 BANNER_PREFIX = "// VARIATION:"
@@ -212,7 +217,7 @@ def draw(seed: str, salt: str = "", family: str | None = None, conservative: boo
     picks["contact-style"] = take("contact-style", options("contact-style"))
     if family in TWO_ROW_FAMILIES:
         picks["contact-layout"] = take("contact-layout", options("contact-layout"))
-    margins = [o for o in options("margins") if family not in INDEX_MARGIN_FAMILIES]   # its own wide margin is the device
+    margins = [o for o in options("margins") if family not in INDEX_MARGIN_FAMILIES and o not in MARGIN_DROP.get(family or "", ())]
     if margins:
         picks["margins"] = take("margins", margins)
     places = [o for o in options("date-place") if o != "gutter" or family not in INDEX_MARGIN_FAMILIES]
