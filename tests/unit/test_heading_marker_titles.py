@@ -75,14 +75,6 @@ def test_title_without_x_whose_nearest_line_has_no_word_in_the_column_is_dropped
     assert len(heading_marker_bands(png, boxes, white, med, column=here)) == 4
 
 
-def test_title_reach_is_a_line_height_and_a_half(tmp_path: Path) -> None:
-    png, boxes, white, med, tops = _raster(tmp_path, 4, entry_marks=False)   # lines are 8 px high
-    near = ColumnScan([(t - 11) / SC for t in tops])          # 1.375 line heights above the heading words
-    assert len(heading_marker_bands(png, boxes, white, med, column=near)) == 4
-    far = ColumnScan([(t - 13) / SC for t in tops])           # 1.625 line heights
-    assert heading_marker_bands(png, boxes, white, med, column=far) == []
-
-
 def _bands_with_xs(tmp: Path, xs: list[float]) -> list[tuple[int, int]]:
     png, boxes, white, med, tops = _raster(tmp, 4, entry_marks=False)
     ys = [t / SC for t in tops]
@@ -138,16 +130,6 @@ def _line_keys(boxes: list[Box], tops: list[int]) -> list[tuple[int, int]]:
     return [(int(b[1] * SC), int(b[3] * SC) - int(b[1] * SC)) for b in firsts]
 
 
-def test_title_reach_is_inclusive_at_a_line_height_and_a_half_on_either_side(tmp_path: Path) -> None:
-    png, boxes, white, med, tops = _raster(tmp_path, 4, entry_marks=False)
-    keys = _line_keys(boxes, tops)
-    for sign in (-1, 1):
-        at = ColumnScan([_at(k + sign * 1.5 * lh) for k, lh in keys])
-        assert len(heading_marker_bands(png, boxes, white, med, column=at)) == 4
-        past = ColumnScan([_at(k + sign * (1.5 * lh + 0.5)) for k, lh in keys])
-        assert heading_marker_bands(png, boxes, white, med, column=past) == []
-
-
 def test_a_title_near_no_heading_does_not_stop_the_titles_after_it(tmp_path: Path) -> None:
     png, boxes, white, med, tops = _raster(tmp_path, 4, entry_marks=False)
     ys = [t / SC for t in tops]
@@ -192,3 +174,98 @@ def test_a_word_on_a_neighbouring_row_is_not_a_word_of_the_titles_line(tmp_path:
         decoys = [(1130 / SC, _at(k + dy), 1174 / SC, _at(k + dy + 9)) for k, _ in keys]
         got = heading_marker_bands(png, [*boxes, *decoys], white, med, column=ColumnScan(ys, right))
         assert (len(got) == 4) is counted, dy
+
+
+# The mark of a section title is emitted BEFORE its block (above-spacing, rule, gap), so it sits ABOVE the heading words.
+# Measured on Liberation Sans / Serif 9-12 pt, default section: (font size pt, offset pt of the words below the mark,
+# smallest line box px at 90 ppi) -- the offset is 1.60-1.82 line heights.
+MEASURED = [("Sans", 9, 14.4, 10), ("Sans", 10, 15.6, 11), ("Sans", 11, 16.8, 12), ("Sans", 12, 17.9, 14),
+            ("Serif", 9, 14.6, 10), ("Serif", 10, 15.8, 11), ("Serif", 11, 17.0, 12), ("Serif", 12, 18.1, 13)]
+
+
+def _below_marks(tops: list[int], px: float) -> list[float]:
+    """Title y (pt) of marks `px` pixels above the heading rows (negative: below them)."""
+    return [(t - px) / SC for t in tops]
+
+
+def test_measured_default_section_marks_above_the_heading_match_it(tmp_path: Path) -> None:
+    for font, size, off_pt, lh in MEASURED:
+        png, boxes, white, med, tops = _raster(tmp_path, 4, entry_marks=False, box_h=lh)
+        ys = _below_marks(tops, off_pt * SC)
+        assert off_pt * SC / lh > 1.5, (font, size)                  # beyond the old 1.5 line height reach
+        none = heading_marker_bands(png, boxes, white, med, column=ColumnScan())   # the raster alone decides
+        assert len(none) == 4
+        assert heading_marker_bands(png, boxes, white, med, column=ColumnScan(ys)) == none, (font, size)
+        side = ColumnScan(ys, (150 / SC, 1100 / SC), [200.0] * 4)   # sidebar layout: the body column's own titles
+        assert heading_marker_bands(png, boxes, white, med, column=side) == none, (font, size)
+
+
+def _pairs_raster(tmp: Path, pairs: int = 4) -> tuple[str, list[Box], list[tuple[int, int]], float, list[int], list[int]]:
+    """`pairs` blocks, each: an UNMARKED candidate line A (17 px of white above it: boundary-tall, but under the top tier),
+    a marked heading B 30 px below A (22 px of white above it: the top tier), then 3 plain rows. Rows are 8 px ink in
+    10 px word boxes. Returns (png, boxes, white, median run, tops of A, tops of B)."""
+    im = Image.new("L", (W, H), 255)
+    d = ImageDraw.Draw(im)
+    boxes: list[Box] = []
+    a_tops: list[int] = []
+    b_tops: list[int] = []
+
+    def row(y: int, mark: bool) -> None:
+        for x in range(150, 1100, 60):
+            d.rectangle([x, y, x + 44, y + 8], fill=30)
+            boxes.append((x / SC, y / SC, (x + 44) / SC, (y + 10) / SC))
+        if mark:
+            d.rectangle([132, y, 135, y + 8], fill=20)
+
+    y = 96
+    row(y, False)
+    for _ in range(pairs):
+        y += 8 + 17
+        a_tops.append(y)
+        row(y, False)
+        y += 8 + 22
+        b_tops.append(y)
+        row(y, True)
+        for _ in range(3):
+            y += 22
+            row(y, False)
+    path = str(tmp / "pairs.png")
+    im.save(path)
+    _, white, _ink = measure_fill.bands(path)
+    return path, boxes, white, statistics.median(b - a for a, b in white), a_tops, b_tops
+
+
+def test_a_mark_between_two_lines_belongs_to_the_lower_one(tmp_path: Path) -> None:
+    """The mark sits 6 px (0.6 line height, past the half-line tolerance) below the candidate line A and 24 px above the
+    marked heading B: the title is the first line at or below it, B -- not A, the nearer one."""
+    png, boxes, white, med, a_tops, _b_tops = _pairs_raster(tmp_path)
+    scan = ColumnScan([(a + 6) / SC for a in a_tops])
+    assert len(heading_marker_bands(png, boxes, white, med, column=scan)) == 4
+    unmarked = ColumnScan([(a + 5) / SC for a in a_tops])        # within the half-line tolerance: A is the title's line
+    assert heading_marker_bands(png, boxes, white, med, column=unmarked) == []
+
+
+def test_a_title_with_no_marked_line_within_the_bound_matches_nothing(tmp_path: Path) -> None:
+    png, boxes, white, med, tops = _raster(tmp_path, 4, entry_marks=False)   # lines are 8 px high
+    keys = _line_keys(boxes, tops)
+    for sign_px, matches in ((2.5 * 8, True), (2.5 * 8 + 0.5, False)):
+        ys = [_at(k - sign_px) for k, _ in keys]
+        got = heading_marker_bands(png, boxes, white, med, column=ColumnScan(ys))
+        assert (len(got) == 4) is matches, sign_px
+    # half a line of rounding above the mark is tolerated, more is not
+    for dy, matches in ((4.0, True), (4.5, False)):
+        ys = [_at(k + dy) for k, _ in keys]
+        assert (len(heading_marker_bands(png, boxes, white, med, column=ColumnScan(ys))) == 4) is matches, dy
+
+
+def test_a_title_whose_line_is_not_a_candidate_does_not_take_the_next_titles_line(tmp_path: Path) -> None:
+    """Title 0's own heading line has no word box (not a candidate): the next candidate below its mark is heading 1, the line of
+    title 1, far beyond the bound -- so title 0 matches nothing and the three other headings count once each."""
+    png, boxes, white, med, tops = _raster(tmp_path, 4, entry_marks=False)
+    keys = _line_keys(boxes, tops)
+    nobox = [b for b in boxes if abs(b[1] * SC - tops[0]) >= 2]
+    ys = [_at(keys[0][0] - 12), _at(keys[1][0] - 12), _at(keys[2][0] - 12), _at(keys[3][0] - 12)]
+    got = heading_marker_bands(png, nobox, white, med, column=ColumnScan(ys))
+    full = heading_marker_bands(png, boxes, white, med, column=ColumnScan(ys))
+    assert len(full) == 4
+    assert len(got) == 3
