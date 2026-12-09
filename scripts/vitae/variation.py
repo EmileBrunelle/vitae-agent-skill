@@ -103,12 +103,12 @@ NO_HEADING_AXES = frozenset({"gutter-rail"})
 # a date gutter would narrow the body twice (index margin + gutter), and a drawn `margins` would replace the margin the
 # rules stand in: neither `date-place` "gutter" nor `margins` is ever drawn for them.
 INDEX_MARGIN_FAMILIES = frozenset({"margin-index"})
-# The families whose header is lib's header-two-row, the only one that takes `contact-layout`.
 # `margins` values a family's page cannot take: the narrower measure wraps its one-row contact line onto two rows (the
 # contact-line gate; measured with the drawn-lines matrix). A draw never offers a value that breaks a gate.
 MARGIN_DROP: dict[str, frozenset[str]] = {
     "hard-edge": frozenset({"wide", "asym"}), "gutter-rail": frozenset({"wide"}), "mono-technical": frozenset({"wide", "asym"}),
 }
+# The families whose header is lib's header-two-row, the only one that takes `contact-layout`.
 TWO_ROW_FAMILIES = frozenset({"clause-index", "editorial-serif", "keyline-corporate", "swiss-grid"})
 
 BANNER_PREFIX = "// VARIATION:"
