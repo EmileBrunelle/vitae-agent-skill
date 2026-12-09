@@ -37,6 +37,7 @@ from vitae.verify.marker_ink import check_marker_ink
 from vitae.verify.name_line import check_name_line
 from vitae.verify.pdf import bbox_pages
 from vitae.verify.placeholders import check_placeholders
+from vitae.verify.reading_order import check_reading_order, raw_text
 from vitae.verify.registry import FnGate
 from vitae.verify.review_record import read_asked
 from vitae.verify.rhythm import check_rhythm
@@ -140,6 +141,16 @@ def _no_split(ctx: VerifyContext) -> list[Finding]:
     for is_fail, msg in check_no_split(ctx.src, ctx.txt.split("\f"), secs=ctx.secs, native=ctx.native):
         out.append(_bad(ctx, msg) if is_fail else (Level.OK, msg))
     return out
+
+
+def _reading_order(ctx: VerifyContext) -> list[Finding]:
+    """Sections contiguous in pdftotext's default mode. Needs poppler's `-raw` as the reference order: the pypdf and
+    pdfium extractions follow the content stream already, so they cannot show the defect (a WARN says it is unchecked)."""
+    titles = [s["text"] for s in ctx.secs or ()]
+    if ctx.backend != "poppler":
+        return [(Level.WARN, "reading order not checked: needs poppler pdftotext (pypdf extracts in content-stream order and cannot show a re-sorted column)")]
+    msg = check_reading_order(raw_text(ctx.pdf), ctx.txt, titles)
+    return [] if msg is None else [(Level.FAIL, msg)]
 
 
 def _native_headings(ctx: VerifyContext) -> list[Finding]:
@@ -275,6 +286,10 @@ def _cannot_query(ctx: VerifyContext) -> bool:
     return not ctx.can_query
 
 
+def _has_secs(ctx: VerifyContext) -> bool:
+    return bool(ctx.secs)
+
+
 def _has_facts(ctx: VerifyContext) -> bool:
     return bool(ctx.facts)
 
@@ -292,6 +307,7 @@ EXTRACTION_GATES: tuple[FnGate, ...] = (
     FnGate("letterspacing", _letterspaced),
     FnGate("orphaned-date", _orphaned_dates),
     FnGate("no-split", _no_split),
+    FnGate("reading-order", _reading_order, _has_secs),
     FnGate("native-headings", _native_headings),
     FnGate("facts-coverage", _facts_coverage, _has_facts),
     FnGate("summary-figures", _summary_figures, _has_summary),

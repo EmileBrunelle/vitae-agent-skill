@@ -178,7 +178,7 @@ def _v3(**axes: str) -> str:
 AXIS_CASES = [
     ("accent-role", "text", "decor"), ("boundary", "rule-below", "family"), ("meta-style", "muted", "italic"),
     ("languages-form", "table", "inline"), ("skills-form", "run", "grid"), ("contact-style", "text", "icons"),
-    ("contact-layout", "two-lines", "stacked-right"), ("layout", "sidebar-left", "sidebar-right"),
+    ("contact-layout", "two-lines", "stacked-right"),
     ("margins", "wide", "narrow"), ("date-place", "inline", "above"), ("entry-order", "org-first", "role-first"),
     ("org-style", "italic", "caps"),
 ]
@@ -226,9 +226,19 @@ def test_heading_face_has_no_metadata_and_is_skipped() -> None:
 
 
 def test_several_banner_axes_warn_independently_and_matches_stay_silent() -> None:
-    src = _v3(boundary="bar", margins="wide", layout="sidebar-left")
-    res = check_variation(src, _meta(("boundary", "bar"), ("margins", "narrow"), ("layout", "sidebar-right")))
-    assert sorted(w.split("banner says ")[1].split(",")[0] for w in _warns(res)) == ["layout=sidebar-left", "margins=wide"]
+    src = _v3(boundary="bar", margins="wide", **{"accent-role": "text"})
+    res = check_variation(src, _meta(("boundary", "bar"), ("margins", "narrow"), ("accent-role", "decor")))
+    assert sorted(w.split("banner says ")[1].split(",")[0] for w in _warns(res)) == ["accent-role=text", "margins=wide"]
+
+
+@pytest.mark.parametrize("side", ["sidebar-left", "sidebar-right"])
+def test_an_old_banner_with_a_sidebar_layout_is_one_warn_saying_it_is_no_longer_offered(side: str) -> None:
+    """vary no longer draws the sidebars (reading-order gate): a banner that still names one parses, and says so."""
+    res = check_variation(_v3(layout=side), _meta(("layout", side), ("bullet", "dot")))
+    (w,) = _warns(res)
+    assert side in w and "no longer offered" in w and "reading order" in w
+    assert _levels(res).count(Level.INFO) == 1                        # the VARIATION: line still prints
+    assert _warns(check_variation(_v3(layout="single"), _meta(("layout", "single")))) == []
 
 
 def test_a_real_vary_snippet_compiled_through_lib_gives_no_warn_and_an_altered_one_does(tmp_path: Path) -> None:
@@ -289,7 +299,7 @@ def test_sidebar_right_keeps_the_drawn_date_place_in_the_metadata(tmp_path: Path
     for f in ("lib.typ", "icons.typ"):
         shutil.copy(ROOT / "templates" / f, tmp_path / f)
     typ = tmp_path / "t.typ"
-    typ.write_text(f'// VARIATION: v=2 seed=0123456789ab layout=sidebar-right date-place={place}\n#import "lib.typ": *\n'
+    typ.write_text(f'// VARIATION: v=2 seed=0123456789ab date-place={place}\n#import "lib.typ": *\n'
                    f'#set-date-place("{place}")\n#page-frame(layout: "sidebar-right", side: [Side], '
                    'main: [#entry("Developer", "Acme Corp", "Jan 2023 – Present", [Lorem ipsum dolor sit amet])])\n',
                    encoding="utf-8")

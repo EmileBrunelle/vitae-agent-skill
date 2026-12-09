@@ -104,10 +104,14 @@ def test_hanging_title_families_never_draw_a_date_gutter_and_the_others_still_do
         assert places - {"gutter"} >= {"inline", "above"}, family   # the other values stay drawable
 
 
-def test_hanging_title_families_never_draw_a_sidebar_layout_and_the_others_still_do() -> None:
-    for family in FAMILIES:
-        layouts = {draw(n, family=family, have=HAVE).get("layout") for n in NAMES}
-        assert bool(layouts & {"sidebar-left", "sidebar-right"}) == (family not in HANG_FAMILIES), family
+def test_vary_never_draws_a_layout_over_every_family_and_500_seeds() -> None:
+    """The sidebar layouts break pdftotext's reading order (the reading-order gate): `layout` stays in AXES, silent."""
+    assert "layout" in AXES and "layout" not in OPTIONS
+    for family in (*FAMILIES, None):
+        for i in range(500):
+            for salt in ("", "s"):
+                assert "layout" not in draw(f"seed-{i}", salt, family=family, have=HAVE), (family, i)
+                assert "layout" not in draw(f"seed-{i}", salt, family=family, conservative=True, have=HAVE), (family, i)
 
 
 NO_OWN_LINE = {"heading-class", "bullet-ink"}   # carried by heading-face / bullet
@@ -141,22 +145,19 @@ def test_gutter_rail_gets_no_heading_axis_and_only_two_row_families_a_contact_la
         assert all("heading-case" not in p and "heading-place" not in p for p in picks)
 
 
-def test_conservative_exclusions_and_sidebar_skills_compatibility() -> None:
+def test_conservative_exclusions() -> None:
     for family in FAMILIES:
         for n in NAMES[:80]:
             c = draw(n, family=family, conservative=True, have=HAVE)
-            assert c.get("boundary") != "band" and c.get("layout") not in ("sidebar-left", "sidebar-right")
-            p = draw(n, family=family, have=HAVE)
-            if "layout" in p:
-                assert p["skills-form"] != "marked-grid", (family, n)
+            assert c.get("boundary") != "band"
     loud = [draw(n, family="swiss-grid", have=HAVE) for n in NAMES]
-    assert "band" in {p.get("boundary") for p in loud} and {"sidebar-left", "sidebar-right"} <= {p.get("layout") for p in loud}
+    assert "band" in {p.get("boundary") for p in loud}
 
 
 @pytest.mark.parametrize("family", [None, "swiss-grid", "gutter-rail"])
 def test_spread_every_value_appears_and_none_exceeds_twice_its_share(family: str | None) -> None:
     picks = [draw(f"Prenom{i} Nom{i * i % 997}", family=family, have=HAVE) for i in range(1200)]
-    for axis in ("accent-role", "languages-form", "contact-style", "date-place", "margins", "meta-style", "layout", "entry-order", "org-style", "bullet") + (
+    for axis in ("accent-role", "languages-form", "contact-style", "date-place", "margins", "meta-style", "entry-order", "org-style", "bullet") + (
             ("boundary",) if family != "gutter-rail" else ()):
         counts = Counter(p.get(axis, SILENT.get(axis)) for p in picks)
         assert set(counts) == set(OPTIONS[axis]), (family, axis, counts)   # silent values count as "absent"

@@ -601,6 +601,7 @@
 //   head:   the name block. `head-in: "above"` (DEFAULT) spans both columns above them; "side" puts it at the top of the
 //           sidebar column (single layout: always above).
 //   margins: recorded with `margins-axis` (the page margin itself is set by the caller with `page-margins`).
+// Text sidebars (the sidebar-* layouts) fail verify's reading-order gate: extractors re-sort the columns; vary no longer draws them.
 #let page-layouts = ("single", "sidebar-left", "sidebar-right")
 #let page-frame(layout: "single", side-width: 30%, gutter: 0.9cm, side: none, main: none, head: none,
                 head-in: "above", head-gap: 0pt, margins: "family") = {

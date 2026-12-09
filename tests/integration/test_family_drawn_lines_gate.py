@@ -31,28 +31,31 @@ PREAMBLE = ("boundary", "date-place")          # axes whose line goes right afte
 
 # Findings of the runs (gates NOT loosened): combinations that FAIL a mechanical gate. strict xfail: the day one is fixed
 # (or a gate changes) the test says so and the entry goes. Key: (family, case id).
-KNOWN: dict[tuple[str, str], tuple[str, ...]] = {}
+_MI = (
+    "reading-order gate: margin-index hangs its section titles in the margin; pdftotext's default mode reads a title AFTER",
+    "the first line of its section (Education after its credential, Expertise after its first group), as on the gallery page",
+)
+KNOWN: dict[tuple[str, str], tuple[str, ...]] = {
+    ("margin-index", "boundary=family"): _MI,
+    ("margin-index", "languages-form=table"): _MI,
+}
 
 
 def excluded(family: str, axis: str, value: str) -> bool:
-    """What the draw never yields (its own tables): no heading axis for NO_HEADING_AXES, no date gutter and no sidebar
-    layout for HANG_FAMILIES."""
+    """What the draw never yields (its own tables): no heading axis for NO_HEADING_AXES, no date gutter for HANG_FAMILIES."""
     return ((axis == "boundary" and family in NO_HEADING_AXES)
-            or (axis == "date-place" and value == "gutter" and family in HANG_FAMILIES)
-            or (axis == "layout" and value.startswith("sidebar-") and family in HANG_FAMILIES))
+            or (axis == "date-place" and value == "gutter" and family in HANG_FAMILIES))
 
 
 def test_the_draw_never_yields_the_combination_the_gates_reject() -> None:
     for family in FAMILIES:
-        for axis, value in (("boundary", "bar"), ("date-place", "gutter"), ("layout", "sidebar-left"),
-                            ("layout", "sidebar-right")):
+        for axis, value in (("boundary", "bar"), ("date-place", "gutter")):
             seen = {draw(f"cv-{i}", family=family).get(axis) for i in range(300)}
             assert (value in seen) != excluded(family, axis, value), (family, axis, value)
     assert not any("boundary" in draw(f"cv-{i}", family=f) for f in NO_HEADING_AXES for i in range(50))
 
 
-AXIS_CASES = ([("boundary", b) for b in BOUNDARIES] + [("date-place", "gutter"), ("layout", "sidebar-left"),
-              ("layout", "sidebar-right"), ("skills-form", "table"), ("languages-form", "table")])
+AXIS_CASES = ([("boundary", b) for b in BOUNDARIES] + [("date-place", "gutter"), ("skills-form", "table"), ("languages-form", "table")])
 DRAWABLE = [(f, a, v) for f in FAMILIES for a, v in AXIS_CASES if not excluded(f, a, v)]
 
 
@@ -104,13 +107,7 @@ def build(text: str, family: str, axis: str, value: str) -> tuple[str, str]:
             blocks[i] = swap_body(blocks[i], lines[axis])
         elif titles[i] != "Languages" and axis == "skills-form":
             blocks[i] = swap_body(blocks[i], lines[axis])
-    if axis != "layout":
-        return before.replace(IMPORT, IMPORT + GROUPS + PAIRS) + "".join(blocks), lines[axis]
-    side = "".join(blocks[i] for i in side_ix)
-    main = "".join(b for i, b in enumerate(blocks) if i not in side_ix)
-    # the header stays above, as `head` is the name block: page-frame lays out the sections only
-    doc = f"{before}#let head = none\n#let side = [\n{side}]\n#let main = [\n{main}]\n{lines['layout']}\n"
-    return doc, lines[axis]
+    return before.replace(IMPORT, IMPORT + GROUPS + PAIRS) + "".join(blocks), lines[axis]
 
 
 @pytest.mark.parametrize(("family", "axis", "value"), DRAWABLE, ids=[f"{a}={v}-{f}" for f, a, v in DRAWABLE])
