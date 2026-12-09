@@ -24,7 +24,7 @@
 // nothing else, so the content keeps the 15.5cm measure
 #let MW = 2.5cm
 #let MG = 12pt
-#set page(paper: "us-letter", margin: (left: 1.5cm + MW + MG, right: 1.5cm, top: 1.2cm, bottom: 1.2cm))
+#set page(paper: "us-letter", margin: (left: 1.5cm + 2.5cm + 12pt, right: 1.5cm, top: 1.2cm, bottom: 1.2cm))   // = 1.5cm + MW + MG
 #set page(..wd-page) if workday
 // PDF/UA-1 needs a document title: the person's name. Fill it once here; the header below reuses it.
 #let doc-name = "Firstname Lastname"
@@ -37,8 +37,8 @@
 // pdftotext: reading-order gate); a short accent rule in the left margin column, level with the title, marks each section.
 #let lib-section = section   // lib.typ: placement, case, rhythm, axes; this family keeps its device
 #let section(t, body, airy: false, boundary: auto, heading-case: "normal", heading-place: "above") = {
-  let above = if airy { 28pt } else { 22pt }
-  let title-st = it => text(size: 10.5pt, weight: "bold", fill: accent, it)
+  let above = if airy { 24pt } else { 19pt }
+  let title-st = it => text(size: 12.7pt, weight: "bold", fill: accent, it)
   if workday {
     // parse copy: title ABOVE the body, so the extraction order stays heading → body
     // (a margin column wraps the title and is read before the header contacts)

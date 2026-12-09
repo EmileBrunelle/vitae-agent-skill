@@ -37,7 +37,7 @@ from vitae.verify.marker_ink import check_marker_ink
 from vitae.verify.name_line import check_name_line
 from vitae.verify.pdf import bbox_pages
 from vitae.verify.placeholders import check_placeholders
-from vitae.verify.reading_order import check_reading_order, raw_text
+from vitae.verify.reading_order import layout_text, measure, raw_text, reading_order_defect
 from vitae.verify.registry import FnGate
 from vitae.verify.review_record import read_asked
 from vitae.verify.rhythm import check_rhythm
@@ -144,13 +144,22 @@ def _no_split(ctx: VerifyContext) -> list[Finding]:
 
 
 def _reading_order(ctx: VerifyContext) -> list[Finding]:
-    """Sections contiguous in pdftotext's default mode. Needs poppler's `-raw` as the reference order: the pypdf and
-    pdfium extractions follow the content stream already, so they cannot show the defect (a WARN says it is unchecked)."""
+    """Sections contiguous in pdftotext's default and `-layout` modes. Needs poppler's `-raw` as the reference order: the
+    other extractions follow the content stream already, so they cannot show the defect (a WARN says it did not run)."""
     titles = [s["text"] for s in ctx.secs or ()]
     if ctx.backend != "poppler":
-        return [(Level.WARN, "reading order not checked: needs poppler pdftotext (pypdf extracts in content-stream order and cannot show a re-sorted column)")]
-    msg = check_reading_order(raw_text(ctx.pdf), ctx.txt, titles)
-    return [] if msg is None else [(Level.FAIL, msg)]
+        return [(Level.WARN, f"reading order not checked: needs poppler pdftotext (the {ctx.backend} extraction follows the "
+                             "content stream and cannot show a re-sorted column)")]
+    raw = raw_text(ctx.pdf)
+    out: list[Finding] = []
+    for mode, text, layout in (("default", ctx.txt, False), ("-layout", layout_text(ctx.pdf), True)):
+        got = measure(raw, text, titles, layout)
+        if got.judged == 0 and len(titles) > 1:
+            return [(Level.WARN, f"reading order not checked: heading \"{got.unlocated[0]}\" not located as its own line in "
+                                 f"{mode} mode (and no other section could be judged)")]
+        if (msg := reading_order_defect(got, mode)) is not None:
+            out.append((Level.FAIL, msg))
+    return out
 
 
 def _native_headings(ctx: VerifyContext) -> list[Finding]:

@@ -2,54 +2,86 @@
 from __future__ import annotations
 
 import pytest
-from vitae.verify.reading_order import check_reading_order, measure
+from vitae.verify.reading_order import ReadingOrder, measure, reading_order_defect
 
 TITLES = ["Experience", "Skills", "Education"]
 RAW = ("Ada Lovelace\nEngineer\nExperience\nBuilt engines at Acme\nLed the analytical team\nSkills\nPython\nRust\nGo\n"
        "Education\nMaster of Arts, Oxford\n")
 
 
+def defect(raw: str, text: str, titles: list[str] = TITLES, layout: bool = False) -> str | None:
+    return reading_order_defect(measure(raw, text, titles, layout), "-layout" if layout else "default")
+
+
 def test_a_contiguous_extraction_has_no_defect() -> None:
-    assert check_reading_order(RAW, RAW, TITLES) is None
+    assert defect(RAW, RAW) is None
     got = measure(RAW, RAW, TITLES)
-    assert got is not None and got.moved == [] and got.swapped == []
+    assert got.moved == [] and got.swapped == [] and got.judged == 3 and got.unlocated == []
 
 
-def test_a_sidebar_re_sorted_into_the_experience_section_is_a_defect() -> None:
+def test_a_sidebar_re_sorted_into_the_experience_section_is_a_defect_quoted_as_extracted() -> None:
     default = ("Ada Lovelace\nEngineer\nExperience\nBuilt engines at Acme\nRust\nSkills\nPython\nGo\n"
-               "Led the analytical team\nEducation\nMaster of Arts, Oxford\n")
-    msg = check_reading_order(RAW, default, TITLES)
-    assert msg is not None and "reading order" in msg and "multi-column" in msg and "one column" in msg
+               "Led  the analytical team\nEducation\nMaster of Arts, Oxford\n")
+    msg = defect(RAW, default)
+    assert msg is not None and "reading order" in msg and "one column" in msg
+    assert "multi-column text layout (sidebar, side rail)" in msg and "heading hung beside its body" in msg
     got = measure(RAW, default, TITLES)
-    assert got is not None and ("Experience", "ledtheanalyticalteam") in got.moved and ("Skills", "rust") in got.moved
+    assert ("Experience", "Led the analytical team") in got.moved and ("Skills", "Rust") in got.moved
+    assert '"Led the analytical team" (Experience)' in msg   # the original line, not the squashed one
 
 
 def test_headings_out_of_order_are_a_defect_even_with_few_lines() -> None:
     default = "Ada Lovelace\nSkills\nExperience\nEducation\nPython\n"
-    got = measure(RAW, default, TITLES)
-    assert got is not None and got.swapped == ["Skills"]
-    assert check_reading_order(RAW, default, TITLES) is not None
+    assert measure(RAW, default, TITLES).swapped == ["Skills"]
+    assert defect(RAW, default) is not None
 
 
 def test_one_stray_line_is_not_a_defect() -> None:
     default = RAW.replace("Rust\nGo\nEducation\nMaster of Arts, Oxford\n", "Go\nEducation\nMaster of Arts, Oxford\nRust\n")
-    assert check_reading_order(RAW, default, TITLES) is None
+    assert defect(RAW, default) is None
 
 
 def test_header_lines_before_the_first_heading_are_not_a_section() -> None:
-    default = "Engineer\nAda Lovelace\n" + RAW.split("Engineer\n", 1)[1]
-    assert check_reading_order(RAW, default, TITLES) is None
+    assert defect(RAW, "Engineer\nAda Lovelace\n" + RAW.split("Engineer\n", 1)[1]) is None
 
 
-def test_a_numbered_or_split_heading_is_found_and_a_missing_one_is_not_judged() -> None:
+def test_a_numbered_or_split_heading_is_found() -> None:
     raw = RAW.replace("Experience", "1 Experience").replace("Skills", "[Field]\nSkills")
-    assert check_reading_order(raw, raw, TITLES) is None
-    assert measure(RAW, RAW, [*TITLES, "Languages"]) is None
-    assert measure(RAW, RAW, ["Experience"]) is None
+    assert defect(raw, raw) is None
+    assert measure(raw, raw, TITLES).judged == 3
+
+
+def test_a_heading_not_located_is_not_judged_and_none_located_is_reported() -> None:
+    got = measure(RAW, RAW, [*TITLES, "Languages"])
+    assert got.judged == 3 and got.unlocated == ["Languages"]
+    assert measure(RAW, RAW, ["Nothing", "Nowhere"]) == ReadingOrder([], [], 0, ["Nothing", "Nowhere"])
 
 
 @pytest.mark.parametrize("repeat", ["Python", "Go"])
 def test_a_line_repeated_in_the_document_is_not_distinctive(repeat: str) -> None:
     raw = RAW.replace("Led the analytical team", repeat)
     default = raw.replace("Python\nRust\nGo\n", "Rust\n").replace("Education", "Python\nGo\nEducation")
-    assert check_reading_order(raw, default, TITLES) is None
+    assert defect(raw, default) is None
+
+
+LAYOUT_OK = ("Ada Lovelace\n\nExperience\n  Built engines at Acme              20 19\n  Led the analytical team\n\n"
+             "Skills\n  Python Rust Go\n\nEducation\n  Master of Arts, Oxford\n")
+
+
+def test_a_single_column_layout_extraction_passes() -> None:
+    assert defect(RAW, LAYOUT_OK, layout=True) is None
+
+
+def test_a_left_sidebar_in_layout_mode_is_a_defect_by_its_headings_order() -> None:
+    raw = ("Ada\nSkills\nPython and Rust together\nExperience\nBuilt engines at Acme\nLed the analytical team\n"
+           "Education\nMaster of Arts, Oxford\n")
+    rows = ("Ada\nSkills                    Experience\nPython and Rust together     Built engines at Acme\n"
+            "Education                  Led the analytical team\nMaster of Arts, Oxford\n")
+    assert defect(raw, rows, ["Skills", "Experience", "Education"], layout=True) is not None
+
+
+def test_a_right_sidebar_in_layout_mode_fails() -> None:
+    raw = "Ada\nExperience\nBuilt engines at Acme\nLed the analytical team\nSkills\nPython and Rust together\nEducation\nMaster of Arts, Oxford\n"
+    rows = ("Ada\nExperience                 Skills\nBuilt engines at Acme       Python and Rust together\n"
+            "Led the analytical team\nEducation\nMaster of Arts, Oxford\n")
+    assert defect(raw, rows, ["Experience", "Skills", "Education"], layout=True) is not None

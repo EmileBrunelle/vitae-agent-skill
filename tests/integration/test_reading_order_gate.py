@@ -51,9 +51,11 @@ def test_a_text_sidebar_fails_with_the_defect_the_cause_and_the_fix(tmp_path: Pa
     body = (f"#grid(columns: (1fr, 90pt), column-gutter: 14pt, [{section('Experience', JOBS)}], "
             f"[{section('Skills', SIDE)}])\n" + section("Education", "Master of Arts, Oxford"))
     ctx = with_secs(build(tmp_path, HEAD + body), ["Experience", "Skills", "Education"])
-    ((lvl, msg),) = _reading_order(ctx)
-    assert lvl is Level.FAIL
-    assert "read outside their own section" in msg and "multi-column" in msg and "one column" in msg
+    res = _reading_order(ctx)
+    assert res and {lvl for lvl, _ in res} == {Level.FAIL}
+    msg = res[0][1]
+    assert "multi-column" in msg and "one column" in msg and ("outside their own section" in msg or "out of order" in msg)
+    assert any("-layout mode" in m for _, m in res)   # the layout extraction is read too
 
 
 def test_a_left_sidebar_beside_the_education_fails_too(tmp_path: Path) -> None:
@@ -61,10 +63,10 @@ def test_a_left_sidebar_beside_the_education_fails_too(tmp_path: Path) -> None:
     main = section("Experience", JOBS) + section("Education", JOBS.replace("Role", "Degree"))
     body = f"#grid(columns: (90pt, 1fr), column-gutter: 14pt, [{section('Skills', SIDE)}], [{main}])\n"
     ctx = with_secs(build(tmp_path, HEAD + body), ["Skills", "Experience", "Education"])
-    assert levels(ctx) == [Level.FAIL]
+    assert set(levels(ctx)) == {Level.FAIL}
 
 
 def test_without_poppler_the_gate_warns_that_it_did_not_run(tmp_path: Path) -> None:
     ctx = replace(with_secs(build(tmp_path, HEAD + section("Experience", JOBS) + section("Skills", SIDE)), ["Experience", "Skills"]), backend="pypdf")
     ((lvl, msg),) = _reading_order(ctx)
-    assert lvl is Level.WARN and "not checked" in msg
+    assert lvl is Level.WARN and "not checked" in msg and "pypdf" in msg

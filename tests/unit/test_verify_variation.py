@@ -236,7 +236,7 @@ def test_an_old_banner_with_a_sidebar_layout_is_one_warn_saying_it_is_no_longer_
     """vary no longer draws the sidebars (reading-order gate): a banner that still names one parses, and says so."""
     res = check_variation(_v3(layout=side), _meta(("layout", side), ("bullet", "dot")))
     (w,) = _warns(res)
-    assert side in w and "no longer offered" in w and "reading order" in w
+    assert side in w and "no longer offered" in w and "reading order" in w and "same seed" in w and "--salt" not in w
     assert _levels(res).count(Level.INFO) == 1                        # the VARIATION: line still prints
     assert _warns(check_variation(_v3(layout="single"), _meta(("layout", "single")))) == []
 

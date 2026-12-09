@@ -91,7 +91,7 @@ def check_variation(src: str, axis_values: list[object] | None = None) -> list[F
     out: list[Finding] = [(Level.INFO, "VARIATION: " + " ".join(f"{k}={v}" for k, v in picks.items()))]
     if picks.get("layout", "single").startswith("sidebar"):
         out.append((Level.WARN, f"variation: layout={picks['layout']} is no longer offered by vary: a text sidebar breaks the "
-                                "ATS reading order (reading-order gate); redraw with --salt and build a single column"))
+                                "ATS reading order (reading-order gate): re-run vary.py with the same seed and build a single column"))
     if axis_values is None:
         return out
     applied = applied_axes(axis_values)

@@ -76,5 +76,8 @@ def test_axes_compose_in_one_cv(tmp_path: Path) -> None:
     out = v.stdout + v.stderr
     fails = [ln for ln in out.splitlines() if ln.startswith("FAIL")]
     review = [ln for ln in fails if "step 7" in ln.lower() or "review" in ln.lower()]
-    other = [ln for ln in fails if ln not in review]
+    ro = [ln for ln in fails if ln.startswith("FAIL  reading order:")]
+    # a text sidebar is not offered any more: the reading-order gate must FAIL this CV (a free regression test of the gate)
+    assert ro, "the sidebar-left CV must FAIL the reading-order gate:\n" + out[-3000:]
+    other = [ln for ln in fails if ln not in review and ln not in ro]
     assert not other, "mechanical gate FAIL:\n" + "\n".join(other) + "\n--- output ---\n" + out[-3000:]

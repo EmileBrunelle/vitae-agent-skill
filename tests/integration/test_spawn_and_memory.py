@@ -139,7 +139,7 @@ _COMMON = {
     "typst compile": (2, 2),        # the PDF, and the PNG raster of the layout check: once per deliverable and format
     "typst eval": (1, 1),           # the lib's marks, the heads, the sections and the native headings in ONE eval (VerifyContext; a
                                     # selector naming `heading` cannot go through `typst query --field value`), once per gate run
-    "pdftotext": (2, 2),            # the reading text, and the content-stream order (-raw) the reading-order gate compares it with (not academic)
+    "pdftotext": (3, 3),            # the reading text, and the -raw and -layout extractions the reading-order gate compares it with (not academic)
     "pdftotext -bbox": (1, 1),      # the word boxes of one PDF, read once and shared by every gate (pdf.run_memo)
     "pdfinfo": (1, 1),              # the page count and the metadata read the same output
     "pdfdetach": (1, 1),

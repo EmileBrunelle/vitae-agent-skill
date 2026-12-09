@@ -3,7 +3,6 @@ page-skeleton options reach a CV built on a family. Per family, on its own resum
   - the default render is pixel-identical (md5 of every page, same machine and fonts) to the family's section as it was
     BEFORE the delegation, frozen in frozen_sections/<family>.typ (the frozen function is the reference: no stored image);
   - `boundary: "none"` + `heading-place: "hang"` through the family's section changes the render and emits both axes.
-margin-index's default render was changed on purpose (titles above their content): only the second check applies to it.
 """
 from __future__ import annotations
 
@@ -38,9 +37,6 @@ FAMILIES = (
 # the delegated definition: from its alias line up to the first blank line
 NEW_DEF = re.compile(r"^#let lib-section = section.*?\n(?=\n)", re.DOTALL | re.MULTILINE)
 WD = "#let section = wd-section(section)\n"
-# margin-index's section was redrawn on purpose (titles above their content, rule in the margin: reading-order gate), so
-# its pre-delegation render is no longer the reference
-REDRAWN = {"margin-index"}
 HANG = 'heading-place: "hang"'
 
 
@@ -64,8 +60,6 @@ def axes(src: Path) -> set[tuple[str, str]]:
 
 @pytest.mark.parametrize("family", FAMILIES)
 def test_family_section_delegates_and_defaults_render_exactly_as_before(tmp_path: Path, family: str) -> None:
-    if family in REDRAWN:
-        pytest.skip("margin-index was redrawn: titles above their content, a rule in the margin")
     source = (ROOT / "templates" / "families" / family / "resume.typ").read_text(encoding="utf-8")
     assert len(NEW_DEF.findall(source)) == 1, "the family's section must be the lib-section wrapper"
     frozen = (FROZEN / f"{family}.typ").read_text(encoding="utf-8")

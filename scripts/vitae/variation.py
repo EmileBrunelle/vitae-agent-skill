@@ -100,7 +100,8 @@ FAMILIES = ("avant-poster", "bold-display", "clause-index", "color-band", "edito
 # gutter-rail's rail wraps title and body and does not delegate to lib section(): no heading axis (boundary) for it.
 NO_HEADING_AXES = frozenset({"gutter-rail"})
 # Families whose page has a wide left index margin (margin-index: 2.5cm + 12pt of the page margin, section rules in it):
-# a date gutter would narrow the body twice (index margin + gutter), so `date-place` "gutter" is never drawn for them.
+# a date gutter would narrow the body twice (index margin + gutter), and a drawn `margins` would replace the margin the
+# rules stand in: neither `date-place` "gutter" nor `margins` is ever drawn for them.
 INDEX_MARGIN_FAMILIES = frozenset({"margin-index"})
 # The families whose header is lib's header-two-row, the only one that takes `contact-layout`.
 TWO_ROW_FAMILIES = frozenset({"clause-index", "editorial-serif", "keyline-corporate", "swiss-grid"})
@@ -211,7 +212,9 @@ def draw(seed: str, salt: str = "", family: str | None = None, conservative: boo
     picks["contact-style"] = take("contact-style", options("contact-style"))
     if family in TWO_ROW_FAMILIES:
         picks["contact-layout"] = take("contact-layout", options("contact-layout"))
-    picks["margins"] = take("margins", options("margins"))
+    margins = [o for o in options("margins") if family not in INDEX_MARGIN_FAMILIES]   # its own wide margin is the device
+    if margins:
+        picks["margins"] = take("margins", margins)
     places = [o for o in options("date-place") if o != "gutter" or family not in INDEX_MARGIN_FAMILIES]
     picks["date-place"] = take("date-place", places)
     out: dict[str, str] = {"v": str(VERSION), "seed": d.seed12}
