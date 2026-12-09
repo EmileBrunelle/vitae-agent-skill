@@ -477,7 +477,7 @@ def _check_cv(typ: str, target: PageTarget, *, facts: str | None = None, allow_p
     drawn, drawn_warns = drawn_fill(typ)
     for w in drawn_warns:
         print(w)
-    lead_warn = _leading_warn(typ, int(expected) if str(expected).isdigit() else 1)
+    lead_warn = _leading_warn(typ, int(expected) if expected.isdigit() else 1)
     if lead_warn:
         print(lead_warn)
     size_warn = _body_size_warn(typ)
@@ -682,4 +682,4 @@ def _check_cv(typ: str, target: PageTarget, *, facts: str | None = None, allow_p
         if size_warn:
             print(size_warn)
 
-    return int(fail), footer
+    return fail, footer

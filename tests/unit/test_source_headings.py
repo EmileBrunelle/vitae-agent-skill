@@ -1,5 +1,6 @@
 """verify.source: norm_heading (heading normalisation) and check_no_split work on headings in any script."""
 import pytest
+from _marks import revised
 from vitae.core.base import Mark
 from vitae.verify.source import boundary_headings, check_native_headings, check_no_split, norm_heading
 
@@ -279,7 +280,7 @@ def test_running_match_is_level_aware_in_both_directions_and_defaults_missing_le
     bare: Mark = {"text": "R", "kind": "heading", "page": 2, "y": 20.0}
     assert boundary_headings([_at("R", 1, 20.0), bare]) == []              # a missing level reads as level 1
     assert boundary_headings([bare, _at("R", 1, 20.0)]) == []
-    assert boundary_headings([bare, {**bare, "page": 3}]) == []
+    assert boundary_headings([bare, revised(bare, page=3)]) == []
     assert check_native_headings([{"text": "S", "page": 1, "y": 99.0}], [_at("R", 1, 20.0, 2), _at("R", 2, 20.0, 1)]) != []
     assert check_native_headings([{"text": "S", "page": 1, "y": 99.0}], [_at("R", 1, 20.0, 1), _at("R", 2, 20.0, 2)]) != []
 

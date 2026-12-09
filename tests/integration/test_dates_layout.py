@@ -129,10 +129,11 @@ def _measure(tmp: Path, head: str, cases: list[Case]) -> Verdict:
     assert ok and "converge" not in err, err
     marks, words = typst_query(str(src), ENTRY_MARKS), word_boxes(str(tmp / "t.pdf"), with_text=True)
     assert marks is not None and words is not None and len(words) == len(cases)
+    found: list[Mark] = marks   # the closure below does not keep the narrowing of the assert
     page = {c.name: i for i, c in enumerate(cases, 1)}
 
     def verdict(name: str) -> tuple[str, list[str], list[str], list[Mark]]:
-        pm = [m for m in marks if m.get("page") == page[name]]
+        pm = [m for m in found if m.get("page") == page[name]]
         warns: list[str] = []
         fails = check_date_adjacency("", "", marks=pm, warns=warns, words=words)
         return ("fail" if fails else "warn" if warns else "pass"), fails, warns, pm

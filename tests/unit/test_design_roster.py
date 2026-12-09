@@ -30,8 +30,7 @@ def test_no_display_face_is_shared_and_pools_are_well_formed():
     seen: dict[str, str] = {}
     for f, fp in FONTS.items():
         assert set(fp) - {"register", "mono"} == {"display", "body"}, f
-        for role in ("display", "body", "mono"):
-            pool = fp.get(role)
+        for role, pool in (("display", fp["display"]), ("body", fp["body"]), ("mono", fp.get("mono"))):
             assert pool is None or (3 <= len(pool) <= 5 and len({n for n, _ in pool}) == len(pool)), (f, role)
         for n, prov in fp["display"]:
             assert n not in seen and prov, ("display face shared", n, f, seen.get(n))

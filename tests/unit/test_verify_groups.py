@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from typing import ClassVar
 
 import pytest
+from _marks import revised
 from vitae.core.base import DetailRow, EntryRecord, GroupMeasure, HeadMark, Mark, Measure, SecMeasure, TextLine, WordBox
 from vitae.core.level import Level
 from vitae.verify import groups
@@ -755,7 +756,7 @@ class TestCheckDateAdjacency:
         assert msg.startswith("lengthen the org/descriptor line of")
 
     def test_date_read_in_the_middle_of_the_role_fails(self):
-        h: Mark = {**H, "text": "Senior Dev"}
+        h: Mark = revised(H, text="Senior Dev")
         words = [WB(10, 0, 40, 10, "Senior"), DATE, WB(45, 0, 70, 10, "Dev"), ACME]
         fails, _, _ = adj([h, D, O], words)
         (msg,) = fails
@@ -763,7 +764,7 @@ class TestCheckDateAdjacency:
 
     def test_word_of_another_column_read_after_an_inline_date_is_not_the_role(self):
         h: Mark = H                              # a wrapped role: first line at y 0..10, last line + inline date at y 20..30
-        d: Mark = {**D, "x": 40.0, "y": 20.0, "inline": True}
+        d: Mark = revised(D, x=40.0, y=20.0, inline=True)
         role_first = WB(10, 0, 30, 10, "Senior")
         side = WB(300, 0, 340, 10, "Side")       # a sidebar word on the role's first line, right of the date's end
         last = WB(10, 20, 30, 30, "Dev")
@@ -774,7 +775,7 @@ class TestCheckDateAdjacency:
         assert any("read in the middle of its role" in f for f in fails)
 
     def test_inline_date_at_the_start_of_a_wrapped_roles_second_line_catches_a_misorder(self):
-        d: Mark = {**D, "x": 10.0, "y": 20.0, "inline": True}
+        d: Mark = revised(D, x=10.0, y=20.0, inline=True)
         first, second, third = WB(10, 0, 40, 10, "Senior"), WB(45, 0, 70, 10, "Staff"), WB(75, 0, 100, 10, "Engineer")
         date = WB(10, 20, 40, 30, "2020")
         fails, _, _ = adj([H, d], [first, date, second, third])     # date read inside line 1, left of its later words
@@ -783,8 +784,8 @@ class TestCheckDateAdjacency:
         assert fails == []
 
     def test_full_width_line_above_an_inline_date_entry_does_not_bridge_into_the_sidebar(self):
-        d: Mark = {**D, "x": 10.0, "y": 20.0, "inline": True}
-        h: Mark = {**H, "y": 0.0}
+        d: Mark = revised(D, x=10.0, y=20.0, inline=True)
+        h: Mark = revised(H, y=0.0)
         role = WB(10, 0, 70, 10, "Senior Staff")
         date = WB(10, 20, 40, 30, "2020")
         sidebar = WB(250, 0, 290, 10, "Sidebar")
@@ -793,13 +794,13 @@ class TestCheckDateAdjacency:
         assert fails == []                                          # the sidebar word is another column, not the role
 
     def test_right_flushed_date_still_ignores_role_words_right_of_it(self):
-        h: Mark = {**H, "text": "Senior Dev"}
+        h: Mark = revised(H, text="Senior Dev")
         words = [WB(10, 0, 40, 10, "Senior"), WB(45, 0, 70, 10, "Dev"), DATE, WB(240, 0, 270, 10, "Side")]
         fails, _, _ = adj([h, D], words)
         assert fails == []                                          # words right of a right-flushed date are another column
 
     def test_date_read_after_the_next_entry_starts_fails(self):
-        h2: Mark = {**H, "text": "Ops", "y": 50.0}
+        h2: Mark = revised(H, text="Ops", y=50.0)
         words = [DEV, ACME, WB(10, 50, 30, 60, "Ops"), DATE]
         # no org mark so the org-order check cannot be the one that fires
         fails, _, _ = adj([H, D, h2], words)
@@ -819,18 +820,18 @@ class TestCheckDateAdjacency:
         assert stats["unmeasured"] == 1 and stats["measured"] == 0
 
     def test_date_on_another_page_fails(self):
-        d: Mark = {**D, "page": 2}
+        d: Mark = revised(D, page=2)
         fails, _, _ = adj([H, d, O], [DEV, DATE, ACME])
         assert "its date is set on page 2, its head on page 1" in fails[0]
 
     def test_head_page_beyond_the_pdf_is_only_a_note(self):
-        h: Mark = {**H, "page": 3}
-        d: Mark = {**D, "page": 3}
+        h: Mark = revised(H, page=3)
+        d: Mark = revised(D, page=3)
         fails, warns, _ = adj([h, d, O], [DEV, DATE, ACME])
         assert fails == [] and 'page 3 not in the PDF' in warns[0]
 
     def test_undated_entry_is_counted_and_never_fails(self):
-        undated: Mark = {**H, "dated": False}
+        undated: Mark = revised(H, dated=False)
         fails, warns, stats = adj([undated], [DEV])
         assert (fails, warns) == ([], [])
         assert stats == {"measured": 0, "undated": 1, "unmeasured": 0}
@@ -861,13 +862,13 @@ class TestCheckDateAdjacency:
 
     def test_org_line_twelve_points_from_its_marker_is_still_matched(self):
         # the org words are looked up within max(h, 6) + 10 pt of the marker's y
-        o: Mark = {**O, "x": 20.0, "y": 14.0, "h": 6.0}
+        o: Mark = revised(O, x=20.0, y=14.0, h=6.0)
         acme = WB(20, 21, 60, 31, "Acme")                      # centre 26: 12 pt below the marker
         fails, warns, stats = adj([H, D, o], [DEV, DATE, acme])
         assert (fails, warns) == ([], []) and stats["measured"] == 1
 
     def test_org_line_not_found_is_a_note_not_a_failure(self):
-        o: Mark = {**O, "x": 20.0}
+        o: Mark = revised(O, x=20.0)
         fails, warns, stats = adj([H, D, o], [DEV, DATE])
         assert fails == [] and any("employer line words not found" in w for w in warns)
         assert stats["measured"] == 1
@@ -880,13 +881,13 @@ class TestCheckDateAdjacency:
         assert warns == ["pdftotext unavailable (word positions needed)"]
 
     def test_inline_date_after_the_role_is_measured_on_the_head_line(self):
-        d: Mark = {**D, "x": 35.0, "inline": True, "w": 25.0}
+        d: Mark = revised(D, x=35.0, inline=True, w=25.0)
         words = [DEV, WB(35, 0, 60, 10, "2020"), ACME]
         fails, _warns, stats = adj([H, d, O], words)
         assert (fails, stats["measured"]) == ([], 1)
 
     def test_inline_date_read_after_the_org_line_fails_with_the_rebuild_advice(self):
-        d: Mark = {**D, "x": 35.0, "inline": True, "w": 25.0}
+        d: Mark = revised(D, x=35.0, inline=True, w=25.0)
         words = [DEV, ACME, WB(35, 0, 60, 10, "2020")]
         (msg,), _, _ = adj([H, d, O], words)
         assert msg.startswith("rebuild entry \"Dev\" with the family's unmodified job()")
@@ -903,7 +904,7 @@ class TestCheckDateAdjacency:
         assert "by at least 153pt" in msg
 
     def test_org_line_that_already_reaches_the_date_gets_the_rebuild_advice(self):
-        o: Mark = {**O, "w": 200.0}
+        o: Mark = revised(O, w=200.0)
         (msg,), _, _ = adj([H, D, o], [DEV, WB(10, 14, 230, 24, "Acme"), DATE])
         assert "already runs its org line under the date" in msg
 

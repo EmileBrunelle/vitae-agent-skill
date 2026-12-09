@@ -74,7 +74,7 @@ class Parser(argparse.ArgumentParser):
 
     def specs(self) -> tuple[ArgSpec, ...]:
         """Every argument but -h/--help (argparse's own), in registration order."""
-        group_of = {id(action): n for n, group in enumerate(self._mutually_exclusive_groups) for action in group._group_actions}
+        group_of = {id(action): n for n, group in enumerate(self._mutually_exclusive_groups) for action in group._group_actions}  # noqa: SLF001  argparse has no public API for the members of a mutually exclusive group
         out: list[ArgSpec] = []
         for action in self._actions:
             if action.dest == "help":

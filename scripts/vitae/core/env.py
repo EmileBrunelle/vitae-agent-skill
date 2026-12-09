@@ -410,7 +410,7 @@ class _CountDegraded(io.StringIO):
             if self._bol and part.startswith("DEGRADED"):
                 self.n += 1
             self._bol = part.endswith("\n")
-        return int(self.inner.write(text))
+        return self.inner.write(text)
 
     def flush(self) -> None:
         self.inner.flush()
