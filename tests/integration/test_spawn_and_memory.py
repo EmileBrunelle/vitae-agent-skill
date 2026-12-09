@@ -139,7 +139,7 @@ _COMMON = {
     "typst compile": (2, 2),        # the PDF, and the PNG raster of the layout check: once per deliverable and format
     "typst eval": (1, 1),           # the lib's marks, the heads, the sections and the native headings in ONE eval (VerifyContext; a
                                     # selector naming `heading` cannot go through `typst query --field value`), once per gate run
-    "pdftotext": (1, 1),            # the reading text, once
+    "pdftotext": (3, 3),            # the reading text, and the -raw and -layout extractions the reading-order gate compares it with (not academic)
     "pdftotext -bbox": (1, 1),      # the word boxes of one PDF, read once and shared by every gate (pdf.run_memo)
     "pdfinfo": (1, 1),              # the page count and the metadata read the same output
     "pdfdetach": (1, 1),
@@ -148,7 +148,7 @@ BUDGET = {
     "resume-1page": {**_COMMON, "pdftoppm": (1, 1)},           # one 300-ppi gray page, shared by the group-proximity and marker-ink gates (hidden-text page: pypdfium2)
     "resume-2page": {**_COMMON, "pdftoppm": (2, 2)},           # one 300-ppi gray page per page, shared by the group-proximity and marker-ink gates (hidden-text pages: pypdfium2)
     # verify_academic.run_gate: no lib/section queries (the TOML declares the structure); pdfinfo is read once (run_memo)
-    "academic": {**_COMMON, "typst eval": (0, 0), "pdfinfo": (1, 1), "pdftoppm": (0, 0)},
+    "academic": {**_COMMON, "pdftotext": (1, 1), "typst eval": (0, 0), "pdfinfo": (1, 1), "pdftoppm": (0, 0)},
 }
 # Peak of Python-side allocations in KiB, measured on the gate after a warm-up (stable on Python 3.11 and 3.15, with or
 # without pikepdf): 8362 KiB 1 page, 8580 KiB 2 pages, 8400 KiB academic. The peak is the transient ctypes bitmap of one

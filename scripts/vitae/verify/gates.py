@@ -37,6 +37,7 @@ from vitae.verify.marker_ink import check_marker_ink
 from vitae.verify.name_line import check_name_line
 from vitae.verify.pdf import bbox_pages
 from vitae.verify.placeholders import check_placeholders
+from vitae.verify.reading_order import layout_text, measure, raw_text, reading_order_defect
 from vitae.verify.registry import FnGate
 from vitae.verify.review_record import read_asked
 from vitae.verify.rhythm import check_rhythm
@@ -139,6 +140,25 @@ def _no_split(ctx: VerifyContext) -> list[Finding]:
         return [(Level.FAIL, NO_BOUNDARY_MSG)]   # a fact about the source, not the extraction: FAIL on every backend
     for is_fail, msg in check_no_split(ctx.src, ctx.txt.split("\f"), secs=ctx.secs, native=ctx.native):
         out.append(_bad(ctx, msg) if is_fail else (Level.OK, msg))
+    return out
+
+
+def _reading_order(ctx: VerifyContext) -> list[Finding]:
+    """Sections contiguous in pdftotext's default and `-layout` modes. Needs poppler's `-raw` as the reference order: the
+    other extractions follow the content stream already, so they cannot show the defect (a WARN says it did not run)."""
+    titles = [s["text"] for s in ctx.secs or ()]
+    if ctx.backend != "poppler":
+        return [(Level.WARN, f"reading order not checked: needs poppler pdftotext (the {ctx.backend} extraction follows the "
+                             "content stream and cannot show a re-sorted column)")]
+    raw = raw_text(ctx.pdf)
+    out: list[Finding] = []
+    for mode, text, layout in (("default", ctx.txt, False), ("-layout", layout_text(ctx.pdf), True)):
+        got = measure(raw, text, titles, layout)
+        if got.judged == 0 and len(titles) > 1:
+            return [(Level.WARN, f"reading order not checked: heading \"{got.unlocated[0]}\" not located as its own line in "
+                                 f"{mode} mode (and no other section could be judged)")]
+        if (msg := reading_order_defect(got, mode)) is not None:
+            out.append((Level.FAIL, msg))
     return out
 
 
@@ -275,6 +295,10 @@ def _cannot_query(ctx: VerifyContext) -> bool:
     return not ctx.can_query
 
 
+def _has_secs(ctx: VerifyContext) -> bool:
+    return bool(ctx.secs)
+
+
 def _has_facts(ctx: VerifyContext) -> bool:
     return bool(ctx.facts)
 
@@ -292,6 +316,7 @@ EXTRACTION_GATES: tuple[FnGate, ...] = (
     FnGate("letterspacing", _letterspaced),
     FnGate("orphaned-date", _orphaned_dates),
     FnGate("no-split", _no_split),
+    FnGate("reading-order", _reading_order, _has_secs),
     FnGate("native-headings", _native_headings),
     FnGate("facts-coverage", _facts_coverage, _has_facts),
     FnGate("summary-figures", _summary_figures, _has_summary),

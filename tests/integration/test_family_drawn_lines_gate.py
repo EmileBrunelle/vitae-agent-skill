@@ -1,11 +1,10 @@
 """The drawn lines as references/steps/4-draft.md documents them, for EVERY family the draw can produce: `lib_code`'s line
 of a pick is inserted right after the lib import of a real family resume.typ (preamble axes) or, for the body axes
-(skills-form, languages-form, layout), placed where the doc says (in place of the family's skills / languages block;
-`page-frame` around the sections). The file is compiled and run through verify's gates. No separation / proximity (or any
+(skills-form, languages-form), placed where the doc says (in place of the family's skills / languages block). The file is compiled and run through verify's gates. No separation / proximity (or any
 other mechanical FAIL but page count, fill and canyon, which are tuned after the pick) may come out of it.
-Matrix, per family: every `boundary` value (not for the families without heading axes), `date-place` gutter and `layout` sidebar-left / sidebar-right (not for
-hanging-title families), `skills-form` table, `languages-form` table; the
-exclusions are the draw's own tables (`NO_HEADING_AXES`, `HANG_FAMILIES`). The review-record FAIL (step 7) is not the subject."""
+Matrix, per family: every `boundary` value (not for the families without heading axes), `date-place` gutter and every `margins` value (neither for the
+index-margin family), `skills-form` table, `languages-form` table; the
+exclusions are the draw's own tables (`NO_HEADING_AXES`, `INDEX_MARGIN_FAMILIES`). The review-record FAIL (step 7) is not the subject."""
 from __future__ import annotations
 
 import re
@@ -15,7 +14,7 @@ from pathlib import Path
 
 import pytest
 from vitae.design.tables import FAMILIES as FAMILY_TABLE
-from vitae.variation import BOUNDARIES, FAMILIES, HANG_FAMILIES, NO_HEADING_AXES, draw
+from vitae.variation import BOUNDARIES, FAMILIES, INDEX_MARGIN_FAMILIES, MARGIN_DROP, MARGINS, NO_HEADING_AXES, draw
 from vitae.variation_snippets import lib_code
 
 IMPORT = '#import "../../lib.typ": *\n'
@@ -35,24 +34,32 @@ KNOWN: dict[tuple[str, str], tuple[str, ...]] = {}
 
 
 def excluded(family: str, axis: str, value: str) -> bool:
-    """What the draw never yields (its own tables): no heading axis for NO_HEADING_AXES, no date gutter and no sidebar
-    layout for HANG_FAMILIES."""
+    """What the draw never yields (its own tables): no heading axis for NO_HEADING_AXES, no date gutter for INDEX_MARGIN_FAMILIES (a wide left index margin)."""
     return ((axis == "boundary" and family in NO_HEADING_AXES)
-            or (axis == "date-place" and value == "gutter" and family in HANG_FAMILIES)
-            or (axis == "layout" and value.startswith("sidebar-") and family in HANG_FAMILIES))
+            or (axis == "date-place" and value == "gutter" and family in INDEX_MARGIN_FAMILIES)
+            or (axis == "margins" and (family in INDEX_MARGIN_FAMILIES or value in MARGIN_DROP.get(family, ()))))
 
 
 def test_the_draw_never_yields_the_combination_the_gates_reject() -> None:
     for family in FAMILIES:
-        for axis, value in (("boundary", "bar"), ("date-place", "gutter"), ("layout", "sidebar-left"),
-                            ("layout", "sidebar-right")):
+        for axis, value in (("boundary", "bar"), ("date-place", "gutter"), ("margins", "wide")):
             seen = {draw(f"cv-{i}", family=family).get(axis) for i in range(300)}
             assert (value in seen) != excluded(family, axis, value), (family, axis, value)
     assert not any("boundary" in draw(f"cv-{i}", family=f) for f in NO_HEADING_AXES for i in range(50))
 
 
-AXIS_CASES = ([("boundary", b) for b in BOUNDARIES] + [("date-place", "gutter"), ("layout", "sidebar-left"),
-              ("layout", "sidebar-right"), ("skills-form", "table"), ("languages-form", "table")])
+def test_every_margins_value_the_draw_emits_is_in_the_gated_matrix() -> None:
+    """The matrix below runs every (family, margins value) the draw does not exclude: so exactly the emitted ones."""
+    for family in FAMILIES:
+        seen = {draw(f"cv-{i}", family=family).get("margins") for i in range(600)} - {None, "family"}
+        matrix = {v for f, a, v in DRAWABLE if f == family and a == "margins"}
+        assert seen <= matrix, (family, seen - matrix)
+        if family not in INDEX_MARGIN_FAMILIES:
+            assert matrix <= seen | {"family"}, (family, matrix - seen)
+
+
+AXIS_CASES = ([("boundary", b) for b in BOUNDARIES] + [("date-place", "gutter"), ("skills-form", "table"), ("languages-form", "table")]
+              + [("margins", m) for m in MARGINS if m != "family"])
 DRAWABLE = [(f, a, v) for f in FAMILIES for a, v in AXIS_CASES if not excluded(f, a, v)]
 
 
@@ -95,6 +102,10 @@ def build(text: str, family: str, axis: str, value: str) -> tuple[str, str]:
     assert text.count(IMPORT) == 1
     if axis in PREAMBLE:
         return text.replace(IMPORT, IMPORT + lines[axis] + "\n"), lines[axis]
+    if axis == "margins":   # after the family's own `#set page(..)`, which would otherwise win
+        page = re.search(r"^#set page\(paper:.*\n", text, re.MULTILINE)
+        assert page is not None
+        return text[:page.end()] + lines[axis] + "\n" + text[page.end():], lines[axis]
     before, blocks = blocks_of(text)
     titles = [title_of(b) for b in blocks]
     side_ix = [i for i, t in enumerate(titles) if t in SKILLS_TITLES or t == "Languages"]
@@ -104,13 +115,7 @@ def build(text: str, family: str, axis: str, value: str) -> tuple[str, str]:
             blocks[i] = swap_body(blocks[i], lines[axis])
         elif titles[i] != "Languages" and axis == "skills-form":
             blocks[i] = swap_body(blocks[i], lines[axis])
-    if axis != "layout":
-        return before.replace(IMPORT, IMPORT + GROUPS + PAIRS) + "".join(blocks), lines[axis]
-    side = "".join(blocks[i] for i in side_ix)
-    main = "".join(b for i, b in enumerate(blocks) if i not in side_ix)
-    # the header stays above, as `head` is the name block: page-frame lays out the sections only
-    doc = f"{before}#let head = none\n#let side = [\n{side}]\n#let main = [\n{main}]\n{lines['layout']}\n"
-    return doc, lines[axis]
+    return before.replace(IMPORT, IMPORT + GROUPS + PAIRS) + "".join(blocks), lines[axis]
 
 
 @pytest.mark.parametrize(("family", "axis", "value"), DRAWABLE, ids=[f"{a}={v}-{f}" for f, a, v in DRAWABLE])

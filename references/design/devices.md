@@ -4,7 +4,7 @@ v4 draws no device borrowed from another family: every axis is one `lib.typ` cal
 
 **Precedence.** An axis set at document level (`set-accent-role`, `set-date-place`, `set-contact-style`, `set-meta-style`, `set-gutter-width`) wins over the styles a family wrapper passes (its explicit `date-st`, `stroke`, `title-st`, `org-st`, `note-st`), whether the call sits before or after the wrappers: these setters are state-backed (`set-boundary` too: the family wrappers pass `boundary: auto`). Put them before the first `section` / `entry`: state affects only later content. A `boundary:` passed to one `section(...)` call stays a per-section override. Drop a wrapper's explicit style only when it should not follow the pick.
 
-A value that is lib's default (`boundary` family, `meta-style` family, `contact-layout` line, `layout` single, `margins` family, `entry-order` role-first, `org-style` family, `bullet` family) is not drawn and not reported. `gutter-rail` gets no `boundary`. `margin-index` (titles hang in the margin) never draws `date-place` `gutter` (hang column plus gutter squeeze the body into overflow) nor `layout` `sidebar-*` (two rails, body about half width, overflow mid-section). `--conservative` removes `boundary` band, both sidebars, `org-style` caps and the condensed-display heading class. `contact-layout` is drawn only for families whose header is `header-two-row` (clause-index, editorial-serif, keyline-corporate, swiss-grid) and needs `contact` to be an array of `contact(..)` items.
+A value that is lib's default (`boundary` family, `meta-style` family, `contact-layout` line, `layout` single, `margins` family, `entry-order` role-first, `org-style` family, `bullet` family) is not drawn and not reported. `gutter-rail` gets no `boundary`. `margin-index` (a wide left index margin, section rules in it) never draws `date-place` `gutter` (index margin plus gutter squeeze the body into overflow). `--conservative` removes `boundary` band, `org-style` caps and the condensed-display heading class. `contact-layout` is drawn only for families whose header is `header-two-row` (clause-index, editorial-serif, keyline-corporate, swiss-grid) and needs `contact` to be an array of `contact(..)` items.
 
 ## accent-role
 
@@ -24,7 +24,7 @@ A value that is lib's default (`boundary` family, `meta-style` family, `contact-
 
 ## skills-form
 
-`#skills(groups, form: "<value>")`, `groups` = (label, items). `grid` (hanging labels), `run` (items only, dot-separated), `table` (one group per row, small bold label), `inline-label` (`Label: items`), `list` (one item per line), `marked-grid` (3 columns with the list marker; dropped in a sidebar layout).
+`#skills(groups, form: "<value>")`, `groups` = (label, items). `grid` (hanging labels), `run` (items only, dot-separated), `table` (one group per row, small bold label), `inline-label` (`Label: items`), `list` (one item per line), `marked-grid` (3 columns with the list marker).
 
 ## heading-face
 
@@ -40,7 +40,7 @@ A value that is lib's default (`boundary` family, `meta-style` family, `contact-
 
 ## layout
 
-`#page-frame(layout: "<value>", head: head, side: side, main: main)`: `single` (default, not drawn), `sidebar-left` or `sidebar-right`; `head` = name block, `side` = skills, languages, contact, `main` = experience, education (content). Reading order follows the layout. Passes `margins:` too when drawn.
+`#page-frame(layout: "<value>", head: head, side: side, main: main)`: `single` (the only value drawn, so never reported). The `sidebar-left` / `sidebar-right` values of `page-frame` are no longer offered: a text sidebar fails the reading-order gate (the extractors re-sort the columns into the experience section; `references/ats.md`). An old banner naming one gets a WARN from verify. `margins:` is passed through `page-frame` only when a layout was drawn, else `margins-axis`.
 
 ## margins
 

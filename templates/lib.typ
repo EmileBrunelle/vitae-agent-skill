@@ -482,6 +482,8 @@
 //   heading-case:  "normal" (DEFAULT) | "smallcaps" | "upper" (both tracked).
 //   heading-place: "above" (DEFAULT) | "hang": the title sits in a left column `hang-width` wide, level with the first line
 //                  of the body, which is to its right. Gap/rhythm handling is unchanged (`above`, `rhythm`, `airy`).
+//                  CAVEAT: pdftotext reads a hung title after the first line of its body, so a hung heading fails verify's
+//                  reading-order gate; the option stays for a document that accepts that, no shipped family uses it.
 //
 // `device` — the ONE extension point for a family's own boundary mark (keyline, kicker, slab, lozenge, clause number,
 // gutter rail...): a function `(title, accent, height) => content` that returns the whole heading, title included.
@@ -601,6 +603,7 @@
 //   head:   the name block. `head-in: "above"` (DEFAULT) spans both columns above them; "side" puts it at the top of the
 //           sidebar column (single layout: always above).
 //   margins: recorded with `margins-axis` (the page margin itself is set by the caller with `page-margins`).
+// Text sidebars (the sidebar-* layouts) fail verify's reading-order gate (default and -layout modes): extractors re-sort the columns; vary no longer draws them.
 #let page-layouts = ("single", "sidebar-left", "sidebar-right")
 #let page-frame(layout: "single", side-width: 30%, gutter: 0.9cm, side: none, main: none, head: none,
                 head-in: "above", head-gap: 0pt, margins: "family") = {

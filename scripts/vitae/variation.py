@@ -53,7 +53,9 @@ LANGUAGES_FORMS = ("inline", "lines", "table", "in-skills")
 SKILLS_FORMS = ("grid", "run", "table", "inline-label", "list", "marked-grid")
 CONTACT_STYLES = ("icons", "text")
 CONTACT_LAYOUTS = ("line", "stacked-right", "two-lines")
-LAYOUTS = ("single", "sidebar-left", "sidebar-right")
+# The sidebar layouts are no longer offered: a text sidebar interleaves into the experience section in pdftotext (the
+# reading-order gate). `layout` keeps its AXES slot (order is load-bearing) but is never drawn: always lib's default.
+LAYOUTS = ("single",)
 MARGINS = ("family", "narrow", "regular", "wide", "asym")
 DATE_PLACES = ("right", "inline", "above", "gutter")
 ENTRY_ORDERS = ("role-first", "org-first")
@@ -64,7 +66,7 @@ SILENT: dict[str, str] = {"boundary": "family", "meta-style": "family", "contact
                           "margins": "family", "entry-order": "role-first", "org-style": "family", "bullet": "family"}
 OPTIONS: dict[str, tuple[str, ...]] = {
     "accent-role": ACCENT_ROLES, "boundary": BOUNDARIES, "meta-style": META_STYLES, "languages-form": LANGUAGES_FORMS,
-    "skills-form": SKILLS_FORMS, "contact-style": CONTACT_STYLES, "contact-layout": CONTACT_LAYOUTS, "layout": LAYOUTS,
+    "skills-form": SKILLS_FORMS, "contact-style": CONTACT_STYLES, "contact-layout": CONTACT_LAYOUTS,
     "margins": MARGINS, "date-place": DATE_PLACES, "entry-order": ENTRY_ORDERS, "org-style": ORG_STYLES,
     "bullet": BULLETS, "bullet-ink": BULLET_INKS,
 }
@@ -81,7 +83,7 @@ BODY_CLASSES: tuple[FontClass, ...] = ("text-serif", "classic-serif", "humanist"
 
 # What the conservative-market flag forbids (the loud devices), per axis.
 CONSERVATIVE_DROP: dict[str, frozenset[str]] = {
-    "boundary": frozenset({"band"}), "layout": frozenset({"sidebar-left", "sidebar-right"}),
+    "boundary": frozenset({"band"}),
     "org-style": frozenset({"caps"}),
 }
 # ... and the heading classes it forbids (condensed display headings are loud).
@@ -91,18 +93,21 @@ HEADING_NEVER: frozenset[FontClass] = frozenset({"mono"})
 # A class is a candidate (body or heading) only with this many installed faces in its pool: a one-face class would take a
 # whole class share for that single face.
 MIN_CLASS_FACES = 2
-# The 3-column marked grid is too cramped in a sidebar column (table is one group per row: fine).
-SIDEBAR_SKILLS_DROP = frozenset({"marked-grid"})
 
 FAMILIES = ("avant-poster", "bold-display", "clause-index", "color-band", "editorial-serif", "engraved-card",
             "gutter-rail", "hard-edge", "humanist-quiet", "keyline-corporate", "margin-index", "mono-technical",
             "quiet-luxury", "swiss-grid")
 # gutter-rail's rail wraps title and body and does not delegate to lib section(): no heading axis (boundary) for it.
 NO_HEADING_AXES = frozenset({"gutter-rail"})
-# Families whose section titles hang in the left margin (heading-place "hang" by default): a date gutter or a sidebar
-# layout would narrow the body twice (hang column + gutter, or two rails), so neither `date-place` "gutter" nor `layout`
-# sidebar-* is ever drawn for them.
-HANG_FAMILIES = frozenset({"margin-index"})
+# Families whose page has a wide left index margin (margin-index: 2.5cm + 12pt of the page margin, section rules in it):
+# a date gutter would narrow the body twice (index margin + gutter), and a drawn `margins` would replace the margin the
+# rules stand in: neither `date-place` "gutter" nor `margins` is ever drawn for them.
+INDEX_MARGIN_FAMILIES = frozenset({"margin-index"})
+# `margins` values a family's page cannot take: the narrower measure wraps its one-row contact line onto two rows (the
+# contact-line gate; measured with the drawn-lines matrix). A draw never offers a value that breaks a gate.
+MARGIN_DROP: dict[str, frozenset[str]] = {
+    "hard-edge": frozenset({"wide", "asym"}), "gutter-rail": frozenset({"wide"}), "mono-technical": frozenset({"wide", "asym"}),
+}
 # The families whose header is lib's header-two-row, the only one that takes `contact-layout`.
 TWO_ROW_FAMILIES = frozenset({"clause-index", "editorial-serif", "keyline-corporate", "swiss-grid"})
 
@@ -207,17 +212,15 @@ def draw(seed: str, salt: str = "", family: str | None = None, conservative: boo
         picks["boundary"] = take("boundary", options("boundary"))
     picks["meta-style"] = take("meta-style", options("meta-style"))
     picks["languages-form"] = take("languages-form", options("languages-form"))
-    layouts = [o for o in options("layout") if o == "single" or family not in HANG_FAMILIES]
-    layout = take("layout", layouts)
-    skills = [o for o in options("skills-form") if layout == "single" or o not in SIDEBAR_SKILLS_DROP]
-    picks["skills-form"] = take("skills-form", skills)
+    picks["skills-form"] = take("skills-form", options("skills-form"))
     picks |= _faces(d, family, have) | _style(d)
     picks["contact-style"] = take("contact-style", options("contact-style"))
     if family in TWO_ROW_FAMILIES:
         picks["contact-layout"] = take("contact-layout", options("contact-layout"))
-    picks["layout"] = layout
-    picks["margins"] = take("margins", options("margins"))
-    places = [o for o in options("date-place") if o != "gutter" or family not in HANG_FAMILIES]
+    margins = [o for o in options("margins") if family not in INDEX_MARGIN_FAMILIES and o not in MARGIN_DROP.get(family or "", ())]
+    if margins:
+        picks["margins"] = take("margins", margins)
+    places = [o for o in options("date-place") if o != "gutter" or family not in INDEX_MARGIN_FAMILIES]
     picks["date-place"] = take("date-place", places)
     out: dict[str, str] = {"v": str(VERSION), "seed": d.seed12}
     for axis in AXES:
@@ -263,7 +266,7 @@ def build_parser() -> Parser:
     ap.add_argument("--seed", required=True, help="the candidate's full name")
     ap.add_argument("--salt", default="", help="changes every pick (a second look for the same name)")
     ap.add_argument("--family", help="the chosen family: its own heading and body classes are never drawn, gutter-rail gets no heading axis")
-    ap.add_argument("--conservative", action="store_true", help="regulated / traditional market: no band boundary, no sidebar, no caps employer line, no condensed heading")
+    ap.add_argument("--conservative", action="store_true", help="regulated / traditional market: no band boundary, no caps employer line, no condensed heading")
     ap.add_argument("--date", action="append", default=[], metavar="TEXT",
                     help="a date string of the CV (repeatable): sizes the date gutter so no word overflows it "
                          "(absent: a 12-character longest word is assumed)")

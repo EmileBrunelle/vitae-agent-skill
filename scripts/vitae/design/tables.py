@@ -249,20 +249,20 @@ FAMILIES: dict[str, Family] = {
         leading="0.540em", spacing="0.620em", above="23pt / 28pt airy, 5pt after"),
     "margin-index": Family(
         register="classic",
-        current="classic marginalia / book typography (titles hang in the margin)",
+        current="classic marginalia / book typography (a wide left index margin, section rules in it)",
         icons="no generic icon (marginalia bolts none on); platform marks in ink",
         accents=["#4a2f10", "#1f3a5f", "#5b2a5e"],
         markers=["—", "·"],
         labels=Labels(profile="Summary", skills="Expertise"),
-        header="name + italic role in the content column, contacts on one line "
-               "below (photo slot = the margin column)",
+        header="name + italic role, contacts on one line below, in the text column "
+               "(photo slot = the empty left index margin)",
         photo_ok=True, conservative_ok=True,
         # margin-index keeps its own body size: the marginalia grid was tuned
         # at 11pt, not 10.5pt.
-        page=Page(margin="x: 1.5cm, top: 1.2cm, bottom: 1.2cm", body="11pt",
+        page=Page(margin="left: 1.5cm + 2.5cm + 12pt, right: 1.5cm, top: 1.2cm, bottom: 1.2cm", body="11pt",
                   fill="94-96"),
         order=CHRONO, spec=False,
-        leading="0.800em", spacing="1.000em", above="30pt / 35pt airy, body 11pt"),
+        leading="0.800em", spacing="1.000em", above="22pt / 27pt airy, body 11pt"),
     "mono-technical": Family(
         register="modern",
         current="technical-documentation / spec-sheet aesthetic (mono headings, "
