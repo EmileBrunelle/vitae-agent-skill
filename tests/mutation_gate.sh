@@ -21,7 +21,7 @@
 #   MUTATION_GATE_MULT        mutmut timeout_multiplier per mutant            (default 5; mutmut's own is 15)
 #
 # Setup (once): python3.11 -m venv ~/.cache/vitae-mut311 &&
-#   ~/.cache/vitae-mut311/bin/pip install mutmut==3.8.1 pytest pytest-xdist hypothesis==6.170.28 pikepdf pypdfium2 typst
+#   ~/.cache/vitae-mut311/bin/pip install mutmut==3.8.1 pytest pytest-xdist hypothesis==6.170.34 pikepdf pypdfium2 typst
 # Why a 3.11 venv: mutmut deadlocks on the 3.15 fork. Why a copy: mutmut writes mutants/ and needs
 # src/vitae, the repo keeps scripts/vitae; the copy lives in a mktemp dir and is deleted on exit.
 # Why a wall-clock limit: mutmut's per-mutant timeout is a CPU-time limit (RLIMIT_CPU, SIGXCPU), so a
@@ -39,7 +39,7 @@ cd "$repo"
 
 mutmut_bin=$venv/bin/mutmut
 if [ ! -x "$mutmut_bin" ] || [ ! -x "$venv/bin/python" ]; then
-  echo "mutation_gate: venv $venv missing or without mutmut. Install: python3.11 -m venv $venv && $venv/bin/pip install mutmut==3.8.1 pytest pytest-xdist hypothesis==6.170.28 pikepdf pypdfium2 typst" >&2
+  echo "mutation_gate: venv $venv missing or without mutmut. Install: python3.11 -m venv $venv && $venv/bin/pip install mutmut==3.8.1 pytest pytest-xdist hypothesis==6.170.34 pikepdf pypdfium2 typst" >&2
   exit 2
 fi
 case $("$venv/bin/python" -c 'import sys; print("%d.%d" % sys.version_info[:2])') in
