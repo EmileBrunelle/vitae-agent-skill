@@ -342,8 +342,8 @@ class ColumnScan:
     from the CV's own <vitae-sec> marks; None when the CV carries no such marks (hand-built).
     `x_span`: the scanned column's x extent (pt, page frame). `title_xs`: the x (pt) of each title, parallel to `titles`, when
     the marks carry it. A title of another column (a sidebar title) must not be matched to a line of this one: with `title_xs`
-    a title whose x lies outside `x_span` is dropped; without it, a title whose nearest line has no word inside `x_span` is.
-    Both None: every title counts (the caller scans the column's own words only)."""
+    a title whose x lies outside `x_span` is dropped. Without `title_xs` every title counts: the lines come from the scanned
+    column's own words, so a test of the words inside `x_span` could never drop a title (its line has such words by construction)."""
     titles: Sequence[float] | None = None
     x_span: tuple[float, float] | None = None
     title_xs: Sequence[float] | None = None
@@ -433,9 +433,6 @@ def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band
             line = next((k for k in cands[bisect.bisect_left(cands, mark - MARKER_TITLE_TOL * tall):] if k >= mark - MARKER_TITLE_TOL * lhs[k]), None)
             if line is None or line - mark > MARKER_TITLE_BELOW * lhs[line]:
                 continue
-            if span is not None and column.title_xs is None and not any(
-                    span[0] <= (bx[0] + bx[2]) / 2 <= span[1] and abs(bx[1] * sc - line) <= lhs[line] // 2 for bx in boxes):
-                continue                                         # its line is not in this column
             real.add(line)
         if not any(m[4] in real for m in found):
             return []
@@ -447,14 +444,14 @@ def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band
                 and abs((n[3] - n[1]) - (m[3] - m[1])) <= max(1.0, MARKER_SIZE_TOL * (m[3] - m[1]))
                 and abs(n[0] - m[0]) <= max(2.0, 0.02 * w))
 
-    # A mark on every heading AND every entry is decoration: the twin check reads ALL marks; only the title lines count.
+    # A mark on every heading AND every entry is decoration: the twin check reads every mark from the first title on; only the title lines count.
     first = min(n[4] for n in found if real is None or n[4] in real)
     lead = first if column is not None and not any(k < first for k in tier) else None   # exempt only when no tier heading precedes it
     out: list[Band] = []
     for m in found:
         if real is not None and m[4] not in real:
             continue
-        like = [n for n in found if same(m, n)]
+        like = [n for n in found if same(m, n) and (real is None or n[4] >= first)]   # a mark above the first title (header icon) is no twin
         if any(n[4] not in tier and n[4] != lead for n in like):
             continue                   # the mark (or its twin) is below section level: list decoration
         marked = {n[4] for n in like if real is None or n[4] in real}

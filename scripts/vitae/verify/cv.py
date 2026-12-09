@@ -247,7 +247,7 @@ def check_all(directory: str, allow_placeholders: bool = False, rebuild: bool = 
 
 def _head_xs(heads: Sequence[Mark] | None, page: int) -> tuple[float, ...] | None:
     """The x (pt) of the placed head marks of one page (1-based): what the shared column model reads (verify/columns.py).
-    None when the marks are unknown (no `typst query`): the model then cuts at every gutter."""
+    None when the marks are unknown (no `typst query`): the model then cuts at the wide gutters only."""
     if heads is None:
         return None
     placed: list[HeadMark] = [h for h in heads if is_placed(h)]
