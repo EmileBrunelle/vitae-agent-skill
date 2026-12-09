@@ -57,6 +57,17 @@ def test_a_row_must_be_ink_over_ninety_eight_percent_of_the_range():
     assert _crosses_gutter(_raster((5, 10, 5, 10)), (10, 10), [(5, 5)], 255)  # a one-pixel range is still a range
 
 
+def test_the_threshold_is_exact_on_a_range_where_the_share_is_fractional():
+    # range 0-59 = 60 px: 0.98 * 60 = 58.8, so 59 ink px cross and 58 do not
+    def gapped(gaps: int) -> Image.Image:
+        im = _raster((0, 10, 59, 10))
+        for x in range(gaps):
+            im.putpixel((x * 20 + 5, 10), 255)
+        return im
+    assert _crosses_gutter(gapped(1), (10, 10), [(0, 59)], 255)
+    assert not _crosses_gutter(gapped(2), (10, 10), [(0, 59)], 255)
+
+
 def test_ink_is_more_than_rule_contrast_from_the_paper():
     assert not _crosses_gutter(_raster((0, 10, 99, 11), luma=235), (10, 11), [(0, 99)], 255)   # exactly 20: paper
     assert _crosses_gutter(_raster((0, 10, 99, 11), luma=234), (10, 11), [(0, 99)], 255)
