@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import statistics
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -260,7 +261,7 @@ def _section_rows(heads: list[HeadMark], secs: list[SecMark], pages: list[PageIn
     return rows, skipped
 
 
-def measure_groups(heads: list[Mark], secs: list[Mark], pages_words: list[list[Word]],
+def measure_groups(heads: Sequence[Mark], secs: Sequence[Mark], pages_words: list[list[Word]],
                    gap_fn: GapFn | None = None) -> tuple[list[Measure], int]:
     """Whole-group proximity. A group is an entry/skill row from its FIRST line
     (the role / label) through its LAST line (org line, bullets, wrapped lines
