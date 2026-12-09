@@ -72,7 +72,7 @@ OPTIONS: dict[str, tuple[str, ...]] = {
 # Accent hue bins (degrees, inclusive, mod 360): none in palette's brown band (10-35) nor within 12 degrees of the 40-70
 # veto (orange renders brown and ochre olive at the sober dial, so neither is a bin).
 HUE_BINS: dict[str, tuple[int, int]] = {
-    "red": (350, 369), "green": (100, 150), "teal": (162, 190),
+    "red": (350, 364), "green": (100, 150), "teal": (162, 190),
     "blue": (200, 225), "indigo": (232, 255), "violet": (262, 290), "plum": (298, 335),
 }
 

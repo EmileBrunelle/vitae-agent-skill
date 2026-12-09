@@ -227,7 +227,7 @@ def test_every_hue_bin_avoids_the_brown_band_and_the_veto_margin() -> None:
     for name, (lo, hi) in HUE_BINS.items():
         for deg in range(lo, hi + 1):
             h = deg % 360
-            assert not BROWN_HUE[0] <= h <= BROWN_HUE[1], (name, h)
+            assert not BROWN_HUE[0] - 5 <= h <= BROWN_HUE[1] + 5, (name, h)   # 5 degrees clear of the brown band
             assert not EXCLUDE_HUE[0] - 12 <= h <= EXCLUDE_HUE[1] + 12, (name, h)
     assert not {"orange", "ochre"} & set(HUE_BINS)
 

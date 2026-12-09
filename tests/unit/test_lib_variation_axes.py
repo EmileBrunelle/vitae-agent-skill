@@ -398,12 +398,15 @@ def test_set_org_style_variants_render_differently(tmp_path):
     assert len(set(pdfs.values())) == 3
 
 
-@pytest.mark.parametrize("note", ["2020", "2020 – 2021"])
-def test_entry_takes_a_non_text_note_as_before(tmp_path, note):
-    # a number is not text: `#entry("Developer", "Acme", "2020 – 2021", 2020)` compiled before org-style existed
-    body = '#entry("Developer", "Acme", "2020 – 2021", 2020)\n' if note == "2020" else '#entry("Developer", "Acme", "2020 – 2021", box(width: 1cm, height: 3pt, fill: red))\n'
-    assert "Acme" in _raw(tmp_path, body)
-    assert "2020" in _raw(tmp_path, body) if note == "2020" else "Acme" in _raw(tmp_path, body)
+def test_entry_takes_a_number_note_as_before(tmp_path):
+    # `#entry("Developer", "Acme", "Jan 2023", 1999)` compiled before org-style existed
+    raw = _raw(tmp_path, '#entry("Developer", "Acme", "Jan 2023", 1999)\n')
+    assert "Acme" in raw and "1999" in raw
+
+
+def test_entry_takes_a_non_text_content_note(tmp_path):
+    raw = _raw(tmp_path, '#entry("Developer", "Acme", "Jan 2023", box(width: 1cm, height: 3pt, fill: red))\n')
+    assert "Developer" in raw and "Acme" in raw
 
 
 @pytest.mark.parametrize("call", [

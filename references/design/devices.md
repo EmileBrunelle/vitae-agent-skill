@@ -56,7 +56,7 @@ A value that is lib's default (`boundary` family, `meta-style` family, `contact-
 
 ## accent-hue
 
-`gen_palette.py --family <family> --seed "<candidate full name>" --hue <degrees> --audacity <as pick_design.py> --typst`: hue A of the palette. Banner value `<bin>:<degrees>`; bins `red` (350 to 9), `green` (100 to 150), `teal` (162 to 190), `blue` (200 to 225), `indigo` (232 to 255), `violet` (262 to 290), `plum` (298 to 335); the muddy 40 to 70 band is never drawn. Saturation and lightness stay drawn within the dial. No metadata.
+`gen_palette.py --family <family> --seed "<candidate full name>" --hue <degrees> --audacity <as pick_design.py> --typst`: hue A of the palette. Banner value `<bin>:<degrees>`; bins `red` (350 to 4), `green` (100 to 150), `teal` (162 to 190), `blue` (200 to 225), `indigo` (232 to 255), `violet` (262 to 290), `plum` (298 to 335); the muddy 40 to 70 band is never drawn. Saturation and lightness stay drawn within the dial. No metadata.
 
 ## entry-order
 
@@ -76,4 +76,4 @@ Ink of the `bullet` marker: `accent`, `text` or `muted`. Drawn only when `bullet
 
 ## heading-class
 
-Typographic class of `heading-face`, drawn first among the classes with an installed face: `geometric`, `grotesque`, `humanist`, `condensed-display`, `text-serif`, `classic-serif`, `mono`, never `mono` (the register of mono-technical and hard-edge), minus the class of the family's own display face and the class of the body face (the family's own, or `body-face` when drawn). A builder who keeps the family's heading class is the collision this axis removes. `--conservative` also drops `condensed-display`. A class (body or heading) is a candidate only with at least 2 installed faces in its pool. Informational: no line of its own.
+Typographic class of `heading-face`, drawn first among the classes with an installed face: `geometric`, `grotesque`, `humanist`, `condensed-display`, `text-serif`, `classic-serif` (never `mono`, the register of mono-technical and hard-edge), minus the class of the family's own display face and the class of the body face (the family's own, or `body-face` when drawn). A builder who keeps the family's heading class is the collision this axis removes. `--conservative` also drops `condensed-display`. A class (body or heading) is a candidate only with at least 2 installed faces in its pool. Informational: no line of its own.
