@@ -269,6 +269,10 @@ def _column_union(path: str, boxes: Sequence[Box] | None, page_union: list[Band]
         return page_union
     x0, x1, mine = max(bodies, key=_words_extent)
     crossings = _crossings(cols, cuts, im.size[0])
+    # A narrow gutter inside the body (a label column) cuts the body's span, but a section title at the body's own left edge is
+    # no title of another column: only a WIDE gutter (a sidebar) keeps a title out, so a title may lie back to the previous one.
+    wide = [int((a + b) / 2 * sc) for a, b in column_gutters(boxes, None)]
+    reach = max((m for m in wide if m <= x0), default=0)
     col = Image.new("L", im.size, paper)
     col.paste(im.crop((x0, 0, x1, im.size[1])), (x0, 0))
     with tempfile.TemporaryDirectory() as tmp:
@@ -284,7 +288,7 @@ def _column_union(path: str, boxes: Sequence[Box] | None, page_union: list[Band]
         off = int(scan[0] * 0.02)       # the bands are in the crop's frame (see _boundary_union)
         out = [b for b in _boundary_union(png, mine, scan, med,
                                           BoundaryScan(column=True, first_page=facts.first_page, titles=facts.title_ys,
-                                                       title_xs=facts.title_xs, x_span=(x0 / sc, x1 / sc)))
+                                                       title_xs=facts.title_xs, x_span=(reach / sc, x1 / sc)))
                if not _crosses_gutter(im, (b[0] + off, b[1] + off), crossings, paper)]
     return out if len(out) > len(page_union) else page_union
 

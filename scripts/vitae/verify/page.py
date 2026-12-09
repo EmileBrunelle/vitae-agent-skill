@@ -447,14 +447,14 @@ def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band
                 and abs((n[3] - n[1]) - (m[3] - m[1])) <= max(1.0, MARKER_SIZE_TOL * (m[3] - m[1]))
                 and abs(n[0] - m[0]) <= max(2.0, 0.02 * w))
 
-    # A mark on every heading AND every entry is decoration: the twin check reads ALL marks; only the title lines count.
+    # A mark on every heading AND every entry is decoration: the twin check reads every mark from the first title on; only the title lines count.
     first = min(n[4] for n in found if real is None or n[4] in real)
     lead = first if column is not None and not any(k < first for k in tier) else None   # exempt only when no tier heading precedes it
     out: list[Band] = []
     for m in found:
         if real is not None and m[4] not in real:
             continue
-        like = [n for n in found if same(m, n)]
+        like = [n for n in found if same(m, n) and (real is None or n[4] >= first)]   # a mark above the first title (header icon) is no twin
         if any(n[4] not in tier and n[4] != lead for n in like):
             continue                   # the mark (or its twin) is below section level: list decoration
         marked = {n[4] for n in like if real is None or n[4] in real}
