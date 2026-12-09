@@ -353,3 +353,82 @@ def test_list_marker_rejects_unknown_kinds(tmp_path):
 
 def test_drawn_marker_used_as_an_inline_separator_reports_no_axis(tmp_path):
     assert _axes(tmp_path, '#drawn-marker("dot", black) text\n') == []
+
+
+# --- entry: empty note, set-entry-order, set-org-style, set-bullet -------------------------------------------------------
+@pytest.mark.parametrize("note", ['""', '" "', "[ ]"])
+def test_entry_with_a_blank_note_emits_no_dangling_separator(tmp_path, note):
+    txt = _raw(tmp_path, f'#entry("Developer", "Acme", "2020", {note})\n')
+    assert txt.split("\n")[1].strip() == "Acme", "the org line is the org alone (the role line's date dash is unrelated)"
+
+
+def test_entry_with_a_note_still_emits_the_separator(tmp_path):
+    assert "Acme — Montreal" in _raw(tmp_path, '#entry("Developer", "Acme", "2020", "Montreal")\n').replace("\n", " ")
+
+
+E = '#entry("Developer", "Acme", "Jan 2023", "Montreal"%s)\n'
+
+
+def test_set_entry_order_is_the_default_and_an_explicit_argument_wins(tmp_path):
+    w = _words(tmp_path, '#set-entry-order("org-first")\n' + E % "")
+    assert w["Acme"][1] < w["Developer"][1], "org line first"
+    w = _words(tmp_path, '#set-entry-order("org-first")\n' + E % ', entry-order: "role-first"')
+    assert w["Acme"][1] > w["Developer"][1]
+    assert _axes(tmp_path, '#set-entry-order("org-first")\n' + E % "") == [
+        ("accent-role", "family"), ("date-place", "right"), ("entry-order", "org-first"), ("meta-style", "family"),
+    ] or ("entry-order", "org-first") in _axes(tmp_path, '#set-entry-order("org-first")\n' + E % "")
+
+
+def test_no_setter_means_no_new_axis_metadata(tmp_path):
+    names = {a for a, _ in _axes(tmp_path, E % "")}
+    assert not names & {"org-style", "entry-order", "bullet"}
+
+
+@pytest.mark.parametrize("style", ["family", "italic", "caps"])
+def test_set_org_style_applies_reports_and_keeps_letters(tmp_path, style):
+    body = f'#set-org-style("{style}")\n' + E % ""
+    assert ("org-style", style) in _axes(tmp_path, body) or style == "family"  # _axes hides the "family" value
+    txt = _raw(tmp_path, body).replace("\n", " ")
+    assert ("ACME" if style == "caps" else "Acme") in txt, "the employer is still real letters"
+    assert "Developer" in txt
+
+
+def test_set_org_style_variants_render_differently(tmp_path):
+    pdfs = {s: _normalised(tmp_path, f'#set-org-style("{s}")\n' + E % "") for s in ("family", "italic", "caps")}
+    assert len(set(pdfs.values())) == 3
+
+
+def test_entry_takes_a_number_note_as_before(tmp_path):
+    # `#entry("Developer", "Acme", "Jan 2023", 1999)` compiled before org-style existed
+    raw = _raw(tmp_path, '#entry("Developer", "Acme", "Jan 2023", 1999)\n')
+    assert "Acme" in raw and "1999" in raw
+
+
+def test_entry_takes_a_non_text_content_note(tmp_path):
+    raw = _raw(tmp_path, '#entry("Developer", "Acme", "Jan 2023", box(width: 1cm, height: 3pt, fill: red))\n')
+    assert "Developer" in raw and "Acme" in raw
+
+
+@pytest.mark.parametrize("call", [
+    '#set-org-style("bold")', '#set-org-style("smallcaps")', '#set-entry-order("middle")', '#show: set-bullet.with("star")',
+    '#show: set-bullet.with("dot", ink: "red")',
+])
+def test_invalid_values_panic_with_a_message(tmp_path, call):
+    with pytest.raises(RuntimeError, match=r"must be|kind must|ink must"):
+        _compile(tmp_path, call + "\n- X\n")
+
+
+@pytest.mark.parametrize("ink", ["accent", "text", "muted"])
+def test_set_bullet_overrides_the_family_marker_and_reports_the_axis(tmp_path, ink):
+    fam = '#set list(marker: list-marker("dot", black), indent: 0pt)\n'
+    body = fam + f'#show: set-bullet.with("square", ink: "{ink}", accent: red)\n- ITEM0\n- ITEM1\n'
+    assert _axes(tmp_path, body) == [("bullet", "square"), ("bullet-ink", ink)]
+    assert _normalised(tmp_path, body) != _normalised(tmp_path, fam + "- ITEM0\n- ITEM1\n")
+    assert _raw(tmp_path, body).split() == ["ITEM0", "ITEM1"]
+
+
+def test_set_bullet_ink_changes_the_colour(tmp_path):
+    def pdf(ink: str) -> bytes:
+        return _normalised(tmp_path, f'#show: set-bullet.with("square", ink: "{ink}", accent: red)\n- X\n')
+
+    assert len({pdf("accent"), pdf("text"), pdf("muted")}) == 3

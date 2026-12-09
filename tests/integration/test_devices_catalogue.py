@@ -1,4 +1,4 @@
-"""references/design/devices.md: one `## <axis>` section per vary v3 axis, naming every value `vary` can draw and the
+"""references/design/devices.md: one `## <axis>` section per vary v4 axis, naming every value `vary` can draw and the
 lib call `lib_code` emits for it (the compiled Typst of each pick is covered by tests/unit/test_variation.py)."""
 from __future__ import annotations
 
@@ -37,7 +37,11 @@ def test_the_documented_call_is_the_emitted_one(axis: str) -> None:
     """The call's head (up to the first quoted value) is the one `lib_code` emits."""
     sample = {"accent-role": "decor", "boundary": "bar", "meta-style": "muted", "languages-form": "lines",
               "skills-form": "run", "heading-face": "Fraunces", "contact-style": "text", "contact-layout": "two-lines",
-              "layout": "sidebar-left", "margins": "wide", "date-place": "inline"}[axis]
+              "layout": "sidebar-left", "margins": "wide", "date-place": "inline", "body-face": "Open Sans",
+              "entry-order": "org-first", "org-style": "italic", "bullet": "dash"}.get(axis)
+    if sample is None:   # accent-hue (a palette flag), bullet-ink (part of the bullet line), heading-class: no Typst of their own
+        pytest.skip(f"{axis} has no lib_code line")
     emitted = lib_code({axis: sample})[axis]
-    head = re.sub(r'"[^"]*"', '"<value>"', emitted, count=1).split("<value>")[0] if axis != "heading-face" else "#let dispf = ("
+    faces = {"heading-face": "#let dispf = (", "body-face": "#let bodyf = ("}
+    head = faces.get(axis) or re.sub(r'"[^"]*"', '"<value>"', emitted, count=1).split("<value>")[0]
     assert head in section(axis), (axis, head)

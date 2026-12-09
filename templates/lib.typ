@@ -112,6 +112,25 @@
   assert(value in section-boundaries, message: "boundary is one of " + section-boundaries.join(", "))
   boundary-state.update(value)
 }
+// entry-order — document-level default of `entry(entry-order:)`: "role-first" (DEFAULT) or "org-first". An explicit
+// `entry(entry-order:)` still wins. Reported as the `entry-order` axis once set (the entry reports it when not role-first).
+#let entry-orders = ("role-first", "org-first")
+#let entry-order-state = state("entry-order", "role-first")
+#let set-entry-order(value) = {
+  assert(value in entry-orders, message: "entry-order must be \"role-first\" or \"org-first\"")
+  entry-order-state.update(value)
+  note-axis("entry-order", value)
+}
+// org-style — how the employer line of `entry` looks: "family" (DEFAULT: the family's own org-st), "italic"
+// or "caps" (`upper` with light tracking). The style wraps the family's org-st, so its weight and size
+// stay; the text is still real letters for extraction. Recorded as the `org-style` axis.
+#let org-styles = ("family", "italic", "caps")
+#let org-style-state = state("org-style", "family")
+#let set-org-style(value) = {
+  assert(value in org-styles, message: "org-style must be \"family\", \"italic\" or \"caps\"")
+  org-style-state.update(value)
+  note-axis("org-style", value)
+}
 #let gutter-width-state = state("gutter-width", 2.6cm)
 #let set-gutter-width(value) = {
   assert(type(value) in (length, relative, ratio), message: "set-gutter-width: the width is a length, a relative or a ratio (2.6cm, 18 %)")
@@ -685,10 +704,11 @@
            // meta-style: how the org/note line looks when the caller passes no org-st / note-st: "family" (DEFAULT: the
            // lib's own), "muted" (grey), "italic" (body colour, italic) or "plain" (body colour, roman).
            // body: content set after the lines (in the right column with "gutter"); none = the caller sets it after.
-           entry-order: "role-first", meta-style: auto, gutter-width: auto, body: none) = context {
+           entry-order: auto, meta-style: auto, gutter-width: auto, body: none) = context {
   assert(date-place == auto or date-place in ("right", "inline", "above", "gutter"),
     message: "entry: date-place must be auto, \"right\", \"inline\", \"above\" or \"gutter\"")
-  assert(entry-order in ("role-first", "org-first"), message: "entry: entry-order must be \"role-first\" or \"org-first\"")
+  assert(entry-order == auto or entry-order in entry-orders, message: "entry: entry-order must be auto, \"role-first\" or \"org-first\"")
+  let entry-order = if entry-order == auto { entry-order-state.get() } else { entry-order }
   assert(meta-style == auto or meta-style in meta-styles,
     message: "entry: meta-style must be \"family\", \"muted\", \"italic\" or \"plain\"")
   // auto: the document state (`set-meta-style`), which then also recolours / restyles the family's org-st / note-st
@@ -708,6 +728,11 @@
     else if meta-style == "italic" { it => st(text(style: "italic", it)) } else { it => st(text(style: "normal", it)) }
   let org-st = if org-st != auto { meta-wrap(org-st) } else if meta-style == "family" { it => text(weight: "semibold", it) } else { meta("semibold") }
   let note-st = if note-st != auto { meta-wrap(note-st) } else if meta-style == "family" { it => it } else { meta("regular") }
+  let org-st = {
+    let os = org-style-state.get()
+    if os == "family" { org-st } else if os == "italic" { it => org-st(text(style: "italic", it)) }
+    else { it => org-st(text(tracking: 0.04em, upper(it))) }
+  }
   // `rhythm` (the family's `#let rhythm`) stretches the inter-block gaps of the entry (`above`,
   // `below`); `gap` and `lift` are font clearances inside it and stay as given.
   let below = below * rhythm
@@ -731,8 +756,9 @@
   // item gap above its leading.
   let ab = entry-above(above, clr, gap, lift)
   let dated = has-text(dates)
+  let note = if type(note) in (str, content) or note == none { note } else [#note]   // an int / length note is content, as before
   let date-inline = date-inline or date-place == "inline"
-  let line = [#org-st(org)#if note != none [#note-st([#sep#note])]]
+  let line = [#org-st(org)#if has-text(note) [#note-st([#sep#note])]]
   let has-line = has-text(org) or has-text(note)
   // DATE ANCHOR. pdftotext — and the ATS extractors that cluster lines the
   // same way — reads a right-flushed date in place only when a text line set
@@ -1289,6 +1315,21 @@
     } else { rect(width: iw, height: ih, fill: fill, stroke: none) }
   let m = box(width: w, height: 0pt, place(top + left, dx: (w - iw) / 2, dy: dy, shape))
   if tag { [#note-axis("bullet", kind)#bullet-marked(m)] } else { m }
+}
+// set-bullet — a show rule placed AFTER a family's own `#set list(marker: ..)`: `#show: set-bullet.with("square", ink: "accent")`.
+// `ink`: "accent" (`accent:` when given, else the accent role's accent, else the body colour), "text" or "muted" (grey).
+// The marker is a `list-marker`, so it reports the `bullet` axis; the family's list indent / spacing stay.
+#let bullet-inks = ("accent", "text", "muted")
+#let set-bullet(kind, ink: "accent", accent: none, bold: false, body) = {
+  assert(kind in ("dash", "emdash", "dot", "square", "mid", "circle", "bar"),
+    message: "set-bullet: kind must be dash, emdash, dot, square, mid, circle or bar")
+  assert(ink in bullet-inks, message: "set-bullet: ink must be \"accent\", \"text\" or \"muted\"")
+  set list(marker: context {
+    let c = if ink == "accent" { if accent != none { accent } else if accent-role-state.get().accent != none { accent-role-state.get().accent } else { text.fill } }
+      else if ink == "muted" { luma(110) } else { text.fill }
+    [#note-axis("bullet-ink", ink)#drawn-marker(kind, c, bold: bold, tag: true)]
+  })
+  body
 }
 // The list marker (kinds dash, emdash, dot, square, mid, circle, bar), also reported as the `bullet` variation axis: a drawn marker tagged <vitae-bullet>. Only `#set list(marker: list-marker(..))` uses it.
 #let list-marker(kind, fill, bold: false) = drawn-marker(kind, fill, bold: bold, tag: true)

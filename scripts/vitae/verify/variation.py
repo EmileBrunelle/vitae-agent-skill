@@ -1,9 +1,10 @@
 """The variation line: INFO or WARN, never FAIL (a single CV has no measurable defect).
 
 Reads the `// VARIATION:` banner `vary` writes (anywhere in the file) and, when lib.typ emitted `<vitae-axis>` metadata,
-compares EVERY banner axis lib.typ reports (CHECKED_DEFAULTS: the drawn axes but heading-face, plus bullet) with what the
-document applied; a mismatch is a WARN carrying the lib call that fixes it and the likely causes. `heading-face` has no
-metadata and verify has no per-document font record to compare it with: it is skipped. Metadata axes absent from the
+compares EVERY banner axis lib.typ reports (CHECKED_DEFAULTS) with what the document applied; a mismatch is a WARN
+carrying the lib call that fixes it and the likely causes. The face, class and hue axes (heading-face, heading-class,
+body-face, accent-hue) have no metadata, and this check sees the source only, never the PDF: they are skipped (the PDF
+font check is `check_font_fallback`). Metadata axes absent from the
 banner are not reported (manual lib options are legitimate), and an axis the banner omits is at lib's silent default.
 Family code (header, heading, hue, faces, date style of a v2 banner) is judged by review and the gallery gate, not here.
 The family (`// FAMILY:` banner) only picks the marker colour of the bullet fix snippet.
@@ -12,7 +13,6 @@ from __future__ import annotations
 
 from vitae.core.level import Finding, Level
 from vitae.core.narrow import is_object_dict
-from vitae.palette import DUOTONE
 from vitae.variation import parse_banner
 from vitae.variation_snippets import snippets
 from vitae.verify.pdf import banner_from_text
@@ -25,7 +25,7 @@ from vitae.verify.pdf import banner_from_text
 CHECKED_DEFAULTS: dict[str, str | None] = {
     "contact-style": "icons", "bullet": None, "boundary": "family", "meta-style": None, "contact-layout": "line",
     "layout": "single", "margins": "family", "accent-role": None, "skills-form": None, "languages-form": None,
-    "date-place": None,
+    "date-place": None, "entry-order": "role-first", "org-style": "family", "bullet-ink": None,
 }
 
 # Likely causes of a mismatch, per axis: where the banner's call goes (variation_snippets._WHERE says it in full).
@@ -58,10 +58,13 @@ def declares_boundary_none(values: list[object]) -> bool:
     return applied_axes(values).get("boundary") == {"none"}
 
 
-def _fix(axis: str, want: str, family: str | None = None) -> str:
-    if axis == "bullet":
-        hue = "accent2" if family in DUOTONE else "accent"   # a duotone family's markers belong to hue B
-        return f'#set list(marker: list-marker("{want}", {hue}))   // lib list-marker, in the family colour'
+def _fix(axis: str, want: str, family: str | None = None, picks: dict[str, str] | None = None) -> str:
+    if axis in ("bullet", "bullet-ink"):
+        # one line for both: the kind and the ink of the banner (a banner without an ink, v2/v3, is the accent)
+        banner_picks = picks or {}
+        kind = want if axis == "bullet" else banner_picks.get("bullet", "dot")
+        ink = want if axis == "bullet-ink" else banner_picks.get("bullet-ink", "accent")
+        return snippets({"v": "4", "seed": "", "bullet": kind, "bullet-ink": ink}, family)["bullet"]
     if axis == "contact-style":
         return f'#set-contact-style("{want}")   // once, after the imports, before the header'
     if axis == "languages-form" and want == "in-skills":
@@ -69,7 +72,7 @@ def _fix(axis: str, want: str, family: str | None = None) -> str:
         return ('languages(pairs, form: "in-skills", label: "Languages")   // lib.typ; one more group of the skills call: '
                 '#skills((..groups, <this>), form: ...)')
     # a verify user never passed `vary` flags: the gutter size is a default, not "no --date given"
-    return snippets({"v": "3", "seed": "", axis: want}, family,
+    return snippets({"v": "4", "seed": "", axis: want}, family,
                     no_dates_note=" (default size; widen it if a date wraps)")[axis]
 
 
@@ -82,8 +85,8 @@ def check_variation(src: str, axis_values: list[object] | None = None) -> list[F
     picks = parse_banner(src)
     if picks is None:
         return [(Level.INFO, "no VARIATION banner (run `vary` so different candidates do not share defaults)")]
-    if picks.get("v") not in ("2", "3"):
-        return [(Level.INFO, "VARIATION banner is v1: re-run vary.py (v3)")]
+    if picks.get("v") not in ("2", "3", "4"):
+        return [(Level.INFO, "VARIATION banner is v1: re-run vary.py (v4)")]
     family = banner_from_text(src)
     out: list[Finding] = [(Level.INFO, "VARIATION: " + " ".join(f"{k}={v}" for k, v in picks.items()))]
     if axis_values is None:
@@ -96,7 +99,7 @@ def check_variation(src: str, axis_values: list[object] | None = None) -> list[F
         if want is None:
             continue
         got = applied.get(axis)
-        fix, cause = _fix(axis, want, family), _cause(axis)
+        fix, cause = _fix(axis, want, family, picks), _cause(axis)
         if got is not None and len(got) > 1:
             out.append((Level.WARN, f"variation: mixed {axis} values ({', '.join(sorted(got))}); one value per CV, "
                         f"banner says {want}; apply: {fix}; likely cause: {cause}"))

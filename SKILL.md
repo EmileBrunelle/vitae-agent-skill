@@ -81,7 +81,7 @@ Each step below is a skeleton; its body lives in the linked file. Read that file
 - `verify_letter.py letter.typ EMPLOYER "EXACT JOB TITLE"`: the cover-letter gate.
 - `verify_guide.py guide.typ`: the companion-guide gate (no heading alone at the bottom of a page).
 - `pick_design.py --lang <iso> [--region <cc>] [--init FOLDER]`: draws the design family and parameters, and initialises the folder.
-- `vary.py --seed "<candidate name>" [--family <name>]`: per-candidate draw of the free design axes; prints the `// VARIATION:` banner to keep on line 2 of `cv.typ` (under the `// vitae` header) and the Typst that applies each pick.
+- `vary.py --seed "<candidate name>" [--family <name>]`: per-candidate draw of the free design axes (typographic classes of the heading and body faces, accent hue, entry order, employer style, bullet, and the lib.typ layout axes); prints the `// VARIATION:` banner to keep on line 2 of `cv.typ` (under the `// vitae` header) and the Typst that applies each pick.
 - `measure_fill.py page*.png`: page ink extent and gaps, to check fill by measurement.
 
 ## Known traps
