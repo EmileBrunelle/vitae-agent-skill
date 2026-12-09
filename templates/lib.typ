@@ -425,7 +425,7 @@
 // `summary: true` (a `section` argument, see wd-section) declares the section as the summary / profile: the mark
 // then carries `summary`, and verify.py WARNs a figure of it repeated in a bullet.
 #let sec-mark(t, summary: false) = context [#metadata((
-  text: head-plain(t), page: here().position().page, y: here().position().y.pt())
+  text: head-plain(t), page: here().position().page, x: here().position().x.pt(), y: here().position().y.pt())
   + if summary { (summary: true) } else { (:) }) <vitae-sec>]
 
 // Wrap a family's own `section` so workday mode drops the Profile/Summary and
