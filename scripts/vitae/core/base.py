@@ -46,7 +46,7 @@ class _MarkExtras(TypedDict, total=False):
 class Mark(_MarkExtras):
     """One value of lib.typ's invisible markers, read back by `typst query`
     (<vitae-head> / <vitae-part> / <vitae-sec>). Only `text` is on every one: a
-    section title has no x and no kind, and the fallback marks built from the
+    section title has no kind (lib.typ gives it x and y), and the fallback marks built from the
     source (and partial marks of an old lib) carry no position. The gates that
     measure positions work on HeadMark / SecMark, which they narrow to."""
     text: ReadOnly[str]

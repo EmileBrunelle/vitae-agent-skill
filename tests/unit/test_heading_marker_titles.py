@@ -1,5 +1,5 @@
 """heading_marker_bands in column mode with <vitae-sec> titles: the decoration twin check reads every mark (a square on each
-entry is no heading system), a sidebar title is no title of the body column, and the title-to-line reach is bounded."""
+entry is no heading system), a sidebar title (by its x) is no title of the body column, and the title-to-line reach is bounded."""
 import math
 import statistics
 from pathlib import Path
@@ -66,13 +66,6 @@ def test_sidebar_title_is_not_a_title_of_the_body_column(tmp_path: Path) -> None
     assert len(heading_marker_bands(png, boxes, white, med, column=ColumnScan(ys, body, body_x))) == 4
 
 
-def test_title_without_x_whose_nearest_line_has_no_word_in_the_column_is_dropped(tmp_path: Path) -> None:
-    png, boxes, white, med, tops = _raster(tmp_path, 4, entry_marks=False)
-    ys = [t / SC for t in tops]
-    elsewhere = ColumnScan(ys, (1200 / SC, 1260 / SC))     # the words of those lines are all outside this span
-    assert heading_marker_bands(png, boxes, white, med, column=elsewhere) == []
-    here = ColumnScan(ys, (150 / SC, 1100 / SC))
-    assert len(heading_marker_bands(png, boxes, white, med, column=here)) == 4
 
 
 def _bands_with_xs(tmp: Path, xs: list[float]) -> list[tuple[int, int]]:
@@ -97,21 +90,6 @@ def test_each_title_is_judged_by_its_own_x_and_only_its_own_heading_goes(tmp_pat
         assert _bands_with_xs(tmp_path, xs) == [b for i, b in enumerate(every) if i != k]
 
 
-def test_title_without_x_is_judged_by_the_words_of_its_own_line_inside_the_column(tmp_path: Path) -> None:
-    png, boxes, white, med, tops = _raster(tmp_path, 4, entry_marks=False)
-    ys = [t / SC for t in tops]
-    first_word = 150 + 44 / 2                                     # the words of a row are 44 px wide, from x = 150
-    inside = ColumnScan(ys, (first_word / SC, 1100 / SC))        # the first word's centre is on the edge: it counts
-    assert len(heading_marker_bands(png, boxes, white, med, column=inside)) == 4
-    outside = ColumnScan(ys, ((first_word + 1) / SC, 1100 / SC))
-    assert len(heading_marker_bands(png, boxes, white, med, column=outside)) == 4   # the other words of the line are inside
-    right = ColumnScan(ys, (150 / SC, (first_word - 1) / SC))
-    assert heading_marker_bands(png, boxes, white, med, column=right) == []         # no word centre left of the first one's
-    # only the heading rows lose their words inside the span: the rows around them still have some, and do not count
-    narrow = [b for b in boxes if not any(t - 4 <= b[1] * SC <= t + 4 for t in tops) or b[0] * SC < 151]
-    span = ColumnScan(ys, (180 / SC, 1100 / SC))                  # the first word (centre 172) is left of it
-    assert heading_marker_bands(png, narrow, white, med, column=span) == []
-    assert len(heading_marker_bands(png, boxes, white, med, column=span)) == 4
 
 
 def _at(px: float) -> float:
@@ -130,50 +108,26 @@ def _line_keys(boxes: list[Box], tops: list[int]) -> list[tuple[int, int]]:
     return [(int(b[1] * SC), int(b[3] * SC) - int(b[1] * SC)) for b in firsts]
 
 
+def test_without_title_xs_the_span_drops_no_title(tmp_path: Path) -> None:
+    """No x on the marks (an older lib): a span far from every word still keeps the titles. The lines come from the scanned
+    column's own words, so a test of the words inside the span could never drop one: the sidebar title is a known limit."""
+    png, boxes, white, med, tops = _raster(tmp_path, 4, entry_marks=False)
+    ys = [t / SC for t in tops]
+    assert len(heading_marker_bands(png, boxes, white, med, column=ColumnScan(ys, (1200 / SC, 1260 / SC)))) == 4
+
+
 def test_a_title_near_no_heading_does_not_stop_the_titles_after_it(tmp_path: Path) -> None:
     png, boxes, white, med, tops = _raster(tmp_path, 4, entry_marks=False)
     ys = [t / SC for t in tops]
     assert len(heading_marker_bands(png, boxes, white, med, column=ColumnScan([0.0, *ys]))) == 4
 
 
-def _lone_first_words(boxes: list[Box], tops: list[int], rows: range) -> list[Box]:
-    """`boxes` where the heading rows in `rows` keep their first word only (centre 172 px)."""
-    gone = [t for i, t in enumerate(tops) if i in rows]
-    return [b for b in boxes if not any(abs(b[1] * SC - t) < 2 for t in gone) or b[0] * SC < 151]
 
 
-def test_a_title_without_x_is_dropped_alone_when_its_line_has_no_word_in_the_column(tmp_path: Path) -> None:
-    png, boxes, white, med, tops = _raster(tmp_path, 4, entry_marks=False)
-    ys = [t / SC for t in tops]
-    every = heading_marker_bands(png, boxes, white, med, column=ColumnScan(ys, (180 / SC, 1100 / SC)))
-    assert len(every) == 4
-    narrow = _lone_first_words(boxes, tops, range(1, 2))          # the second heading's line has only its first word
-    got = heading_marker_bands(png, narrow, white, med, column=ColumnScan(ys, (180 / SC, 1100 / SC)))
-    assert got == [b for i, b in enumerate(every) if i != 1]
 
 
-def test_a_word_centre_on_either_edge_of_the_span_is_inside_it(tmp_path: Path) -> None:
-    png, boxes, white, med, tops = _raster(tmp_path, 4, entry_marks=False)
-    ys = [t / SC for t in tops]
-    lone = _lone_first_words(boxes, tops, range(4))
-    first = next(b for b in lone if b[0] * SC < 151)
-    centre = (first[0] + first[2]) / 2                           # the same words, the same arithmetic as the scan's
-    assert len(heading_marker_bands(png, lone, white, med, column=ColumnScan(ys, (centre, centre)))) == 4
-    for span in ((_at(centre * SC + 0.5), 1100 / SC), (0.0, _at(centre * SC - 0.5))):
-        assert heading_marker_bands(png, lone, white, med, column=ColumnScan(ys, span)) == []
 
 
-def test_a_word_on_a_neighbouring_row_is_not_a_word_of_the_titles_line(tmp_path: Path) -> None:
-    """The words of the line count when their tops lie within half a line height (9 px lines: 4, not 4.5) of its key."""
-    png, boxes, white, med, tops = _raster(tmp_path, 4, entry_marks=False, box_h=9)
-    ys = [t / SC for t in tops]
-    keys = _line_keys(boxes, tops)
-    assert {lh for _, lh in keys} == {9}
-    right = (1120 / SC, 1300 / SC)                              # right of every word of the rows: only a decoy is inside
-    for dy, counted in ((0, True), (3, True), (4, True), (4.5, False), (5, False), (-4, True), (-5, False)):
-        decoys = [(1130 / SC, _at(k + dy), 1174 / SC, _at(k + dy + 9)) for k, _ in keys]
-        got = heading_marker_bands(png, [*boxes, *decoys], white, med, column=ColumnScan(ys, right))
-        assert (len(got) == 4) is counted, dy
 
 
 # The mark of a section title is emitted BEFORE its block (above-spacing, rule, gap), so it sits ABOVE the heading words.

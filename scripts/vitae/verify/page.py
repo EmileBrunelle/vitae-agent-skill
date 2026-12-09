@@ -342,8 +342,8 @@ class ColumnScan:
     from the CV's own <vitae-sec> marks; None when the CV carries no such marks (hand-built).
     `x_span`: the scanned column's x extent (pt, page frame). `title_xs`: the x (pt) of each title, parallel to `titles`, when
     the marks carry it. A title of another column (a sidebar title) must not be matched to a line of this one: with `title_xs`
-    a title whose x lies outside `x_span` is dropped; without it, a title whose nearest line has no word inside `x_span` is.
-    Both None: every title counts (the caller scans the column's own words only)."""
+    a title whose x lies outside `x_span` is dropped. Without `title_xs` every title counts: the lines come from the scanned
+    column's own words, so a test of the words inside `x_span` could never drop a title (its line has such words by construction)."""
     titles: Sequence[float] | None = None
     x_span: tuple[float, float] | None = None
     title_xs: Sequence[float] | None = None
@@ -433,9 +433,6 @@ def heading_marker_bands(png: str, boxes: Sequence[Box] | None, white: list[Band
             line = next((k for k in cands[bisect.bisect_left(cands, mark - MARKER_TITLE_TOL * tall):] if k >= mark - MARKER_TITLE_TOL * lhs[k]), None)
             if line is None or line - mark > MARKER_TITLE_BELOW * lhs[line]:
                 continue
-            if span is not None and column.title_xs is None and not any(
-                    span[0] <= (bx[0] + bx[2]) / 2 <= span[1] and abs(bx[1] * sc - line) <= lhs[line] // 2 for bx in boxes):
-                continue                                         # its line is not in this column
             real.add(line)
         if not any(m[4] in real for m in found):
             return []

@@ -47,7 +47,7 @@ def column_of(starts: list[float], x: float) -> float | None:
 
 @dataclass(frozen=True, slots=True)
 class KMark:
-    """A head or section mark tagged with its kind: "h" head / "s" section (a section has no x)."""
+    """A head or section mark tagged with its kind: "h" head / "s" section (a section mark carries its x, as lib.typ emits it; an old lib's has none)."""
     k: Literal["h", "s"]
     text: str
     page: int
@@ -75,7 +75,7 @@ class _HeadSpot:
 
 
 def _dx(m: KMark, h: HeadMark) -> float:
-    """Horizontal distance from head `h` to mark `m`; a section mark has no x, so it is infinitely far."""
+    """Horizontal distance from head `h` to mark `m`; a mark without x (a section mark of an old lib) is infinitely far."""
     return abs(m.x - h["x"]) if m.x is not None else float("inf")
 
 
