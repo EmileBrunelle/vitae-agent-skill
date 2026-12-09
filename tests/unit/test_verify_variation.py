@@ -35,7 +35,7 @@ def test_no_banner_is_info_and_never_reads_the_metadata() -> None:
 
 def test_a_v1_banner_is_info_asking_for_a_rerun_even_when_the_values_differ() -> None:
     (lvl, msg), = check_variation(V1, _meta(("contact-style", "icons"), ("bullet", "dot")))
-    assert lvl is Level.INFO and msg == "VARIATION banner is v1: re-run vary.py (v3)"
+    assert lvl is Level.INFO and msg == "VARIATION banner is v1: re-run vary.py (v4)"
 
 
 def test_the_banner_is_found_anywhere_in_the_file() -> None:
@@ -171,7 +171,7 @@ def test_boundary_none_is_declared_only_when_it_covers_the_document(values: list
 
 
 def _v3(**axes: str) -> str:
-    return "// VARIATION: v=3 seed=0123456789ab " + " ".join(f"{k}={v}" for k, v in axes.items()) + "\n"
+    return "// VARIATION: v=4 seed=0123456789ab " + " ".join(f"{k}={v}" for k, v in axes.items()) + "\n"
 
 
 # axis, banner value, a different applied value
@@ -179,7 +179,8 @@ AXIS_CASES = [
     ("accent-role", "text", "decor"), ("boundary", "rule-below", "family"), ("meta-style", "muted", "italic"),
     ("languages-form", "table", "inline"), ("skills-form", "run", "grid"), ("contact-style", "text", "icons"),
     ("contact-layout", "two-lines", "stacked-right"), ("layout", "sidebar-left", "sidebar-right"),
-    ("margins", "wide", "narrow"), ("date-place", "inline", "above"),
+    ("margins", "wide", "narrow"), ("date-place", "inline", "above"), ("entry-order", "org-first", "role-first"),
+    ("org-style", "italic", "caps"),
 ]
 
 

@@ -1,13 +1,19 @@
-"""The Typst a vary v3 pick turns into: one lib.typ call per drawn axis (never code copied from another family), so every
+"""The Typst a vary v4 pick turns into: one lib.typ call per drawn axis (never code copied from another family), so every
 pick goes through lib's own `entry`, `section`, `list-marker`, `skills`, `languages`, `page-frame` and verify measures it.
 
 `lib_code` is the code alone (compiled by the tests); `snippets` adds where to put each line."""
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Sequence
 
+from vitae.design.font_classes import FACE_CLASS
+from vitae.design.fonts import installed_face
 from vitae.palette import DUOTONE
+
+# Faces of the same class listed behind a drawn face (the family file's own tuple is replaced), at most this many.
+MATES = 2
 
 # date gutter sizing (entry(date-place: "gutter")): the date text is set at about 9 pt bold; a bold glyph is about
 # 0.62 em wide on average and the widest words ("September", "septiembre") are mostly wide letters, so a word of n
@@ -62,7 +68,38 @@ def _page(picks: dict[str, str]) -> dict[str, str]:
     return out
 
 
-def lib_code(picks: dict[str, str], family: str | None = None, dates: Sequence[str] = ()) -> dict[str, str]:
+def _chain(face: str, have: set[str] | None) -> str:
+    """The Typst tuple of a drawn face and up to MATES installed faces of its class (just the face when the installed
+    set is unknown): the fallbacks keep the register if the face is missing on the reader's machine."""
+    base = re.sub(r" \d+pt$", "", face)   # the optical-size name Typst reports ("Newsreader 16pt")
+    cls = FACE_CLASS.get(base)
+    mates: list[str] = []
+    if have is not None and cls is not None:
+        mates = sorted({got for m, c in FACE_CLASS.items() if c == cls and m != base
+                        and (got := installed_face(m, have)) is not None})[:MATES]
+    return "(" + ", ".join(f'"{f}"' for f in (face, *mates)) + ",)"
+
+
+def _style_code(picks: dict[str, str], family: str | None, have: set[str] | None) -> dict[str, str]:
+    """The lines of the v4 axes that are Typst: heading-face, body-face, entry-order, org-style, bullet (with its ink)."""
+    out: dict[str, str] = {}
+    if "heading-face" in picks:
+        out["heading-face"] = f'#let dispf = {_chain(picks["heading-face"], have)}'
+    if "body-face" in picks:
+        out["body-face"] = f'#let bodyf = {_chain(picks["body-face"], have)}'
+    if "entry-order" in picks:
+        out["entry-order"] = f'#set-entry-order("{picks["entry-order"]}")'
+    if "org-style" in picks:
+        out["org-style"] = f'#set-org-style("{picks["org-style"]}")'
+    if picks.get("bullet", "family") != "family":   # family: the family's own marker, nothing to apply
+        ink = picks.get("bullet-ink", "accent")
+        hue = "accent2" if family in DUOTONE else "accent"   # a duotone family's markers belong to hue B
+        out["bullet"] = f'#show: set-bullet.with("{picks["bullet"]}", ink: "{ink}"' + (f", accent: {hue})" if ink == "accent" else ")")
+    return out
+
+
+def lib_code(picks: dict[str, str], family: str | None = None, dates: Sequence[str] = (),
+             have: set[str] | None = None) -> dict[str, str]:
     """axis -> the Typst line that applies its pick, for every drawn axis of `picks`. On a duotone family the dates (and
     markers) belong to hue B: the `name-dates` accent role takes `accent2`, every other role `accent`."""
     out: dict[str, str] = {}
@@ -74,8 +111,7 @@ def lib_code(picks: dict[str, str], family: str | None = None, dates: Sequence[s
         out["boundary"] = f'#set-boundary("{picks["boundary"]}")'
     if "meta-style" in picks:
         out["meta-style"] = f'#set-meta-style("{picks["meta-style"]}")'
-    if "heading-face" in picks:
-        out["heading-face"] = f'#let dispf = ("{picks["heading-face"]}", dispf).flatten()'
+    out |= _style_code(picks, family, have)
     if "contact-style" in picks:
         out["contact-style"] = f'#set-contact-style("{picks["contact-style"]}")'
     if "contact-layout" in picks:
@@ -93,7 +129,14 @@ _WHERE = {
     "meta-style": "once, after the lib import (also restyles the family's own org-st / note-st)",
     "languages-form": "in the body, in place of the family's languages block (`pairs` = (language, level) pairs)",
     "skills-form": "in the body, in place of the family's skills rows (`groups` = (label, items) pairs)",
-    "heading-face": "after the family's own `#let dispf`: the drawn face first, the family's chain behind it",
+    "heading-face": "replaces the family's own `#let dispf` tuple (same class fallbacks behind the drawn face); keep any "
+                    "script-coverage face the family chain carries",
+    "body-face": "replaces the family's own `#let bodyf` tuple, before the `#set text(font: bodyf, ..)`; a family that aliases "
+                 "`dispf = bodyf` keeps the alias unless heading-face says otherwise",
+    "entry-order": "once, after the lib import (the family's own `entry(..)` calls follow it)",
+    "org-style": "once, after the lib import (wraps the family's org-st: weight and size stay)",
+    "bullet": "a top-level show rule AFTER the family's own `#set list(marker: ..)`, before the body (list indent and spacing stay)",
+    "accent-hue": "the palette call with `--hue` (replaces the drawn hue A; saturation and lightness stay drawn); not Typst",
     "contact-style": "once, after the imports, before the header",
     "contact-layout": "the family's header call (header-two-row); `contact` must be an ARRAY of `contact(..)` items",
     "layout": "the body: `head`, `side` (skills, languages, contact) and `main` (experience, education) as content",
@@ -102,12 +145,21 @@ _WHERE = {
 }
 
 
+def hue_degrees(pick: str) -> int:
+    """The degree of an `accent-hue` pick (`teal:182`)."""
+    return int(pick.rsplit(":", 1)[1])
+
+
 def snippets(picks: dict[str, str], family: str | None = None, dates: Sequence[str] = (),
-             no_dates_note: str = " (assumed: no --date given)") -> dict[str, str]:
+             no_dates_note: str = " (assumed: no --date given)", have: set[str] | None = None) -> dict[str, str]:
     """Where and how to apply each drawn axis, one line per axis: the exact Typst, then where it goes. `no_dates_note`
     follows the gutter size when `dates` is empty (the caller says why the size is a default)."""
-    code = lib_code(picks, family, dates)
+    code = lib_code(picks, family, dates, have)
     out = {axis: f"{c}   // lib.typ; {_WHERE[axis]}" for axis, c in code.items()}
+    if "accent-hue" in picks:
+        fam = f" --family {family}" if family else " --family <family>"
+        out["accent-hue"] = (f'gen_palette.py{fam} --seed "<candidate full name>" --hue {hue_degrees(picks["accent-hue"])} '
+                             f'--typst   // {picks["accent-hue"].split(":")[0]} hue A: {_WHERE["accent-hue"]}')
     if "date-place" in out and picks["date-place"] == "gutter":
         out["date-place"] += (f"; gutter-width sized for a {longest_word(dates) or ASSUMED_LONGEST_WORD}-character "
                               f"longest date word{'' if dates else no_dates_note}")
