@@ -209,12 +209,12 @@ The DEVICES are not in the lib and never will be (§ Where the mechanics stop an
 Target: the fill formula and its examples are in SKILL.md rule 5 (measured on the full page height, margins included, as `measure_fill.py` reports). Anti-filler clause and regional page-count priority: SKILL.md rules 5 and step 3. Measure, never eyeball:
 
 ```
-python3 scripts/verify.py --render cv.pdf --out . --ppi 90   # or: typst compile cv.typ cv-p{p}.png --format png --ppi 90
-python3 scripts/measure_fill.py cv-p*.png                    # prints "ink from X% to Y%"
+uv run scripts/verify.py --render cv.pdf --out . --ppi 90   # or: typst compile cv.typ cv-p{p}.png --format png --ppi 90
+uv run scripts/measure_fill.py cv-p*.png                    # prints "ink from X% to Y%"
 ```
 
 A decorative full-width band at the top of the page (page `background`) makes ink start at 0% — normal; the fill target applies to the LAST ink row only. The fill measurement does NOT catch internal holes — two checks users actually demanded:
-- **Internal-gap scan**, now part of the gate (`measure_fill.gaps`, judged in `verify.py`): every all-white run inside the content area is measured, and the limits are relative to the page height, never in pixels — `> 0.05*h` is a canyon whatever it sits next to, `> 0.035*h` is a hole unless it is a section boundary (a run ≥ 2× the median run). To look at the spectrum by hand: `python3 scripts/measure_fill.py p1.png` prints the median gap, the three biggest and the biggest as a % of page height.
+- **Internal-gap scan**, now part of the gate (`measure_fill.gaps`, judged in `verify.py`): every all-white run inside the content area is measured, and the limits are relative to the page height, never in pixels — `> 0.05*h` is a canyon whatever it sits next to, `> 0.035*h` is a hole unless it is a section boundary (a run ≥ 2× the median run). To look at the spectrum by hand: `uv run scripts/measure_fill.py p1.png` prints the median gap, the three biggest and the biggest as a % of page height.
 - **Uniform section spacing**: one `above:` value for all sections of a document (`airy` only on sparse pages of multi-page versions); distribute extra space through global leading/spacing, never one oversized gap.
 
 Tuning knobs, in order of preference (avoid `v(1fr)` stretchers — they create visible canyons):
