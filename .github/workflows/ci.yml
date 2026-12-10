@@ -51,7 +51,10 @@ jobs:
 
       - name: Python dependencies
         # Every version lives in pyproject.toml [dependency-groups] ci, compiled with hashes into requirements-ci.txt.
-        run: pip install --require-hashes -r requirements-ci.txt
+        # skills-ref (tests/unit/test_skill_spec.py) is deliberately unpinned: the check follows the latest Agent Skills spec.
+        run: |
+          pip install --require-hashes -r requirements-ci.txt
+          pip install --upgrade skills-ref
 
       - name: Typst ${{ env.TYPST_VERSION }}
         env:
@@ -136,6 +139,7 @@ jobs:
         # requirements-ci.txt, then pikepdf out again: this job runs without it on purpose.
         run: |
           pip install --require-hashes -r requirements-ci.txt
+          pip install --upgrade skills-ref
           pip uninstall -y pikepdf
 
       # Before the unit tests: they assume the pinned fonts (fill targets, font coverage, doctor).

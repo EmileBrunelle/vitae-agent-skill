@@ -31,15 +31,5 @@ def test_plain_scalars_have_no_mapping_or_comment_markers() -> None:
 
 def test_parses_as_yaml() -> None:
     data = yaml.safe_load(_frontmatter())
-    assert {"name", "description", "metadata"} <= set(data)
+    assert "metadata" in data  # name, description and the other spec fields are checked by test_skill_spec.py (skills-ref)
 
-
-def test_fields_meet_the_agent_skills_spec_limits() -> None:
-    """agentskills.io/specification: name 1-64 chars, lowercase letters, digits and single hyphens (the directory match
-    depends on where it is installed, not checked); description 1-1024 chars; compatibility, when present, 1-500 chars (it was 719 in 0.17)."""
-    data = yaml.safe_load(_frontmatter())
-    name = data["name"]
-    assert 1 <= len(name) <= 64 and re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name), name
-    assert 1 <= len(data["description"]) <= 1024, len(data["description"])
-    if "compatibility" in data:
-        assert 1 <= len(data["compatibility"]) <= 500, len(data["compatibility"])
