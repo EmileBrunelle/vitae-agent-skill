@@ -25,6 +25,8 @@ A value that is lib's default (`boundary` family, `meta-style` family, `contact-
 ## skills-form
 
 `#skills(groups, form: "<value>")`, `groups` = (label, items). `grid` (stacked two-line groups), `run` (items only, comma/semicolon-separated), `table` (ruled linear rows, small bold label), `inline-label` (`Label: items`), `list` (one item per line), `marked-grid` (marked linear rows with the list marker).
+`label-style:` `"bold"` (default) | `"caps"` (regular weight, upper-case, tracked, small) | `"accent"` (bold in the accent role's accent) | `"muted"` (regular weight, grey), on every form with a label; unknown values panic.
+`label-gap:` (default `0.18em`) the `grid` form's label-to-items gap; other forms ignore it.
 
 ## heading-face
 
