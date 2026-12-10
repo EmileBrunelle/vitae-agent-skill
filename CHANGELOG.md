@@ -4,7 +4,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 
 ## 0.18.0 - 2026-12-10
 
-Cross-CV convergence: two CVs drawn from the same family no longer read as one generator. `vary` v4 draws the design direction per candidate (header, heading device and weight, accent hue, display and body face by typographic class, entry grammar, bullet, date style, skills and languages form). Measured blind (conv12, six new personas, Claude Haiku judges, 3 draws per pair of 15 pairs): 1 of 45 pairs judged the same generator (target at most 6 of 45, no pair 3 of 3), the duplicate control 3 of 3. Earlier rounds on the same protocol: 12 of 45 with the theme alone (v2), 11 of 45 (conv7), 5 of 45 (conv10), 8 of 45 (conv11).
+Cross-CV convergence: two CVs drawn from the same family no longer read as one generator. `vary` v4 draws the design direction per candidate (header, heading device and weight, accent hue, display and body face by typographic class, entry grammar, bullet, date style, skills and languages form). Measured blind (conv12, six new personas, Claude Haiku judges, 3 draws per pair of 15 pairs): 1 of 45 pairs judged the same generator (target at most 6 of 45, no pair 3 of 3), the duplicate control 3 of 3. The previous build, judged the same way, scored 8 of 45; earlier rounds used another judge model and are not directly comparable.
 
 ### Added
 
