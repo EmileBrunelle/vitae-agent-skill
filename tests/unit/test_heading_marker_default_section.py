@@ -15,6 +15,7 @@ import typst
 from _paths import ROOT
 from PIL import Image
 from vitae import fill as measure_fill
+from vitae.core.env import pdf_backend
 from vitae.verify import layout, page
 from vitae.verify import pdf as vpdf
 
@@ -84,5 +85,9 @@ def test_default_section_marks_match_their_headings_in_column_mode(tmp_path, fon
         pytest.skip(f"{font} is not visible to Typst")
     scanned, alone, offset = _scan(tmp_path, font, size, body)
     assert len(alone) == count
-    assert offset > 1.5, offset                       # the mark sits above its heading words, past the old reach of 1.5 line heights
+    # The mark sits above its heading words, past the old reach of 1.5 line heights. The unit is the word box's height, which
+    # pdfium (no poppler) reports taller than pdftotext: the same layout reads 1.46 there, so the bound is poppler's only.
+    if pdf_backend() == "poppler":
+        assert offset > 1.5, offset
+    assert page.MARKER_TITLE_TOL < offset < page.MARKER_TITLE_BELOW, offset
     assert scanned == alone

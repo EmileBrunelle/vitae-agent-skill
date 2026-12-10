@@ -100,7 +100,9 @@ def test_raster_key_sees_a_same_size_same_mtime_rebuild_and_a_backend_switch(tmp
     assert calls == [1]
     ink.render_page(pdf, 1)
     assert calls == [1]                                   # same file again: hit
-    monkeypatch.setattr(ink, "pdf_backend", lambda: "pdfium")
+    current = ink.pdf_backend()
+    other = "pypdf" if current == "pdfium" else "pdfium"  # a switch to the backend NOT in use (pdfium is the pure-python one)
+    monkeypatch.setattr(ink, "pdf_backend", lambda: other)
     ink.render_page(pdf, 1)
     assert calls == [1, 1]                                # backend switch: miss
     monkeypatch.undo()

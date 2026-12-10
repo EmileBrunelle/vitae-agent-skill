@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 from _paths import ROOT
+from vitae.core.env import pdf_backend
 
 SNAPSHOT = Path(__file__).with_name("verify_cli_snapshot.json")
 T = "{T}"
@@ -125,12 +126,39 @@ def _norm(text: str, work: Path, skill: Path) -> str:
 
 
 DEPENDENCY_VERSION = re.compile(r"\b(Pillow|typst|pikepdf|pypdfium2) \d+(?:\.\d+)+")
+TYPST_BACKEND = re.compile(r"(typst \{VERSION}) \((?:CLI|Python API[^)]*)\)")
+# The doctor preamble lines about the PDF toolchain (poppler, pypdfium2, pikepdf, the pure-Python notice) exist or not with
+# the machine; the pure-python CI job has none of them. What the snapshot protects is the rest of the output.
+FONT_FAMILIES = re.compile(r"(may still be substituted, )\d+ families\)")   # the machine's installed fonts (CI fonts: 45)
+TOOLCHAIN = re.compile(r"^(?:(?:OK|INFO|WARN|FAIL)\s+(?:poppler|pdf:|pikepdf|pypdfium2|\(Python\))|\s+- academic mode still needs poppler)")
+TOOLCHAIN_CHECK = re.compile(r"^(?:poppler|pdf:|pikepdf|pypdfium2|\(Python\)|academic mode still needs poppler)")
+
+
+def _mask(text: str) -> str:
+    if text.startswith('{"tool": "doctor"'):
+        doc = json.loads(text)
+        doc["checks"] = [c for c in doc["checks"] if not TOOLCHAIN_CHECK.match(c["message"])]
+        text = json.dumps(doc, ensure_ascii=False) + "\n"
+    text = "".join(line for line in text.splitlines(keepends=True) if not TOOLCHAIN.match(line))
+    text = FONT_FAMILIES.sub(r"\1{N} families)", text)
+    text = TYPST_BACKEND.sub(r"\1", DEPENDENCY_VERSION.sub(r"\1 {VERSION}", text))
+    # argparse wraps the `usage:` line at different places on 3.11 and 3.15 (same words, same order): runs of whitespace
+    # compare as one space.
+    return re.sub(r"\s+", " ", text)
 
 
 def _deps(out: dict[str, object]) -> dict[str, object]:
-    """The versions of the installed dependencies (`--doctor` prints them) differ between machines and move with every
-    release (CI installs them unpinned): compared as `{VERSION}`; the snapshot keeps what verify prints."""
-    return {k: DEPENDENCY_VERSION.sub(r"\1 {VERSION}", v) if isinstance(v, str) else v for k, v in out.items()}
+    """The environment-dependent parts of what verify prints (the dependency versions, which move with every release, and the
+    doctor lines about which PDF tools this machine has: CLI or Python typst, poppler, pypdfium2, pikepdf) are masked on both
+    sides; the snapshot keeps what verify prints."""
+    return {k: _mask(v) if isinstance(v, str) else v for k, v in out.items()}
+
+
+# Cases that read a PDF (the gates, --text, --all, --tune): their output holds measurements (line pitch, head gaps, extracted
+# text and its order) that pdftotext and pypdfium2 report differently, so without poppler (the pure-python CI job) only their
+# exit code is compared. The other cases (usage errors, --help, --doctor) are compared whole, the doctor's tool lines masked.
+PDF_READING = frozenset(
+    "all all-flags err-fill-one err-missing-typ err-pages-word err-tune-fill gate-1p gate-dashdash gate-facts gate-fill gate-flag-first gate-json gate-json-first gate-rebuild gate-wrong-pages gates gates-noroot text tune tune-bounds".split())
 
 
 def _run(args: list[str], work: Path, skill: Path) -> dict[str, object]:
@@ -157,4 +185,7 @@ def test_verify_cli_snapshot(name, args, fonts, scratch, request):
         SNAPSHOT.write_text(json.dumps(dict(sorted(data.items())), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         return
     want = json.loads(SNAPSHOT.read_text(encoding="utf-8"))[name]
+    if name in PDF_READING and pdf_backend() != "poppler":
+        assert got["code"] == want["code"]   # only the exit code: the text, boxes and pixels the gates measure differ by reader
+        return
     assert _deps(got) == _deps(want)
