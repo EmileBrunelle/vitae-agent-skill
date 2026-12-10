@@ -35,7 +35,10 @@ jobs:
       - name: Python dependencies
         # Collection imports every test module, so the wheels the other modules import must be present
         # (typst-py and pypdfium2 are wheels, no CLI); the marked tests themselves need pyyaml + hypothesis.
-        run: pip install Pillow pypdf pyyaml==6.0.4 pytest==9.2.0 pytest-xdist==3.8.0 hypothesis==6.170.34 pypdfium2 "typst==0.15.2"
+        # skills-ref (tests/unit/test_skill_spec.py) is deliberately unpinned: the check follows the latest Agent Skills spec.
+        run: |
+          pip install Pillow pypdf pyyaml==6.0.4 pytest==9.2.0 pytest-xdist==3.8.0 hypothesis==6.170.34 pypdfium2 "typst==0.15.2"
+          pip install --upgrade skills-ref
 
       - name: Markdown tests
         run: python -m pytest -q -rs -n auto -m markdown tests

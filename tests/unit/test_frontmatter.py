@@ -33,3 +33,12 @@ def test_parses_as_yaml() -> None:
     data = yaml.safe_load(_frontmatter())
     assert "metadata" in data  # name, description and the other spec fields are checked by test_skill_spec.py (skills-ref)
 
+
+
+def test_metadata_is_string_to_string() -> None:
+    # The Agent Skills spec: `metadata` maps string keys to string values; skills_ref.validate does not check it.
+    metadata = yaml.safe_load(_frontmatter())["metadata"]
+    assert isinstance(metadata, dict)
+    for key, value in metadata.items():
+        assert isinstance(key, str), f"metadata key {key!r} must be a string"
+        assert isinstance(value, str), f"metadata value for {key!r} must be a string, got {type(value).__name__}"
