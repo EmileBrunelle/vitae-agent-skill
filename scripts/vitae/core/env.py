@@ -24,7 +24,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
-from typing import Literal, TextIO, TypeAlias, TypedDict
+from typing import Literal, TextIO, TypeAlias, TypedDict, assert_never
 
 from vitae.core import proc
 from vitae.core.narrow import is_object_list, is_object_tuple
@@ -438,13 +438,20 @@ def preflight() -> PdfCheck:
         pdf = check_pdf_tools()
         backend = pdf.backend
         all_ok = pillow_ok and typst_ok and pdf.ok
-        pypdf_missing = backend in ("poppler", "pdfium") and not importable("pypdf")
-        if pypdf_missing:
-            # the WARN check_hidden_text prints for this backend, quoted so the doctor and the gate agree
-            skipped = ("the tiny-text check of the hidden-text gate will NOT run "
-                       "(WARN \"tiny-text check not run (pypdf missing)\")" if backend == "pdfium" else
-                       "the off-page check of the hidden-text gate will NOT run "
-                       "(WARN \"hidden text: off-page check not run (pypdf missing)\")")
+        # the WARN check_hidden_text prints for this backend, quoted so the doctor and the gate agree
+        skipped: str | None
+        match backend:
+            case "pdfium":
+                skipped = ("the tiny-text check of the hidden-text gate will NOT run "
+                           "(WARN \"tiny-text check not run (pypdf missing)\")")
+            case "poppler":
+                skipped = ("the off-page check of the hidden-text gate will NOT run "
+                           "(WARN \"hidden text: off-page check not run (pypdf missing)\")")
+            case "pypdf" | None:
+                skipped = None
+            case _:
+                assert_never(backend)
+        if skipped is not None and not importable("pypdf"):
             print(f"DEGRADED  pypdf: not installed. {skipped}. Fix: {_pip('pypdf')}")
         check_pikepdf()
         if (all_ok and not counter.n and route.compile != "cli" and backend == "pdfium" and typst_py() is not None

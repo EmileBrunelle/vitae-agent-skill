@@ -20,6 +20,7 @@ import sys
 import tempfile
 from collections import Counter
 from collections.abc import Sequence
+from typing import assert_never
 
 from vitae.core import limits, proc
 from vitae.core.base import Mark
@@ -93,9 +94,14 @@ def check_guide(typ: str) -> tuple[bool, list[tuple[bool, str]]]:
     pf = preflight()
     if not pf.ok:
         return False, [(True, "missing dependency — see --doctor output above")]
-    if pf.backend not in ("poppler", "pdfium"):
-        return False, [(True, "orphan headings cannot be measured: no page-faithful text backend "
-                              "(install poppler or pypdfium2); an unmeasured rule is never a pass")]
+    match pf.backend:
+        case "poppler" | "pdfium":
+            pass
+        case "pypdf" | None:
+            return False, [(True, "orphan headings cannot be measured: no page-faithful text backend "
+                                  "(install poppler or pypdfium2); an unmeasured rule is never a pass")]
+        case _:
+            assert_never(pf.backend)
     ensure_icons(typ)
     with tempfile.TemporaryDirectory() as tmp:
         pdf = os.path.join(tmp, "guide.pdf")
