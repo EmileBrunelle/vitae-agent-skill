@@ -77,6 +77,7 @@ def _scan(tmp: Path, font: str, size: int, body: str) -> tuple[list[tuple[int, i
             page.heading_marker_bands(cpng, mine, white, med, page.ColumnScan()), min(offsets))
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("font", ["Liberation Sans", "Liberation Serif"])
 @pytest.mark.parametrize("size", [9, 12])
 @pytest.mark.parametrize("body, count", [(SINGLE, 4), (SIDE, 2)], ids=["single", "sidebar"])

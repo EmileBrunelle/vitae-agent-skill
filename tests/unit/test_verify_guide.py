@@ -19,6 +19,7 @@ def _gate(name: str) -> tuple[bool, list[str]]:
     return ok, [m for _, m in msgs]
 
 
+@pytest.mark.typst
 @needs_typst_pdf
 def test_heading_stranded_at_the_bottom_of_page_one_fails_naming_it():
     ok, msgs = _gate("orphan.typ")
@@ -26,24 +27,28 @@ def test_heading_stranded_at_the_bottom_of_page_one_fails_naming_it():
     assert len(msgs) == 1 and '"Stranded"' in msgs[0] and "page 1" in msgs[0]
 
 
+@pytest.mark.typst
 @needs_typst_pdf
 def test_heading_followed_by_content_passes():
     ok, msgs = _gate("followed.typ")
     assert ok, msgs
 
 
+@pytest.mark.typst
 @needs_typst_pdf
 def test_heading_closing_the_last_page_is_not_this_gates_failure():
     ok, msgs = _gate("last-page.typ")
     assert ok, msgs
 
 
+@pytest.mark.typst
 @needs_typst_pdf
 def test_body_text_equal_to_a_heading_of_the_next_page_is_not_an_orphan():
     ok, msgs = _gate("body-lookalike.typ")
     assert ok, msgs
 
 
+@pytest.mark.typst
 @needs_typst_pdf
 @pytest.mark.parametrize("name, heading", [("numbered.typ", "Stranded title"), ("numbered-custom.typ", "Stranded title")])
 def test_numbered_heading_orphan_fails(name, heading):
@@ -51,18 +56,21 @@ def test_numbered_heading_orphan_fails(name, heading):
     assert not ok and len(msgs) == 1 and f'"{heading}"' in msgs[0]
 
 
+@pytest.mark.typst
 @needs_typst_pdf
 def test_repeated_stems_orphaned_on_two_pages_are_not_taken_for_a_footer():
     ok, msgs = _gate("repeated-stem.typ")
     assert not ok and len(msgs) == 2 and '"Notes 1"' in msgs[0] and '"Notes 2"' in msgs[1]
 
 
+@pytest.mark.typst
 @needs_typst_pdf
 def test_one_page_guide_with_a_footer_passes():
     ok, msgs = _gate("one-page.typ")
     assert ok, msgs
 
 
+@pytest.mark.typst
 @needs_typst_pdf
 def test_compile_error_exits_one(monkeypatch, capsys, tmp_path):
     typ = tmp_path / "bad.typ"
@@ -85,18 +93,21 @@ def test_numbering_is_matched_from_the_declared_number():
     assert len(vg.orphan_headings(pages, [h])) == 1
 
 
+@pytest.mark.typst
 @needs_typst_pdf
 def test_numbering_function_returning_simple_content_is_read_and_the_orphan_fails():
     ok, msgs = _gate("numbered-content.typ")
     assert not ok and len(msgs) == 1 and '"Stranded title"' in msgs[0] and "alone at the bottom" in msgs[0]
 
 
+@pytest.mark.typst
 @needs_typst_pdf
 def test_numbering_with_complex_content_fails_as_not_measurable():
     ok, msgs = _gate("numbered-complex.typ")
     assert not ok and msgs and all("not measurable" in m for m in msgs)
 
 
+@pytest.mark.typst
 @needs_typst_pdf
 @pytest.mark.parametrize("name", ["numbered-content.typ", "numbered-complex.typ"])
 def test_query_keeps_every_heading_whatever_the_numbering_returns(name):
@@ -104,12 +115,14 @@ def test_query_keeps_every_heading_whatever_the_numbering_returns(name):
     assert marks is not None and [m["text"] for m in marks] == ["One", "Stranded title"]
 
 
+@pytest.mark.typst
 @needs_typst_pdf
 def test_two_pages_with_a_footer_each_and_no_orphan_pass():
     ok, msgs = _gate("two-pages-ok.typ")
     assert ok, msgs
 
 
+@pytest.mark.typst
 @needs_typst_pdf
 @pytest.mark.parametrize("kind", ["int", "none", "array", "sym", "empty"])
 def test_query_keeps_every_heading_for_any_numbering_result_type(kind):
@@ -117,6 +130,7 @@ def test_query_keeps_every_heading_for_any_numbering_result_type(kind):
     assert marks is not None and [m["text"] for m in marks] == ["One", "Stranded title"]
 
 
+@pytest.mark.typst
 @needs_typst_pdf
 def test_empty_content_numbering_orphan_fails_as_a_plain_orphan():
     ok, msgs = _gate("numfn-empty.typ")
@@ -151,6 +165,7 @@ def test_cli_exit_codes(monkeypatch, capsys):
     assert e.value.code == 2 and "usage" in capsys.readouterr().err
 
 
+@pytest.mark.typst
 @needs_typst_pdf
 def test_cli_fails_on_the_orphan_fixture(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["verify_guide.py", str(FIX / "orphan.typ")])

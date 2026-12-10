@@ -74,6 +74,7 @@ def test_stretched_rhythm_is_brought_back_when_the_size_does_the_work(tmp_path, 
     assert code == 0 and read_rhythm(p.read_text(encoding="utf-8")) == 1.0
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("base", [30.0, 5.0])
 def test_size_never_exceeds_the_family_maximum(tmp_path, monkeypatch, base):
     p = write(tmp_path)
@@ -106,6 +107,7 @@ def test_page_in_range_takes_no_size_step(tmp_path, monkeypatch):
     assert {s for s, _, _ in log} == {10.5}
 
 
+@pytest.mark.typst
 def test_overfull_page_takes_no_size_step(tmp_path, monkeypatch):
     p = write(tmp_path)
     log: list[tuple[float, float, float]] = []
@@ -122,6 +124,7 @@ def test_unknown_family_leaves_the_size_alone(tmp_path, monkeypatch):
     assert {s for s, _, _ in log} == {10.5}
 
 
+@pytest.mark.typst
 def test_nothing_reaches_the_target_restores_the_file_and_proposes_the_lowered_target(tmp_path, monkeypatch, capsys):
     p = write(tmp_path)
     install(monkeypatch, base=0.0, slope=1.0)               # far under even at every cap
@@ -153,6 +156,7 @@ def test_a_first_size_that_overshoots_leaves_the_size_alone(tmp_path, monkeypatc
     assert doc_body_size(p.read_text(encoding="utf-8")) == 10.5 and 11.0 not in {s for s, _, _ in log}
 
 
+@pytest.mark.typst
 def test_a_size_that_breaks_the_page_count_stops_the_ladder(tmp_path, monkeypatch):
     p = write(tmp_path)
     log: list[tuple[float, float, float]] = []
@@ -228,6 +232,7 @@ def test_under_lines_without_a_size_step_and_under_the_floor():
     assert "`verify.py --tune cv.typ 1 60 96` (never below 60%)" in edge
 
 
+@pytest.mark.typst
 def test_unknown_family_underfill_message_has_no_size_claim(tmp_path, monkeypatch, capsys):
     p = write(tmp_path, CV.replace(BANNER, ""))
     install(monkeypatch, base=0.0, slope=1.0)
@@ -299,6 +304,7 @@ def test_unreadable_heading_size_skips_the_size_step(tmp_path, monkeypatch, sect
     assert T.body_size_range(path, text) == (10.5, 11.0)      # an exempt family needs no heading size
 
 
+@pytest.mark.typst
 def test_underfill_message_names_the_size_tried_even_when_the_first_step_broke_the_page(tmp_path, monkeypatch, capsys):
     p = write(tmp_path)
     install(monkeypatch, base=30.0, slope=40.0, breakat=88.0)      # 10.75 -> page count off, nothing kept

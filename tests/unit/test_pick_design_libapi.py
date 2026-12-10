@@ -44,6 +44,7 @@ def core_primitives():
     return {n for row in table.splitlines()[2:] for n in re.findall(r"`([a-z-]+)`", row.split("|")[1])}
 
 
+@pytest.mark.typst
 def test_printed_names_cover_every_primitive_an_agent_needs(tmp_path):
     out = printed(tmp_path)
     names = {re.split(r"[(\s]", s)[0] for s in out}
@@ -52,6 +53,7 @@ def test_printed_names_cover_every_primitive_an_agent_needs(tmp_path):
     assert len(names) == len(out)
 
 
+@pytest.mark.typst
 def test_values_print_bare_and_functions_with_parameters(tmp_path):
     out = printed(tmp_path)
     assert "workday" in out and "ghost" in out
@@ -64,6 +66,7 @@ def test_content_block_call_style_and_value_exports_are_public(tmp_path):
     assert public_signatures(tmp_path / "lib.typ") == ["rh(n; st)", "val"]
 
 
+@pytest.mark.typst
 def test_folder_lib_not_skill_lib_is_the_source(tmp_path):
     f = tmp_path / "f"
     assert init(f, "Jane Roe", "accounting").returncode == 0
@@ -90,6 +93,7 @@ def test_unbalanced_list_degrades_instead_of_aborting(tmp_path):
     assert line.startswith("ok(a)  broken(?)") and "WARN" in line and "broken" in line.splitlines()[1]
 
 
+@pytest.mark.typst
 def test_init_still_writes_every_file_with_a_hostile_lib(tmp_path):
     f = tmp_path / "f"
     assert init(f, "Jane Roe", "accounting").returncode == 0
@@ -99,6 +103,7 @@ def test_init_still_writes_every_file_with_a_hostile_lib(tmp_path):
     assert "WARN" in r.stdout and (f / "icons.typ").exists()
 
 
+@pytest.mark.typst
 def test_every_printed_parameter_exists_in_lib(tmp_path):
     lib = (TEMPLATES / "lib.typ").read_text(encoding="utf-8")
     for sig in (x for x in printed(tmp_path) if "(" in x):
@@ -123,6 +128,7 @@ def _old_lib_folder(tmp_path):
     return f
 
 
+@pytest.mark.typst
 def test_init_warns_when_the_kept_lib_is_old(tmp_path):
     f = _old_lib_folder(tmp_path)
     r = init(f, "Jane Roe", "accounting", "--force")
@@ -130,6 +136,7 @@ def test_init_warns_when_the_kept_lib_is_old(tmp_path):
     assert r.returncode == 0 and len(warn) == 1 and "cp " in warn[0]
 
 
+@pytest.mark.typst
 def test_init_no_old_lib_warning_for_a_current_or_merely_edited_lib(tmp_path):
     f = tmp_path / "f"
     assert init(f, "Jane Roe", "accounting").returncode == 0
@@ -138,6 +145,7 @@ def test_init_no_old_lib_warning_for_a_current_or_merely_edited_lib(tmp_path):
     assert "kept existing" in r.stdout and "OLD lib.typ" not in r.stdout
 
 
+@pytest.mark.typst
 def test_verify_names_an_old_lib(tmp_path):
     from vitae.verify.cv import check_lib_integrity
     f = _old_lib_folder(tmp_path)

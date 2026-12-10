@@ -105,12 +105,14 @@ class TestRhythmPhase:
         assert code == 0 and spacing <= T.SPACING_CAP + 1e-3
         assert max(read_rhythm(c) or 0 for c in log) <= T.SPACING_CAP / 1.1 + 1e-9
 
+    @pytest.mark.typst
     def test_unreachable_target_restores_every_byte_including_the_rhythm_line(self, tmp_path, monkeypatch):
         p = write(tmp_path, RHYTHM_FILE)
         install(monkeypatch, breakat=95)                       # pages break before the fill target
         code, _ = T.tune(str(p), T.FillTarget(1, 99, 100))
         assert code == 1 and p.read_text(encoding="utf-8") == RHYTHM_FILE
 
+    @pytest.mark.typst
     def test_floor_failing_everywhere_restores(self, tmp_path, monkeypatch):
         p = write(tmp_path, RHYTHM_FILE)
         install(monkeypatch, breakat=10)
@@ -142,6 +144,7 @@ class TestRhythmPhase:
         assert "rhythm %.3f" % (state(p)[0] or 0) in ok_line
 
 
+    @pytest.mark.typst
     def test_spacing_cap_is_relative_to_the_spacing_at_rhythm_one(self, tmp_path, monkeypatch):
         text = RHYTHM_FILE.replace("rhythm = 1.000", "rhythm = 1.100").replace("spacing: 0.900em", "spacing: 1.100em")
         p = write(tmp_path, text)

@@ -105,6 +105,7 @@ def _rendered_page(pdf: str, tmp_path: Path) -> tuple[str, list[WordBox]]:
     return str(png), pages[0]
 
 
+@pytest.mark.typst
 def test_text_clip_matches_on_a_real_page(resume_pdf: str, tmp_path: Path) -> None:
     png, words = _rendered_page(resume_pdf, tmp_path)
 
@@ -112,6 +113,7 @@ def test_text_clip_matches_on_a_real_page(resume_pdf: str, tmp_path: Path) -> No
     assert check_text_clip(png, words) == check_text_clip_per_pixel(png, words)
 
 
+@pytest.mark.typst
 def test_text_clip_real_page_equivalence_catches_a_hidden_word(resume_pdf: str, tmp_path: Path) -> None:
     # control: whiting out one real word makes both versions report it, so the real-page equality is not "[] == []"
     png, words = _rendered_page(resume_pdf, tmp_path)
@@ -169,6 +171,7 @@ def test_bands_equivalence_is_not_vacuous(tmp_path: Path) -> None:
     assert seen == {(False, False), (True, False), (True, True)} or {(True, True), (True, False)} <= seen
 
 
+@pytest.mark.typst
 def test_bands_match_on_a_real_page(resume_pdf: str, tmp_path: Path) -> None:
     png, _ = _rendered_page(resume_pdf, tmp_path)
 

@@ -180,6 +180,7 @@ def scratch(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     return _scratch(tmp_path_factory.mktemp("snap"))
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("name, args, fonts", CASES, ids=[c[0] for c in CASES])
 def test_verify_cli_snapshot(name, args, fonts, scratch, request):
     if fonts:

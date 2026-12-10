@@ -32,10 +32,12 @@ def _levels(ctx):
     return [lvl for lvl, _ in placeholders.check_placeholders(ctx)]
 
 
+@pytest.mark.typst
 def test_clean_cv_has_no_finding(tmp_path):
     assert _levels(_ctx(tmp_path, "Alix Bernard, engineer since 2019 (see ref. \\[1\\] and \\[23\\]).")) == []
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("text", [
     "Engineer, \\[Role\\] - present",
     "Contact: me\\@example.com",
@@ -48,21 +50,25 @@ def test_template_sample_is_a_fail(tmp_path, text):
     assert "placeholder" in out[0][1]
 
 
+@pytest.mark.typst
 def test_placeholder_wrapped_over_two_lines_still_fails(tmp_path):
     assert Level.FAIL in _levels(_ctx(tmp_path, "\\[Action\nverb\\]"))
 
 
+@pytest.mark.typst
 def test_other_bracketed_text_is_a_warn_not_a_fail(tmp_path):
     out = placeholders.check_placeholders(_ctx(tmp_path, "Led the team \\[some note\\] in 2020."))
     assert [lvl for lvl, _ in out] == [Level.WARN]
     assert "[some note]" in out[0][1]
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("text", ["Cited \\[1\\].", "Items \\[12, 14\\].", "Short \\[ab\\] span.", "Plain text."])
 def test_numeric_or_tiny_brackets_are_silent(tmp_path, text):
     assert _levels(_ctx(tmp_path, text)) == []
 
 
+@pytest.mark.typst
 def test_any_derived_bracketed_entry_fails_when_rendered(tmp_path):
     entry = next(p for p in placeholders.placeholders_from(TEMPLATES) if p.startswith("["))
     assert Level.FAIL in _levels(_ctx(tmp_path, entry.replace("[", "\\[").replace("]", "\\]")))
@@ -76,6 +82,7 @@ def _fixture_templates(tmp_path):
     return d
 
 
+@pytest.mark.typst
 def test_markup_and_typographic_quotes_are_normalised(tmp_path):
     ctx = _ctx(tmp_path, "One sentence, with the field\u2019s key terms in bold. \\[One sentence, with the field\u2019s "
                          "key terms in bold.\\]")
@@ -83,11 +90,13 @@ def test_markup_and_typographic_quotes_are_normalised(tmp_path):
     assert out[0][0] == Level.FAIL and "placeholder left" in out[0][1]
 
 
+@pytest.mark.typst
 def test_uppercased_placeholder_fails(tmp_path):
     out = placeholders.check_placeholders(_ctx(tmp_path, "\\[TARGET-FIELD\\] EXPERIENCE"), _fixture_templates(tmp_path))
     assert out[0][0] == Level.FAIL
 
 
+@pytest.mark.typst
 def test_missing_template_list_warns_and_keeps_sample_shapes(tmp_path):
     empty = tmp_path / "nope"
     out = placeholders.check_placeholders(_ctx(tmp_path, "Plain CV text."), empty)
@@ -129,6 +138,7 @@ def test_academic_template_content_is_not_flagged():
 TEMPLATE_CVS = [*sorted(p for p in (TEMPLATES / "families").rglob("resume*.typ")), TEMPLATES / "resume.typ"]
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("typ", TEMPLATE_CVS, ids=lambda p: str(p.relative_to(TEMPLATES)))
 def test_every_shipped_template_trips_the_fail(typ, tmp_path):
     out = tmp_path / "t.pdf"
@@ -138,6 +148,7 @@ def test_every_shipped_template_trips_the_fail(typ, tmp_path):
     assert placeholders.check_placeholders(ctx)[0][0] == Level.FAIL
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("text", [
     "github.com/handlebars-lang/handlebars.js",
     "linkedin.com/in/handley-j",
@@ -148,12 +159,14 @@ def test_longer_real_value_is_not_a_placeholder(tmp_path, text):
     assert Level.FAIL not in _levels(_ctx(tmp_path, text))
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("text", ["github.com/handle", "linkedin.com/in/handle", "Firstname Lastname\nEngineer",
                                    "see https://github.com/handle."])
 def test_bare_sample_is_a_fail(tmp_path, text):
     assert Level.FAIL in _levels(_ctx(tmp_path, text))
 
 
+@pytest.mark.typst
 def test_bracketed_and_bare_sample_reported_once(tmp_path):
     out = placeholders.check_placeholders(_ctx(tmp_path, "\\[linkedin.com/in/handle\\] linkedin.com/in/handle"))
     fails = [m for lvl, m in out if lvl == Level.FAIL]
@@ -181,6 +194,7 @@ def test_span_wrapped_over_lines_is_derived_whole():
 SYNC_FILES = [*TEMPLATE_CVS, TEMPLATES / "letter.typ"]
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("typ", SYNC_FILES, ids=lambda p: str(p.relative_to(TEMPLATES)))
 def test_every_placeholder_derived_from_a_template_renders_in_its_text(typ, tmp_path):
     """A placeholder written as a content-block argument renders WITHOUT brackets and the gate could never see it;
@@ -194,6 +208,7 @@ def test_every_placeholder_derived_from_a_template_renders_in_its_text(typ, tmp_
     assert not missing, missing
 
 
+@pytest.mark.typst
 def test_sync_check_catches_a_placeholder_rendered_without_brackets(tmp_path):
     """The shape the sync test guards against: the same text as a plain content block."""
     typ = tmp_path / "t.typ"
@@ -211,6 +226,7 @@ def test_sync_check_catches_a_placeholder_rendered_without_brackets(tmp_path):
 
 # ---------------------------------------------------------------- the handle's own underscores
 
+@pytest.mark.typst
 @pytest.mark.parametrize("text", ["github.com/handle\\_", "github.com/\\_handle", "linkedin.com/in/\\_handle\\_"])
 def test_underscore_in_a_real_handle_is_not_folded_away(tmp_path, text):
     assert Level.FAIL not in _levels(_ctx(tmp_path, text))
@@ -218,6 +234,7 @@ def test_underscore_in_a_real_handle_is_not_folded_away(tmp_path, text):
 
 # ---------------------------------------------------------------- pypdf fallback
 
+@pytest.mark.typst
 def test_pypdf_downgrades_the_fail_to_a_warn(tmp_path):
     ctx = _ctx(tmp_path, "Contact: me\\@example.com")
     assert next(lvl for lvl, _ in placeholder_gate(ctx)) == Level.FAIL
@@ -256,6 +273,7 @@ def skill_copy(tmp_path):
     return root
 
 
+@pytest.mark.typst
 def test_allow_placeholders_refused_outside_the_skill_templates(tmp_path):
     for typ in (tmp_path / "cv.typ", tmp_path / "templates" / "cv.typ"):     # a folder named templates elsewhere too
         out = _verify(_lorem_cv(typ, 130), "1", "60", "100", "--allow-placeholders")
@@ -263,6 +281,7 @@ def test_allow_placeholders_refused_outside_the_skill_templates(tmp_path):
         assert "placeholder gate skipped" not in out and "no-split" in out  # the gate ran
 
 
+@pytest.mark.typst
 def test_allow_placeholders_honoured_under_the_skill_templates(skill_copy):
     typ = _lorem_cv(skill_copy / "templates" / "cv.typ", 130)
     out = _verify(typ, "1", "60", "100", "--allow-placeholders", script=skill_copy / "scripts" / "verify.py")
@@ -270,6 +289,7 @@ def test_allow_placeholders_honoured_under_the_skill_templates(skill_copy):
     assert "WARN  placeholder gate skipped (--allow-placeholders)" in out
 
 
+@pytest.mark.typst
 def test_printed_follow_ups_keep_the_flag(skill_copy):
     script = skill_copy / "scripts" / "verify.py"
     typ = _lorem_cv(skill_copy / "templates" / "cv.typ", 130)
@@ -281,6 +301,7 @@ def test_printed_follow_ups_keep_the_flag(skill_copy):
     assert "--allow-placeholders" not in plain.split("──── extraction")[0].replace("placeholder gate", "")
 
 
+@pytest.mark.typst
 def test_flag_before_facts_is_stripped_first(skill_copy):
     facts = skill_copy / "facts.md"
     facts.write_text("Lorem 2020", encoding="utf-8")
@@ -289,6 +310,7 @@ def test_flag_before_facts_is_stripped_first(skill_copy):
     assert "placeholder gate skipped" in out and "usage" not in out.lower()
 
 
+@pytest.mark.typst
 def test_tune_hints_keep_the_flag(skill_copy):
     typ = _lorem_cv(skill_copy / "templates" / "cv.typ", 130)
     out = _verify("--tune", typ, "1", "99", "100", "--allow-placeholders", script=skill_copy / "scripts" / "verify.py")
@@ -310,6 +332,7 @@ def test_all_forwards_the_flag_to_each_child(tmp_path, monkeypatch):
 
 # ---------------------------------------------------------------- review pass 3
 
+@pytest.mark.typst
 def test_same_placeholder_in_two_cases_is_still_a_fail(tmp_path):
     for text in ("Skills: \\[item\\], Python", "Skills: \\[ITEM\\], Python", "\\[item\\] and \\[ITEM\\]"):
         out = placeholders.check_placeholders(_ctx(tmp_path, text), _item_templates(tmp_path))
@@ -323,18 +346,21 @@ def _item_templates(tmp_path):
     return d
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("text", ["www.linkedin.com/in/handle", "https://www.github.com/handle", "see https://github.com/handle",
                                    "WWW.GitHub.com/handle"])
 def test_url_sample_after_www_or_scheme_is_a_fail(tmp_path, text):
     assert Level.FAIL in _levels(_ctx(tmp_path, text))
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("text", ["mywww.github.com/handle", "xgithub.com/handle", "https://www.github.com/handlex",
                                    "www.me\\@example.com"])
 def test_url_sample_lookalikes_stay_clean(tmp_path, text):
     assert Level.FAIL not in _levels(_ctx(tmp_path, text))
 
 
+@pytest.mark.typst
 def test_stray_bracket_does_not_make_a_huge_warn(tmp_path):
     text = "Opening \\[ " + "word " * 60 + " closing \\] here and a real \\[note here\\]."
     out = placeholders.check_placeholders(_ctx(tmp_path, text))
@@ -349,6 +375,7 @@ def shipped_resume(skill_copy, template_fonts):
     return skill_copy / "scripts" / "verify.py", skill_copy / "templates" / "resume.typ"
 
 
+@pytest.mark.typst
 def test_template_run_is_exempt_from_the_review_record_and_a_real_cv_is_not(shipped_resume):
     """The step-7 NOTE is gone: a template run (--allow-placeholders) neither prints nor needs a record."""
     script, typ = shipped_resume
@@ -359,6 +386,7 @@ def test_template_run_is_exempt_from_the_review_record_and_a_real_cv_is_not(ship
     assert "PASS " not in failed and "review record" not in failed    # a mechanical FAIL keeps its behaviour
 
 
+@pytest.mark.typst
 def test_lowered_fill_pass_prints_the_warn_right_under_the_verdict(shipped_resume):
     script, typ = shipped_resume
     typ.write_text("// vitae: pages=1 fill=94-96\n" + typ.read_text(encoding="utf-8"), encoding="utf-8")
@@ -368,6 +396,7 @@ def test_lowered_fill_pass_prints_the_warn_right_under_the_verdict(shipped_resum
     assert not any(ln.startswith("NOTE  this mechanical gate") for ln in out)
 
 
+@pytest.mark.typst
 def test_tune_refuses_the_flag_outside_the_skill_templates(tmp_path):
     typ = _lorem_cv(tmp_path / "cv.typ", 130)
     before = pathlib.Path(typ).read_text(encoding="utf-8")
@@ -378,11 +407,13 @@ def test_tune_refuses_the_flag_outside_the_skill_templates(tmp_path):
     assert pathlib.Path(typ).read_text(encoding="utf-8") == before
 
 
+@pytest.mark.typst
 def test_bracketed_bare_sample_is_one_fail_not_a_fail_plus_a_warn(tmp_path):
     out = placeholders.check_placeholders(_ctx(tmp_path, "Contact: \\[me\\@example.com\\]"))
     assert [lvl for lvl, _ in out] == [Level.FAIL]
 
 
+@pytest.mark.typst
 def test_hits_are_listed_most_specific_first(tmp_path):
     d = tmp_path / "tpl"
     d.mkdir()
@@ -397,6 +428,7 @@ def _letter_src(body):
     return '#set document(title: "Test CV")\n#set page(paper: "us-letter")\n#set text(size: 11pt)\n' + body
 
 
+@pytest.mark.typst
 def test_letter_gate_fails_on_a_leftover_sample_and_passes_a_clean_letter(tmp_path):
     import vitae.verify.letter as vl
     good = tmp_path / "good.typ"
@@ -410,6 +442,7 @@ def test_letter_gate_fails_on_a_leftover_sample_and_passes_a_clean_letter(tmp_pa
     assert not ok and any(f and "template placeholder left in the text" in m for f, m in msgs)
 
 
+@pytest.mark.typst
 def test_shipped_letter_template_is_checkable_with_allow_placeholders_only_there(tmp_path):
     import vitae.verify.letter as vl
     tpl = TEMPLATES / "letter.typ"
@@ -431,6 +464,7 @@ def test_scratch_copies_do_not_feed_the_placeholder_list(tmp_path):
     assert placeholders.placeholders_from(tmp_path) == ("[Real sample]",)
 
 
+@pytest.mark.typst
 def test_letter_placeholders_are_derived_from_the_template_source(tmp_path):
     # A span nobody listed anywhere is a placeholder as soon as a template writes it (salutation included).
     (tmp_path / "letter.typ").write_text("Dear \\[Zorblax Recipient\\],\n\n\\[Opening hook for this employer\\]\n", encoding="utf-8")
@@ -440,6 +474,7 @@ def test_letter_placeholders_are_derived_from_the_template_source(tmp_path):
     assert [lvl for lvl, _ in found] == [Level.FAIL] and "[Zorblax Recipient]" in found[0][1]
 
 
+@pytest.mark.typst
 def test_bare_salutation_is_not_a_placeholder_but_its_bracketed_form_is(tmp_path):
     # Boundary: the same words without brackets are a legitimate salutation; only the bracketed span is the sample.
     (tmp_path / "letter.typ").write_text("Dear \\[Hiring Manager\\],\n", encoding="utf-8")
@@ -455,16 +490,19 @@ _ESCAPED_PROFILE = PROFILE_PLACEHOLDER.replace("[", "\\[").replace("]", "\\]")
 ALL_TEMPLATE_FILES = sorted(p for p in TEMPLATES.rglob("*.typ") if not p.name.startswith(("_raw", "_drawn")))
 
 
+@pytest.mark.typst
 def test_profile_placeholder_left_in_a_cv_is_a_fail(tmp_path):
     out = placeholders.check_placeholders(_ctx(tmp_path, f"Alix Bernard\n{_ESCAPED_PROFILE}"))
     assert out[0][0] == Level.FAIL and "profile or portfolio" in out[0][1]
 
 
+@pytest.mark.typst
 def test_profile_placeholder_replaced_by_a_fact_passes(tmp_path):
     ctx = _ctx(tmp_path, "Alix Bernard\nalix-bernard.example/portfolio")
     assert placeholders.check_placeholders(ctx) == []
 
 
+@pytest.mark.typst
 def test_language_placeholder_left_in_a_cv_is_a_fail(tmp_path):
     out = placeholders.check_placeholders(_ctx(tmp_path, "\\[Language\\] (\\[level as stated\\])"))
     assert out[0][0] == Level.FAIL
@@ -503,16 +541,19 @@ def test_mask_run_is_judged_inside_one_token():
     assert placeholders.mask_tokens("XXX\fXXX") == []
 
 
+@pytest.mark.typst
 def test_mask_on_the_page_is_a_warn_naming_the_token(tmp_path):
     out = placeholders.check_placeholders(_ctx(tmp_path, "Permit no. 2018-XXXX"))
     assert [lvl for lvl, _ in out] == [Level.WARN]
     assert '"2018-XXXX"' in out[0][1] and "ask the candidate" in out[0][1] and "leave the item off" in out[0][1]
 
 
+@pytest.mark.typst
 def test_roman_numeral_and_short_run_are_silent(tmp_path):
     assert _levels(_ctx(tmp_path, "Chapter XXIII, section XXX, ref xxx-xxx")) == []
 
 
+@pytest.mark.typst
 def test_mask_warns_come_last_and_list_is_capped(tmp_path):
     body = "\\[note here\\] " + " ".join(f"AAXXXX{i}" for i in range(7))
     out = placeholders.check_placeholders(_ctx(tmp_path, body))
@@ -521,6 +562,7 @@ def test_mask_warns_come_last_and_list_is_capped(tmp_path):
     assert "AAXXXX0" in out[1][1] and "AAXXXX4" in out[1][1] and "AAXXXX5" not in out[1][1] and "(+2 more)" in out[1][1]
 
 
+@pytest.mark.typst
 def test_mask_in_the_facts_is_not_reported_twice(tmp_path):
     from vitae.verify.text import check_facts_coverage
     ctx = _ctx(tmp_path, "Permit no. 2018-XXXX")

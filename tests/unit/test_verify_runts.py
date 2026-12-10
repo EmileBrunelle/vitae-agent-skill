@@ -56,6 +56,7 @@ def _bullets(first, rest):
     return f"- {first}{rest}\n- Second bullet, one line.\n"
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("script", sorted(SCRIPTS))
 def test_runt_fails_full_last_line_and_one_line_pass(tmp_path, script):
     font, first, closing, runt, rtl = SCRIPTS[script]
@@ -71,6 +72,7 @@ def test_runt_fails_full_last_line_and_one_line_pass(tmp_path, script):
     assert _bullet_runts(one) == []
 
 
+@pytest.mark.typst
 def test_runt_after_natural_wrap_fails(tmp_path):
     """No forced break: the text itself wraps and leaves one short word on the second line."""
     first = SCRIPTS["latin"][1]
@@ -83,6 +85,7 @@ def test_runt_after_natural_wrap_fails(tmp_path):
     pytest.fail("no width produced a lone last word")
 
 
+@pytest.mark.typst
 def test_no_lib_marker_is_not_measured_never_a_fail(tmp_path):
     src = "#set page(width: 330pt, height: 200pt)\n- Plain list item that wraps onto the next line because it is long \\ ms.\n"
     typ = tmp_path / "plain.typ"
@@ -99,6 +102,7 @@ def test_gate_is_registered_and_needs_the_query():
     assert "bullet-runts" in [g.name for g in LAYOUT_GATES]
 
 
+@pytest.mark.typst
 def test_pypdf_fallback_downgrades_to_warn(tmp_path):
     font, first, _, runt, rtl = SCRIPTS["latin"]
     ctx = _compile(tmp_path, "pp", font, _bullets(first, f" \\ {runt}"), rtl)
@@ -160,6 +164,7 @@ def _compile_doc(tmp_path, name, page, body):
     return _context(*_write_doc(tmp_path, name, page, body))
 
 
+@pytest.mark.typst
 def test_small_type_measures_each_bullet_from_its_own_line(tmp_path):
     """Tight 6pt type: the previous bullet's line sits within 8pt of the next marker. A real runt must still
     be found, and a bullet next to one-line bullets is not judged on their lines."""
@@ -173,6 +178,7 @@ def test_small_type_measures_each_bullet_from_its_own_line(tmp_path):
     assert _bullet_runts(full) == []
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("sidebar_left", [True, False])
 def test_runt_next_to_a_sidebar_is_found(tmp_path, sidebar_left):
     side = "[" + " \\ ".join(f"Sidebar line {i} of words" for i in range(14)) + "]"
@@ -186,6 +192,7 @@ def test_runt_next_to_a_sidebar_is_found(tmp_path, sidebar_left):
     assert "ms." in out[0][1]
 
 
+@pytest.mark.typst
 def test_right_flushed_line_after_a_ltr_bullet_is_not_its_continuation(tmp_path):
     """The bullet's text ends at the column's right edge; a right-aligned paragraph right below shares that
     edge but is not the bullet's second line (left-to-right text continues on the LEFT edge)."""
@@ -223,6 +230,7 @@ def test_runt_at_the_top_of_the_next_page_is_found(split_ctx):
     assert [lvl for lvl, _ in out] == [Level.FAIL], out
     assert "ms." in out[0][1]
 
+@pytest.mark.typst
 def test_inline_separator_is_not_a_bullet(tmp_path):
     """drawn-marker used as an inline separator dot must not be tagged <vitae-bullet>; list-marker is."""
     from vitae.verify.groups.query import typst_values
@@ -240,6 +248,7 @@ def test_next_page_runt_is_reported_on_its_own_page(split_ctx):
     assert "page 2" in _bullet_runts(split_ctx)[0][1]
 
 
+@pytest.mark.typst
 def test_complete_bullet_then_aligned_line_on_next_page_is_not_a_runt(tmp_path):
     """The bullet ended on page 1 above the bottom; page 2 starts with a short line at the same left edge."""
     for room in range(10, 30, 4):   # beyond that the bullet is within ~2 line pitches of the bottom: a continuation cannot be excluded
@@ -249,6 +258,7 @@ def test_complete_bullet_then_aligned_line_on_next_page_is_not_a_runt(tmp_path):
         assert _bullet_runts(ctx) == [], room
 
 
+@pytest.mark.typst
 def test_runt_is_found_whatever_the_room_left_widow_orphan_control(tmp_path):
     """Typst moves the last two lines together, so page 1 can end two line pitches above the content bottom:
     every split of a 5-line bullet whose last word lands alone on page 2 is found."""
@@ -264,6 +274,7 @@ def test_runt_is_found_whatever_the_room_left_widow_orphan_control(tmp_path):
     assert split >= 3   # the sweep must reach splits, widow/orphan ones included
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize(("top", "bottom"), [(20, 60), (60, 20)])
 def test_runt_is_found_with_unequal_margins(tmp_path, top, bottom):
     page = f"width: 330pt, height: 160pt, margin: (top: {top}pt, bottom: {bottom}pt, x: 20pt)"
@@ -279,6 +290,7 @@ def test_runt_is_found_with_unequal_margins(tmp_path, top, bottom):
     pytest.fail("no room made the bullet break across pages")
 
 
+@pytest.mark.typst
 def test_complete_bullet_far_above_the_bottom_with_a_small_bottom_margin_is_not_a_runt(tmp_path):
     """Top margin 60, bottom 20: the bullet ends 50pt above the content bottom, which page 1's text shows."""
     page = "width: 330pt, height: 160pt, margin: (top: 60pt, bottom: 20pt, x: 20pt)"
@@ -290,6 +302,7 @@ def test_complete_bullet_far_above_the_bottom_with_a_small_bottom_margin_is_not_
         assert _bullet_runts(ctx) == [], room
 
 
+@pytest.mark.typst
 def test_next_bullet_with_a_lowered_inline_element_does_not_hide_the_runt(tmp_path):
     body = f"- {LATIN_FIRST} \\ ms.\n- Cut floor area by #box(baseline: 4pt)[30] m2 across sites.\n"
     ctx = _compile_doc(tmp_path, "low", "width: 330pt, height: 200pt, margin: 20pt", body)
@@ -298,6 +311,7 @@ def test_next_bullet_with_a_lowered_inline_element_does_not_hide_the_runt(tmp_pa
     assert "ms." in out[0][1]
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("sidebar_left", [True, False])
 def test_runt_next_to_a_justified_sidebar_with_a_narrow_gutter_is_found(tmp_path, sidebar_left):
     side = "[" + " ".join(f"Sidebar words {i} of a justified paragraph text" for i in range(14)) + "]"

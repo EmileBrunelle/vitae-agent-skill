@@ -70,6 +70,7 @@ def _compile_two(tmp_path, rhythm="1.0"):
     return _build(tmp_path, TWO_ROLES, rhythm=rhythm)
 
 
+@pytest.mark.typst
 def test_fixture_compiles_with_one_employer_and_two_roles(tmp_path):
     typ = _compile_two(tmp_path)
     pdf = typst.compile(str(typ))
@@ -81,6 +82,7 @@ def test_fixture_compiles_with_one_employer_and_two_roles(tmp_path):
     assert [h["value"]["org"] for h in heads if h["value"]["kind"] == "entry"] == ["Full-time", "Co-op"]
 
 
+@pytest.mark.typst
 def test_gap_between_stacked_roles_matches_a_plain_entry_and_clears_the_inner_gap_ratio(tmp_path):
     w = _words(_compile_two(tmp_path))
     # whitespace between lines (what verify.py's group-proximity check compares), not the baseline pitch
@@ -94,6 +96,7 @@ def test_gap_between_stacked_roles_matches_a_plain_entry_and_clears_the_inner_ga
     assert plain <= inter_role < plain + 6, (inter_role, plain)
 
 
+@pytest.mark.typst
 def test_first_role_keeps_the_tight_gap_under_the_employer_line(tmp_path):
     w = _words(_compile_two(tmp_path))
     under_employer = _y(w, "Senior")[2] - _y(w, "Acme")[2]
@@ -101,6 +104,7 @@ def test_first_role_keeps_the_tight_gap_under_the_employer_line(tmp_path):
     assert under_employer < inter_role
 
 
+@pytest.mark.typst
 def test_inter_role_gap_and_group_gap_scale_with_rhythm(tmp_path):
     def measure(r):
         w = _words(_build(tmp_path, TWO_ROLES, rhythm=r))
@@ -116,6 +120,7 @@ def _page_of(words, token):
     return _y(words, token)[0]
 
 
+@pytest.mark.typst
 def test_a_role_near_the_page_bottom_moves_whole_to_the_next_page(tmp_path):
     bullets = "\n".join(f"- Filler line number {i}" for i in range(30))
     body = ('#employer("Acme Corp", "X")[\n'
@@ -141,6 +146,7 @@ def test_a_role_near_the_page_bottom_moves_whole_to_the_next_page(tmp_path):
     assert moved
 
 
+@pytest.mark.typst
 def test_employer_line_is_not_orphaned_at_a_page_bottom(tmp_path):
     page = '#set page(width: 12cm, height: 12cm, margin: 1cm)\n'
     seen_page2 = False
@@ -154,6 +160,7 @@ def test_employer_line_is_not_orphaned_at_a_page_bottom(tmp_path):
     assert seen_page2
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("call", [
     '#employer("Acme", none)[#employer-role("R", "Full-time", "2023", none)[- x]]',
     '#employer("Acme", "")[#employer-role("R", none, "2023", "")[- x]]',
@@ -199,6 +206,7 @@ REAL_PAGE = ('#set page(width: 21.59cm, height: 27.94cm, margin: 1.6cm)\n'
              '#set list(spacing: 0.55em)\n')
 
 
+@pytest.mark.typst
 def test_employer_boundary_reads_stronger_than_role_boundary_than_bullet_gap(tmp_path):
     w = _words(_build(tmp_path, _real_shape(), page=REAL_PAGE))
     pitch = _y(w, "two", 0)[2] - _y(w, "one", 0)[3]            # whitespace between two bullets
@@ -210,6 +218,7 @@ def test_employer_boundary_reads_stronger_than_role_boundary_than_bullet_gap(tmp
     assert below_employer < bullet_to_role, (below_employer, bullet_to_role)
 
 
+@pytest.mark.typst
 def test_verify_finds_no_group_proximity_or_entry_separation_warning(tmp_path):
     typ = _build(tmp_path, _real_shape(), page=REAL_PAGE)
     pdf = typ.with_suffix(".pdf")
@@ -223,6 +232,7 @@ def test_verify_finds_no_group_proximity_or_entry_separation_warning(tmp_path):
     assert ratios and min(ratios) >= 1.2, ratios
 
 
+@pytest.mark.typst
 def test_explicit_employer_above_is_honoured_and_scaled_by_rhythm(tmp_path):
     def gap(r, above=""):
         body = ('#employer-role("R", "Full-time", "2023", none)[\n- Last bullet\n]\n'

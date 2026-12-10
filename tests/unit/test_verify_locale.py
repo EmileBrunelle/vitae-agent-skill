@@ -19,6 +19,7 @@ def _expected_version():
     return m.group(1)
 
 
+@pytest.mark.typst
 def test_reads_of_non_ascii_files_do_not_depend_on_the_locale(tmp_path):
     expected = {
         "gated": True, "lib": ["WARN"], "academic": True, "letter": True, "leading_warn": True, "size_warn": True,

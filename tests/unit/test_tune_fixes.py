@@ -55,6 +55,7 @@ def test_tune_keeps_comment_in_par_rule(tmp_path, monkeypatch):
     assert code == 0 and "// tight\n" in p.read_text()
 
 
+@pytest.mark.typst
 def test_crlf_preserved_on_success_and_failure(tmp_path, monkeypatch):
     crlf = BASE.replace("\n", "\r\n")
     p = put(tmp_path, crlf)
@@ -206,6 +207,7 @@ def test_a_cv_that_compiles_is_tuned(tmp_path, monkeypatch, capsys):
     assert "nothing was tuned" not in capsys.readouterr().out
 
 
+@pytest.mark.typst
 def test_a_real_cv_without_a_title_never_prints_page_count_off(tmp_path, monkeypatch, capsys):
     """End to end (real Typst, real probes): the refusal comes from the first compile and names the title."""
     from vitae.core import env

@@ -2,6 +2,7 @@
 import dataclasses
 import shutil
 
+import pytest
 import typst
 from _paths import ROOT
 from vitae.core.level import Level
@@ -23,11 +24,13 @@ def _ctx(tmp_path, font, marker):
     return make_context(str(typ), str(out), pdf.extract_text(str(out), "pdfium"), src, "pdfium", can_query=True)
 
 
+@pytest.mark.typst
 def test_markers_with_ink_pass_even_on_a_font_the_table_lacks(tmp_path):
     for kind in ("dot", "square"):
         assert _marker_ink(_ctx(tmp_path, "Libertinus Serif", f'list-marker("{kind}", black)')) == []
 
 
+@pytest.mark.typst
 def test_markers_removed_fail_with_cause_and_fix(tmp_path):
     out = _marker_ink(_ctx(tmp_path, "Libertinus Serif", "bullet-marked(box(width: 4pt))"))
     assert [lvl for lvl, _ in out] == [Level.FAIL]
@@ -35,16 +38,19 @@ def test_markers_removed_fail_with_cause_and_fix(tmp_path):
     assert "2 of 2 list item(s) have no marker ink" in msg and "Cause:" in msg and "Fix:" in msg
 
 
+@pytest.mark.typst
 def test_marker_in_the_page_colour_fails(tmp_path):
     out = _marker_ink(_ctx(tmp_path, "Geist", 'list-marker("dot", white)'))
     assert [lvl for lvl, _ in out] == [Level.FAIL]
 
 
+@pytest.mark.typst
 def test_pypdf_fallback_downgrades_to_warn(tmp_path):
     ctx = dataclasses.replace(_ctx(tmp_path, "Geist", "bullet-marked(box(width: 4pt))"), backend="pypdf")
     assert [lvl for lvl, _ in _marker_ink(ctx)] == [Level.WARN]
 
 
+@pytest.mark.typst
 def test_no_lib_marks_is_silent(tmp_path):
     assert _marker_ink(dataclasses.replace(_ctx(tmp_path, "Geist", "[•]"), marks=None)) == []
 
@@ -53,6 +59,7 @@ def test_gate_is_registered_and_needs_the_query():
     assert "marker-ink" in [g.name for g in LAYOUT_GATES]
 
 
+@pytest.mark.typst
 def test_ink_gates_share_one_raster_per_page(tmp_path, monkeypatch):
     """The proximity gate and this one read the same 300 dpi page: one render per page, and a rebuilt PDF is re-rendered."""
     from vitae.verify.groups import ink
@@ -74,6 +81,7 @@ def test_ink_gates_share_one_raster_per_page(tmp_path, monkeypatch):
     assert len(ink._shared) <= ink._SHARED_PAGES
 
 
+@pytest.mark.typst
 def test_raster_key_sees_a_same_size_same_mtime_rebuild_and_a_backend_switch(tmp_path, monkeypatch):
     """A coarse-mtime filesystem keeps size and mtime across a rebuild; the key still changes with content and backend."""
     import os

@@ -45,6 +45,7 @@ def _columns(ctx):
     return measure_columns(ctx.marks, ctx.bullets.located)
 
 
+@pytest.mark.typst
 def test_inverted_list_fails_with_both_pitches(tmp_path):
     """Leading above the list spacing: the wrapped line sits farther from its bullet than the next bullet does."""
     out = _spacing_rhythm(_ctx(tmp_path, _list(1.0, 0.4)))
@@ -56,12 +57,14 @@ def test_inverted_list_fails_with_both_pitches(tmp_path):
     assert f"{c.wrapped:.1f}pt" in msg and f"{c.bullet:.1f}pt" in msg
 
 
+@pytest.mark.typst
 def test_flat_list_fails(tmp_path):
     out = _spacing_rhythm(_ctx(tmp_path, _list(0.65, 0.65)))
     assert [lvl for lvl, _ in out] == [Level.FAIL], out
     assert "flat" in out[0][1]
 
 
+@pytest.mark.typst
 def test_healthy_list_passes(tmp_path):
     ctx = _ctx(tmp_path, _list(0.5, 1.0))
     assert _spacing_rhythm(ctx) == []
@@ -69,6 +72,7 @@ def test_healthy_list_passes(tmp_path):
     assert c.wrapped is not None and c.bullet is not None and c.bullet - c.wrapped >= 4
 
 
+@pytest.mark.typst
 def test_threshold_is_half_a_point(tmp_path):
     """Just above the step passes, just below fails: the limit sits at 0.5pt, not at zero."""
     ctx = _ctx(tmp_path, _list(0.65, 0.65), name="t")
@@ -82,17 +86,20 @@ def test_threshold_is_half_a_point(tmp_path):
     assert check_rhythm(ctx.marks, ctx.bullets, fail=fail, min_step=c.bullet - c.wrapped - 0.1) == []
 
 
+@pytest.mark.typst
 def test_no_wrapped_bullet_is_info_not_a_fail(tmp_path):
     out = _spacing_rhythm(_ctx(tmp_path, _list(1.0, 0.4, text="One short line.")))
     assert [lvl for lvl, _ in out] == [Level.INFO], out
     assert "not measured" in out[0][1]
 
 
+@pytest.mark.typst
 def test_single_bullet_pair_is_not_enough(tmp_path):
     out = _spacing_rhythm(_ctx(tmp_path, _list(1.0, 0.4, n=2)))
     assert [lvl for lvl, _ in out] == [Level.INFO], out
 
 
+@pytest.mark.typst
 def test_two_columns_are_judged_apart(tmp_path):
     """One healthy list beside one inverted list: only the inverted column fails, and it is named by its x."""
     good = "[\n" + _list(0.5, 1.0) + "]"
@@ -107,6 +114,7 @@ def test_two_columns_are_judged_apart(tmp_path):
     assert f"x={max(c.x for c in cols):.0f}pt" in out[0][1]
 
 
+@pytest.mark.typst
 @pytest.mark.skipif("noto naskh arabic" not in {f.lower() for f in typst.Fonts().families()}, reason="Arabic font missing")
 def test_right_to_left_lists(tmp_path):
     bad = _spacing_rhythm(_ctx(tmp_path, _list(1.0, 0.4, text=ARABIC), font="Noto Naskh Arabic", rtl=True, name="a1"))
@@ -115,6 +123,7 @@ def test_right_to_left_lists(tmp_path):
     assert good == []
 
 
+@pytest.mark.typst
 def test_an_entry_head_between_bullets_separates_them(tmp_path):
     """The gap from an entry's last bullet to the next entry, past its head, is not a bullet pitch."""
     mark = ('#context [#metadata((text: "Next", kind: "entry", page: here().position().page, '
@@ -125,6 +134,7 @@ def test_an_entry_head_between_bullets_separates_them(tmp_path):
     assert _columns(_ctx(tmp_path, whole, name="s2"))[0].pairs == 5
 
 
+@pytest.mark.typst
 def test_no_lib_marker_is_not_measured_never_a_fail(tmp_path):
     src = "#set page(width: 330pt, height: 200pt)\n- Plain list item that wraps onto the next line because it is long \\ ms.\n"
     typ = tmp_path / "plain.typ"
@@ -142,6 +152,7 @@ def test_without_query_warns():
     assert [lvl for lvl, _ in out] == [Level.WARN]
 
 
+@pytest.mark.typst
 def test_pypdf_fallback_downgrades_to_warn(tmp_path):
     ctx = _ctx(tmp_path, _list(1.0, 0.4), name="pp")
     ctx = dataclasses.replace(ctx, backend="pypdf")
@@ -157,12 +168,14 @@ def test_gate_is_registered_and_needs_the_query():
     assert gate.applies(without_query) is False
 
 
+@pytest.mark.typst
 def test_far_apart_bullets_are_not_a_bullet_pitch(tmp_path):
     """Bullets more than three line heights apart have something between them: no pair, so INFO."""
     out = _spacing_rhythm(_ctx(tmp_path, _list(0.5, 5.0), name="far"))
     assert [lvl for lvl, _ in out] == [Level.INFO], out
 
 
+@pytest.mark.typst
 def test_the_next_entry_head_line_is_not_a_bullet_line(tmp_path):
     """A role line right under the last bullet shares its left edge and sits close; it is the next entry, not the
     bullet's wrapped line, so it must not enter the wrapped pitch."""
@@ -182,6 +195,7 @@ def test_the_next_entry_head_line_is_not_a_bullet_line(tmp_path):
     assert min(len(ls) for _, ls in with_head) >= 2
 
 
+@pytest.mark.typst
 def test_a_section_heading_under_the_last_bullet_is_not_a_wrapped_line(tmp_path):
     """A heading right under a list shares its edge but sits two line heights below: not part of the bullet.
     The wrapped bullet is the last one, so a heading taken for its second line would be the only wrapped pitch."""
@@ -207,6 +221,7 @@ def test_bullets_on_different_pages_are_not_paired():
     assert col.bullet is None
 
 
+@pytest.mark.typst
 def test_not_measured_info_names_the_counts_that_decided_it(tmp_path):
     """One-line bullets: the INFO says no column wraps (and how many columns); a wrapped list of two bullets says
     how many bullet pairs it has against how many are needed, and how many neighbouring pairs were left out."""

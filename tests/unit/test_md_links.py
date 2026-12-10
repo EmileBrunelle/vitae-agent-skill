@@ -46,6 +46,7 @@ def anchors(path):
     return out
 
 
+@pytest.mark.typst
 def test_relative_md_links_resolve():
     errors = []
     for src in md_files():

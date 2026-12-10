@@ -39,6 +39,7 @@ def both(monkeypatch, capsys):
     return go
 
 
+@pytest.mark.typst
 def test_pass_agrees_with_text_mode_and_stdout_is_one_json_object(both, template_fonts):
     """Mutation: a wrong verdict/exit_code mapping, or any stray print on stdout, breaks the first lines."""
     (t_rc, _, t_out, _), (j_rc, j_footer, j_out, j_err) = both("--allow-placeholders")
@@ -51,6 +52,7 @@ def test_pass_agrees_with_text_mode_and_stdout_is_one_json_object(both, template
     assert "extraction" in j_err and "extraction" in t_out         # the dump moved to stderr, text mode keeps it on stdout
 
 
+@pytest.mark.typst
 def test_fail_agrees_with_text_mode_and_every_fail_and_warn_line_is_a_check(both):
     """The FAIL comes from asking for 3 pages of a 1-page template (and the unreplaced samples), so no font is needed."""
     (t_rc, _, t_out, _), (j_rc, _, j_out, _) = both(pages="3")
@@ -143,6 +145,7 @@ def test_doctor_failure_is_fail_exit_1(monkeypatch, capsys):
     assert rc == 1 and d["tool"] == "doctor" and d["verdict"] == "FAIL" and d["exit_code"] == 1
 
 
+@pytest.mark.typst
 def test_doctor_supports_json(monkeypatch, capsys):
     with pytest.raises(SystemExit) as exc:      # --doctor ends in sys.exit in text mode; --json returns instead
         _run(monkeypatch, capsys, "--doctor")

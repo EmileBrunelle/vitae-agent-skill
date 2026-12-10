@@ -88,28 +88,33 @@ def _calls(log: Path) -> list[str]:
 
 
 class TestOldCliWithPythonApi:
+    @pytest.mark.typst
     def test_the_route_is_the_api_for_an_old_cli(self, fake_cli, monkeypatch):
         fake_cli("0.13.1")
         _api(monkeypatch)
         assert env.typst_route().compile == "api"
 
+    @pytest.mark.typst
     def test_compile_goes_through_the_api(self, fake_cli, tmp_path, monkeypatch):
         log = fake_cli("0.13.1")
         _api(monkeypatch)
         ok, _ = pdf.typst_compile(_typ(tmp_path), str(tmp_path / "a.pdf"), standards=True)
         assert ok and _calls(log) == [] and FakeCompiler.calls == [f"compile {tmp_path / 'a.typ'}"]
 
+    @pytest.mark.typst
     def test_fonts_go_through_the_api(self, fake_cli, monkeypatch):
         log = fake_cli("0.13.1")
         _api(monkeypatch)
         assert env.typst_fonts() == ["ApiFont"] and _calls(log) == []
 
+    @pytest.mark.typst
     def test_query_goes_through_the_api(self, fake_cli, tmp_path, monkeypatch):
         log = fake_cli("0.13.1")
         _api(monkeypatch)
         assert query.typst_values(_typ(tmp_path), "<m>") == [{"text": "from-api"}]
         assert _calls(log) == []
 
+    @pytest.mark.typst
     def test_old_cli_still_answers_query_and_fonts_when_the_api_cannot(self, fake_cli, tmp_path, monkeypatch):
         """A compile-only API has no query / fonts: the old CLI, which writes no PDF for them, is better than nothing."""
         log = fake_cli("0.13.1")
@@ -120,6 +125,7 @@ class TestOldCliWithPythonApi:
 
 
 class TestUsableCli:
+    @pytest.mark.typst
     def test_new_cli_is_used_for_everything(self, fake_cli, tmp_path, monkeypatch):
         log = fake_cli("0.15.0")
         _api(monkeypatch)
@@ -128,6 +134,7 @@ class TestUsableCli:
         assert ok and env.typst_fonts() == ["CliFont"]
         assert [c.split()[0] for c in _calls(log)] == ["compile", "fonts"] and FakeCompiler.calls == []
 
+    @pytest.mark.typst
     def test_png_render_follows_the_same_route(self, fake_cli, tmp_path, monkeypatch):
         log = fake_cli("0.13.1")
         _api(monkeypatch)
@@ -203,6 +210,7 @@ class TestProbedOncePerProcess:
         assert "OK    typst 0.15.0 (CLI)" in capsys.readouterr().out
 
 
+@pytest.mark.typst
 def test_warnings_returned_as_a_tuple_are_kept(fake_cli, tmp_path, monkeypatch):
     fake_cli("0.13.1")
     _api(monkeypatch)

@@ -60,6 +60,7 @@ def paren_pdf(tmp_path):
     return out
 
 
+@pytest.mark.typst
 def test_the_fixture_really_has_the_smalot_shape(paren_pdf):
     """Without this the other tests would pass on any PDF."""
     pytest.importorskip("pikepdf")
@@ -68,6 +69,7 @@ def test_the_fixture_really_has_the_smalot_shape(paren_pdf):
 
 @needs_pikepdf
 class TestWithPikepdf:
+    @pytest.mark.typst
     def test_no_literal_string_with_parens_remains_and_text_is_unchanged(self, paren_pdf):
         before = pdfium_text(str(paren_pdf))
         assert hexstrings.hexify_pdf(str(paren_pdf)) is True
@@ -75,17 +77,20 @@ class TestWithPikepdf:
         assert pdfium_text(str(paren_pdf)) == before
         assert LETTERS in before.replace("\r", "").replace("\n", "")
 
+    @pytest.mark.typst
     def test_lang_and_xmp_bytes_are_unchanged(self, paren_pdf):
         before = keep_bytes(str(paren_pdf))
         hexstrings.hexify_pdf(str(paren_pdf))
         assert keep_bytes(str(paren_pdf)) == before
 
+    @pytest.mark.typst
     def test_second_run_is_a_byte_identical_no_op(self, paren_pdf):
         hexstrings.hexify_pdf(str(paren_pdf))
         first = paren_pdf.read_bytes()
         assert hexstrings.hexify_pdf(str(paren_pdf)) is False
         assert paren_pdf.read_bytes() == first
 
+    @pytest.mark.typst
     def test_mutation_without_the_rewrite_the_parens_stay(self, paren_pdf, monkeypatch):
         """The content test is only worth something if disabling the rewrite makes it fail."""
         monkeypatch.setattr(hexstrings, "_rewrite", lambda pk, doc: False)
@@ -107,6 +112,7 @@ class TestWithPikepdf:
         assert ok and not nested_parens(page_content(str(tmp_path / "a.pdf")))
 
 
+@pytest.mark.typst
 def test_without_pikepdf_the_file_is_byte_identical(paren_pdf, monkeypatch):
     real_import = builtins.__import__
     real_import_module = importlib.import_module
@@ -130,6 +136,7 @@ def test_without_pikepdf_the_file_is_byte_identical(paren_pdf, monkeypatch):
     assert paren_pdf.read_bytes() == before
 
 
+@pytest.mark.typst
 @needs_pikepdf
 def test_a_too_old_pikepdf_leaves_the_file_untouched_and_the_doctor_says_so(paren_pdf, monkeypatch, capsys):
     from vitae.core import env
@@ -149,6 +156,7 @@ def test_version_tuple(v, t):
     assert hexstrings.version_tuple(v) == t
 
 
+@pytest.mark.typst
 @needs_pikepdf
 def test_an_unexpected_failure_leaves_the_file_and_warns_once(paren_pdf, monkeypatch, capsys):
     def boom(pk, doc):
@@ -161,6 +169,7 @@ def test_an_unexpected_failure_leaves_the_file_and_warns_once(paren_pdf, monkeyp
     assert capsys.readouterr().err.count("RuntimeError") == 1
 
 
+@pytest.mark.typst
 @needs_pikepdf
 def test_tiling_pattern_streams_are_rewritten_too(tmp_path):
     typ = tmp_path / "t.typ"

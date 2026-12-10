@@ -23,12 +23,14 @@ def build(folder):
     return pdf
 
 
+@pytest.mark.typst
 def test_band_does_not_change_the_draw():
     # the report carries family, accent, fonts, marker, labels: all identical with --band
     base = report("Jane Roe", "accounting")
     assert "humanist-quiet" in base and base == report("Jane Roe", "accounting", "--band")
 
 
+@pytest.mark.typst
 def test_band_text_extraction_identical(tmp_path):
     if not shutil.which("pdftotext"):
         pytest.skip("pdftotext not installed")
@@ -43,6 +45,7 @@ def test_band_text_extraction_identical(tmp_path):
         assert text(p_off, *flags) == text(p_on, *flags)
 
 
+@pytest.mark.typst
 def test_band_ignored_for_excluded_family(tmp_path):
     assert family("g", "software") == "color-band"
     r = init(tmp_path / "x", "g", "software", "--band")

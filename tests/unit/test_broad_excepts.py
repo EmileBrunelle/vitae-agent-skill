@@ -86,6 +86,7 @@ class TestQueryValuesPy:
                 return '[1, 2]'
         monkeypatch.setattr(query, "typst_py", lambda: types.SimpleNamespace(Compiler=Compiler))
 
+    @pytest.mark.typst
     def test_failing_first_route_falls_back_to_eval(self, monkeypatch):
         self._mod(monkeypatch, query_exc=RuntimeError("selector matched nothing"))
         assert query._values_py("a.typ", "<x>", None) == [1, 2]

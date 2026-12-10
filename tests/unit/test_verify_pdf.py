@@ -134,6 +134,7 @@ class TestFamilyFromPath:
 # ---------------------------------------------------------------- page count / text / boxes
 
 class TestCountPages:
+    @pytest.mark.typst
     @pytest.mark.parametrize("backend", BACKENDS)
     def test_two_pages(self, two_page, backend):
         assert pdf.count_pages(two_page, backend) == "2"
@@ -152,6 +153,7 @@ class TestCountPages:
 
 
 class TestExtractText:
+    @pytest.mark.typst
     @pytest.mark.parametrize("backend", BACKENDS)
     def test_every_backend_reads_the_words_in_order(self, two_page, backend):
         t = pdf.extract_text(two_page, backend)
@@ -161,6 +163,7 @@ class TestExtractText:
         # pages end with a blank line then \f
         assert pdf.extract_text(two_page, "pdfium") == "Hello world\nSecond line\n\n\x0cPage two\n\n\x0c"
 
+    @pytest.mark.typst
     @pytest.mark.parametrize("gap, newline", [(2, False), (5, False), (14, True), (200, True)],
                              ids=["tight", "word-space", "past-one-box-height", "wide-gap"])
     def test_pdfium_cuts_a_line_at_a_wide_same_row_gap(self, tmp_path, gap, newline):
@@ -170,6 +173,7 @@ class TestExtractText:
         assert ("Left\nRight" in text) is newline
         assert ("Left Right" in text) is (not newline)
 
+    @pytest.mark.typst
     @pytest.mark.parametrize("backend", [b for b in BACKENDS if b.values[0] != "pypdf"])
     def test_overlapping_line_boxes_stay_separate_lines(self, tmp_path, backend):
         # hard-edge's header at its tightened leading: the 25 pt name's box reaches over the title's below it
@@ -180,6 +184,7 @@ class TestExtractText:
         assert "Firstname Lastname" in lines
         assert any(ln.startswith("[Target title") for ln in lines)
 
+    @pytest.mark.typst
     def test_pdfium_empty_page_gives_blank_page(self, tmp_path):
         p = _compile(tmp_path, "empty", "#set page(width: 50pt, height: 50pt)\n#rect(width: 10pt, height: 10pt)")
         assert pdf.extract_text(p, "pdfium") == "\n\n\f"
@@ -193,11 +198,13 @@ class TestWordBoxes:
         monkeypatch.setattr(pdf, "pdf_backend", lambda: request.param)
         return request.param
 
+    @pytest.mark.typst
     def test_words_per_page(self, two_page, backend):
         pages = pdf.word_boxes(two_page, with_text=True)
         assert pages is not None
         assert [[w for _, w in pg] for pg in pages] == [["Hello", "world", "Second", "line"], ["Page", "two"]]
 
+    @pytest.mark.typst
     def test_boxes_are_in_points_top_down(self, two_page, backend):
         pages = pdf.word_boxes(two_page)
         assert pages is not None
@@ -206,11 +213,13 @@ class TestWordBoxes:
         assert second[1] > hello[3] - 3                                # next line is lower
         assert all(0 <= b[0] < b[2] <= 200 and 0 <= b[1] < b[3] <= 100 for b in (hello, world, second))
 
+    @pytest.mark.typst
     def test_without_text_returns_only_boxes(self, two_page, backend):
         pages = pdf.word_boxes(two_page)
         assert pages is not None
         assert all(len(b) == 4 for pg in pages for b in pg)
 
+    @pytest.mark.typst
     def test_unreadable_pdf_is_none_not_empty(self, tmp_path, backend):
         bad = tmp_path / "bad.pdf"
         bad.write_bytes(b"not a pdf")
@@ -301,6 +310,7 @@ class TestReadingOrder:
 # ---------------------------------------------------------------- unreadable PDFs
 
 class TestPdfUnreadable:
+    @pytest.mark.typst
     def test_valid_pdf(self, two_page):
         assert pdf.pdf_unreadable(two_page) is False
 
@@ -314,6 +324,7 @@ class TestPdfUnreadable:
         p.write_bytes(b"")
         assert pdf.pdf_unreadable(str(p)) is True
 
+    @pytest.mark.typst
     def test_header_only_is_unreadable(self, tmp_path):
         p = tmp_path / "x.pdf"
         p.write_bytes(b"%PDF-1.7\n%%EOF\n")
@@ -358,6 +369,7 @@ class TestRender:
         monkeypatch.setattr(pdf, "pdf_backend", lambda: "poppler")
         monkeypatch.setattr(pdf, "importable", lambda name: True)
 
+    @pytest.mark.typst
     @pytest.mark.skipif(not shutil.which("pdftoppm"), reason="pdftoppm missing")
     def test_hidden_pages_fall_back_to_pdftoppm_when_pdfium_raises_mid_document(self, two_page, tmp_path, monkeypatch):
         self._fail_on_page(monkeypatch, 2)
@@ -412,6 +424,7 @@ class TestRender:
         with Image.open(paths[0]) as im:
             assert im.size == (250, 125)               # 90 ppi of 200 x 100 pt
 
+    @pytest.mark.typst
     def test_render_crops_cuts_a_solid_band_and_removes_old_crops(self, tmp_path):
         p = _compile(tmp_path, "band", '#set page(width: 300pt, height: 200pt, margin: 20pt)\n'
                      '#rect(width: 100%, height: 50pt, fill: black)[#text(fill: white)[Title]]\nBody text')
@@ -428,6 +441,7 @@ class TestRender:
         with Image.open(paths[0]) as im:
             assert im.size[0] > 100 * 300 / 72 * 0.8            # a band at least ~100 pt wide at 300 ppi
 
+    @pytest.mark.typst
     def test_render_crops_of_a_plain_page_is_empty(self, two_page, tmp_path):
         assert pdf.render_crops(two_page, str(tmp_path / "c")) == ([], [])
 
@@ -451,6 +465,7 @@ class TestCompile:
         assert ok is False and err
         assert not (tmp_path / "a.pdf").exists()
 
+    @pytest.mark.typst
     @pytest.mark.skipif(not shutil.which("typst"), reason="typst CLI missing")
     @pytest.mark.parametrize("src, ok", [(DOC, True), ("#let x = (", False)], ids=["valid", "broken"])
     def test_cli_return_code_decides(self, tmp_path, src, ok):
@@ -460,6 +475,7 @@ class TestCompile:
         assert got is ok
         assert bool(text) is (not ok)
 
+    @pytest.mark.typst
     @pytest.mark.skipif(not shutil.which("typst"), reason="typst CLI missing")
     def test_typst_compile_reports_the_error(self, tmp_path):
         typ = tmp_path / "a.typ"
@@ -467,6 +483,7 @@ class TestCompile:
         ok, err = pdf.typst_compile(str(typ), str(tmp_path / "a.pdf"))
         assert ok is False and "error" in err
 
+    @pytest.mark.typst
     @pytest.mark.skipif(not shutil.which("typst"), reason="typst CLI missing")
     def test_typst_compile_ok(self, tmp_path):
         typ = tmp_path / "a.typ"
