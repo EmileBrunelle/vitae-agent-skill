@@ -16,6 +16,18 @@ from vitae.palette import DUOTONE
 DISPLAY_FACES = frozenset(n for pool in FONTS.values() for n, _ in pool["display"])
 BODY_FACES = frozenset(n for pool in FONTS.values() for n, _ in pool["body"])
 
+RULE_PT: dict[str, str] = {"hairline": "0.4pt", "medium": "0.9pt", "heavy": "1.6pt"}
+SKILLS_GAP_EM: dict[str, str] = {"tight": "0.18em", "open": "0.4em"}
+# date-style -> (weight, style, ink): ink "muted" = luma(110) (lib's muted grey), "body" = no fill, "accent" = the accent.
+DATE_STYLE_PARTS: dict[str, tuple[str, str, str]] = {
+    "bold-muted": ("bold", "normal", "muted"), "regular-muted": ("regular", "normal", "muted"),
+    "regular-body": ("regular", "normal", "body"), "bold-accent": ("bold", "normal", "accent"),
+    "italic-muted": ("regular", "italic", "muted"),
+}
+# specline -> (weight, ink) of the `specline(items, st: ..)` style; none draws no line.
+SPECLINE_PARTS: dict[str, tuple[str, str]] = {"accent": ("bold", "accent"), "muted": ("regular", "muted"),
+                                              "plain": ("regular", "body")}
+
 # Faces of the same class listed behind a drawn face (the family file's own tuple is replaced), at most this many.
 MATES = 2
 
@@ -54,7 +66,14 @@ def _blocks(picks: dict[str, str]) -> dict[str, str]:
                                  if folded else f'#languages(pairs, form: "{picks["languages-form"]}")')
     if "skills-form" in picks:
         groups = '(..groups, languages(pairs, form: "in-skills", label: "Languages"))' if folded else "groups"
-        out["skills-form"] = f'#skills({groups}, form: "{picks["skills-form"]}")'
+        extra = ""
+        if "skills-label" in picks:
+            extra += f', label-style: "{picks["skills-label"]}"'
+            if picks["skills-label"] == "accent":   # lib panics on label-style accent without an accent
+                extra += ", accent: accent"
+        if "skills-gap" in picks:
+            extra += f', label-gap: {SKILLS_GAP_EM[picks["skills-gap"]]}'
+        out["skills-form"] = f'#skills({groups}, form: "{picks["skills-form"]}"{extra})'
     return out
 
 
@@ -110,6 +129,37 @@ def _style_code(picks: dict[str, str], family: str | None, have: set[str] | None
     return out
 
 
+def _ink(ink: str, family: str | None, dates: bool = False) -> str:
+    """The Typst fill of a hand-written style: the accent (hue B for dates on a duotone family), lib's muted grey, or none."""
+    if ink == "accent":
+        return ", fill: " + ("accent2" if dates and family in DUOTONE else "accent")
+    return ", fill: luma(110)" if ink == "muted" else ""
+
+
+def _hand_code(picks: dict[str, str], family: str | None) -> dict[str, str]:
+    """The `#let` lines of the axes the builder copies by hand (no lib primitive reports them)."""
+    out: dict[str, str] = {}
+    if "date-style" in picks:
+        weight, style, ink = DATE_STYLE_PARTS[picks["date-style"]]
+        sty = ', style: "italic"' if style == "italic" else ""
+        out["date-style"] = f'#let date-st = it => text(size: 9pt, weight: "{weight}"{sty}{_ink(ink, family, True)}, it)'
+    if "heading-weight" in picks:
+        out["heading-weight"] = f'#let heading-weight = "{picks["heading-weight"]}"'
+    if "rule-weight" in picks:
+        out["rule-weight"] = f'#let rule-weight = {RULE_PT[picks["rule-weight"]]}'
+    if "name-weight" in picks:
+        out["name-weight"] = f'#let name-weight = "{picks["name-weight"]}"'
+    if "name-case" in picks:
+        out["name-case"] = f'#let name-case(it) = {"upper(it)" if picks["name-case"] == "caps" else "it"}'
+    if "specline" in picks:
+        if picks["specline"] == "none":
+            out["specline"] = "// specline=none: no keyword line under the name"
+        else:
+            weight, ink = SPECLINE_PARTS[picks["specline"]]
+            out["specline"] = f'#let specline-st = it => text(weight: "{weight}"{_ink(ink, family)}, it)'
+    return out
+
+
 def lib_code(picks: dict[str, str], family: str | None = None, dates: Sequence[str] = (),
              have: set[str] | None = None) -> dict[str, str]:
     """axis -> the Typst line that applies its pick, for every drawn axis of `picks`. On a duotone family the dates (and
@@ -132,7 +182,7 @@ def lib_code(picks: dict[str, str], family: str | None = None, dates: Sequence[s
         place = picks["date-place"]
         out["date-place"] = (f'#set-date-place("gutter"); #set-gutter-width({gutter_width_cm(dates):.1f}cm)'
                              if place == "gutter" else f'#set-date-place("{place}")')
-    return {**out, **_blocks(picks), **_page(picks)}
+    return {**out, **_hand_code(picks, family), **_blocks(picks), **_page(picks)}
 
 
 _WHERE = {
@@ -156,6 +206,14 @@ _WHERE = {
     "layout": "the body: `head`, `side` (skills, languages, contact) and `main` (experience, education) as content",
     "margins": "after the family's `#set page`",
     "date-place": "once, after the lib import",
+    "date-style": "after the lib import; pass `date-st: date-st` to every entry(..), replacing the family's own date-st (with "
+                  "accent-role name-dates lib recolours dates with the accent over any fill: that role only draws bold-accent)",
+    "heading-weight": "after the lib import; set `weight: heading-weight` in the family's own title-st (face and size stay)",
+    "rule-weight": "after the lib import; the thickness of the section rule: `stroke: rule-weight + <the rule colour>` "
+                   "(only drawn with a rule-above / rule-below boundary)",
+    "name-weight": "after the lib import; `weight: name-weight` on the name in the header (replaces its weight)",
+    "name-case": "after the lib import; set the name in the header as `name-case(name)`",
+    "specline": "the keyword line under the name: `specline(items, st: specline-st)` (lib.typ specline; none: omit the line)",
 }
 
 

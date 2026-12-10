@@ -15,6 +15,7 @@ from _paths import ROOT
 from hypothesis import given
 from hypothesis import strategies as st
 from vitae import variation
+from vitae.core.level import Level
 from vitae.design.font_classes import FACE_CLASS, FONT_CLASSES, display_class
 from vitae.design.tables import FONTS
 from vitae.palette import DUOTONE
@@ -28,6 +29,7 @@ from vitae.variation import (
     HUE_BINS,
     INDEX_MARGIN_FAMILIES,
     MARGIN_DROP,
+    NO_HEADER_AXES,
     NO_HEADING_AXES,
     OPTIONS,
     SIGNATURE_BOUNDARY,
@@ -51,6 +53,7 @@ from vitae.variation_snippets import (
     snippets,
 )
 from vitae.verify.groups import typst_values
+from vitae.verify.variation import check_variation
 
 NAMES = [f"Prenom{i} Nom{i * i % 97}" for i in range(200)]
 ALL_FACES = sorted(DISPLAY_FACES | BODY_FACES)
@@ -63,7 +66,7 @@ def test_same_input_same_banner_and_shape() -> None:
     assert a == draw("Marie Curie", family="swiss-grid", have=HAVE)
     b = banner(a)
     assert a["v"] == "4" and len(a["seed"]) == 12 and b.startswith("// VARIATION: v=4 seed=") and b.count("\n") == 0
-    assert len(AXES) == 20 and len(set(AXES)) == 20
+    assert len(AXES) == 28 and len(set(AXES)) == 28
     assert AXES[:11] == ("accent-role", "boundary", "meta-style", "languages-form", "skills-form", "heading-face",
                          "contact-style", "contact-layout", "layout", "margins", "date-place")   # order is load-bearing
 
@@ -116,8 +119,8 @@ def test_vary_never_draws_a_layout_over_every_family_and_500_seeds() -> None:
                 assert "layout" not in draw(f"seed-{i}", salt, family=family, conservative=True, have=HAVE), (family, i)
 
 
-NO_OWN_LINE = {"heading-class", "bullet-ink"}   # carried by heading-face / bullet
-FREE_VALUED = {"heading-face", "body-face", "heading-class", "accent-hue"}   # values outside OPTIONS: faces, classes, hue pick
+NO_OWN_LINE = {"heading-class", "bullet-ink", "skills-label", "skills-gap"}   # carried by heading-face / bullet / skills-form
+FREE_VALUED = {"heading-face", "body-face", "heading-class", "accent-hue", "date-style", "heading-weight", "rule-weight", "name-weight", "name-case", "specline", "skills-label", "skills-gap"}   # values outside OPTIONS: faces, classes, hue pick
 
 
 @pytest.mark.parametrize("conservative", [False, True])
@@ -377,7 +380,8 @@ def build_cv(picks: dict[str, str], family: str | None, date: str = "Jan 2023 �
     then the head, skills, languages and entry calls, laid out by `page-frame` when a layout was drawn."""
     code = lib_code(picks, family, [date])
     pre = [c for a, c in code.items() if a in ("accent-role", "meta-style", "date-place", "boundary", "contact-style",
-                                               "heading-face", "body-face", "margins", "entry-order", "org-style", "entry-sep", "bullet")]
+                                               "heading-face", "body-face", "margins", "entry-order", "org-style", "entry-sep", "bullet",
+                                               "date-style", "heading-weight", "rule-weight", "name-weight", "name-case", "specline")]
     head = code.get("contact-layout", "header-two-row(name, title, contact)")
     if "header-style" in code:
         head = code["header-style"].removeprefix("#").replace("[...]", f"[#{head}]")
@@ -507,6 +511,8 @@ def test_cli_text_json_and_unknown_family(capsys: pytest.CaptureFixture[str]) ->
     assert e.value.code == 2
 
 
+HAND_AXES = frozenset({"date-style", "heading-weight", "rule-weight", "name-weight", "name-case", "specline",
+                       "skills-label", "skills-gap"})
 EVERY_VALUE = [(axis, value) for axis, values in OPTIONS.items() for value in values]
 
 
@@ -522,7 +528,104 @@ def test_every_drawable_value_compiles_through_lib_and_is_reported(tmp_path: Pat
         axis = "bullet"
         value = "dash"
     else:
-        assert axis in lib_code(picks, None, ["Jan 2023 – Present"]) or value == SILENT.get(axis)
+        assert axis in lib_code(picks, None, ["Jan 2023 – Present"]) or value == SILENT.get(axis) or axis in NO_OWN_LINE
+    if axis in HAND_AXES:   # no lib primitive reports these: compiled in their context, nothing to query
+        picks |= {"skills-form": "grid", "boundary": "rule-above"} if axis in ("skills-label", "skills-gap", "rule-weight") else {}
+        code = lib_code(picks, None)
+        assert {"skills-label": "label-style", "skills-gap": "label-gap"}.get(axis, "") in code.get("skills-form", "") or axis not in NO_OWN_LINE
+        metadata_of(tmp_path, build_cv(picks, None))
+        return
     got = metadata_of(tmp_path, build_cv(picks, None))
     if SILENT.get(axis) != value or axis in ("boundary", "meta-style"):   # a lib default of page-frame / the header reports nothing
         assert (axis, value) in got, (axis, value, sorted(got))
+
+
+# ---- hand-written axes (date-style, heading-weight, rule-weight, header composition, skills labels)
+
+HEADER_HAND = ("name-weight", "name-case", "specline")
+LABEL_FORMS = {"grid", "inline-label", "table", "marked-grid"}
+WIDE = [f"Prenom{i} Nom{i * i % 997}" for i in range(1500)]
+
+
+def test_hand_written_axes_are_drawn_within_their_sets_and_deterministic() -> None:
+    for family in (None, "swiss-grid", "hard-edge", "gutter-rail"):
+        for n in WIDE[:150]:
+            p = draw(n, family=family, have=HAVE)
+            assert p == draw(n, family=family, have=HAVE)
+            for axis in HAND_AXES & set(p):
+                assert p[axis] in OPTIONS[axis], (axis, p[axis])
+            assert "date-style" in p
+
+
+def test_rule_weight_only_with_a_rule_drawing_boundary() -> None:
+    seen: set[str] = set()
+    for n in WIDE[:600]:
+        p = draw(n, family=None, have=HAVE)
+        assert ("rule-weight" in p) == (p.get("boundary") in ("rule-above", "rule-below")), p
+        seen |= {p["boundary"]} if "rule-weight" in p else set()
+    assert seen == {"rule-above", "rule-below"}
+    assert all("rule-weight" not in draw(n, family="gutter-rail", have=HAVE) for n in WIDE[:200])
+
+
+def test_skills_label_and_gap_follow_the_skills_form() -> None:
+    forms: dict[str, set[bool]] = {}
+    for n in WIDE[:600]:
+        p = draw(n, have=HAVE)
+        assert ("skills-label" in p) == (p["skills-form"] in LABEL_FORMS), p
+        assert ("skills-gap" in p) == (p["skills-form"] == "grid"), p
+        forms.setdefault(p["skills-form"], set()).add("skills-label" in p)
+    assert set(forms) == set(OPTIONS["skills-form"])
+
+
+def test_light_name_never_under_conservative_and_header_axes_absent_for_signature_headers() -> None:
+    for n in WIDE[:400]:
+        assert draw(n, conservative=True, have=HAVE).get("name-weight") != "light"
+    assert "light" in {draw(n, have=HAVE).get("name-weight") for n in WIDE[:400]}
+    for family in NO_HEADER_AXES:
+        for n in WIDE[:100]:
+            p = draw(n, family=family, have=HAVE)
+            assert not set(HEADER_HAND) & set(p), (family, p)
+    assert all(set(HEADER_HAND) <= set(draw(n, family="swiss-grid", have=HAVE)) for n in WIDE[:100])
+
+
+def test_name_dates_role_only_draws_the_accent_date_style() -> None:
+    for n in WIDE[:600]:
+        p = draw(n, have=HAVE)
+        if p["accent-role"] == "name-dates":
+            assert p["date-style"] == "bold-accent"
+
+
+@pytest.mark.parametrize("axis", sorted(HAND_AXES))
+def test_no_value_of_a_hand_written_axis_exceeds_60_percent(axis: str) -> None:
+    drawn = [p[axis] for n in WIDE if axis in (p := draw(n, have=HAVE))]
+    counts = Counter(drawn)
+    assert set(counts) == set(OPTIONS[axis]), (axis, counts)
+    assert max(counts.values()) <= 0.6 * len(drawn), (axis, counts)
+
+
+def test_hand_snippets_are_the_ready_to_paste_lets() -> None:
+    p = {"v": "4", "seed": "x", "date-style": "italic-muted", "heading-weight": "semibold", "rule-weight": "heavy",
+         "name-weight": "light", "name-case": "caps", "specline": "accent", "skills-form": "grid",
+         "skills-label": "caps", "skills-gap": "open"}
+    c = lib_code(p, None)
+    assert c["date-style"] == '#let date-st = it => text(size: 9pt, weight: "regular", style: "italic", fill: luma(110), it)'
+    assert c["heading-weight"] == '#let heading-weight = "semibold"' and c["rule-weight"] == "#let rule-weight = 1.6pt"
+    assert c["name-weight"] == '#let name-weight = "light"' and c["name-case"] == "#let name-case(it) = upper(it)"
+    assert c["specline"] == '#let specline-st = it => text(weight: "bold", fill: accent, it)'
+    assert c["skills-form"] == '#skills(groups, form: "grid", label-style: "caps", label-gap: 0.4em)'
+    acc = lib_code({**p, "skills-label": "accent"}, None)["skills-form"]
+    assert acc == '#skills(groups, form: "grid", label-style: "accent", accent: accent, label-gap: 0.4em)'
+    assert "accent:" not in c["skills-form"]
+    assert "fill: accent2" in lib_code({**p, "date-style": "bold-accent"}, "color-band")["date-style"]
+    assert "no keyword line" in lib_code({**p, "specline": "none"}, None)["specline"]
+
+
+def test_verify_accepts_a_banner_with_the_new_axes_and_old_banners() -> None:
+    new = ("// VARIATION: v=4 seed=abc date-place=inline date-style=bold-accent heading-weight=semibold rule-weight=medium "
+           "name-weight=regular name-case=caps specline=muted skills-label=caps skills-gap=tight\n")
+    out = check_variation("// vitae\n" + new + "#set page()\n", [])
+    assert [lv for lv, _ in out] == [Level.INFO] * len(out) and "date-style=bold-accent" in out[0][1]
+    parsed = parse_banner(new)
+    assert parsed is not None and parsed["specline"] == "muted"
+    old = check_variation("// vitae\n// VARIATION: v=4 seed=abc date-place=inline\n", [])
+    assert all(lv is Level.INFO for lv, _ in old)

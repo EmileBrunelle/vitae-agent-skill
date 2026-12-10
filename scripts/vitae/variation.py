@@ -41,7 +41,9 @@ T = TypeVar("T")
 # second draw an axis needs (a class, then a face of it; a hue bin, then a degree) and are never emitted.
 AXES: tuple[str, ...] = ("accent-role", "boundary", "meta-style", "languages-form", "skills-form", "heading-face",
                          "contact-style", "contact-layout", "layout", "margins", "date-place", "body-face", "accent-hue",
-                         "entry-order", "org-style", "bullet", "bullet-ink", "heading-class", "entry-sep", "header-style")
+                         "entry-order", "org-style", "bullet", "bullet-ink", "heading-class", "entry-sep", "header-style",
+                         "date-style", "heading-weight", "rule-weight", "name-weight", "name-case", "specline",
+                         "skills-label", "skills-gap")
 EXTRA_SLOTS: tuple[str, ...] = ("body-class", "hue-degree")
 SLOTS: tuple[str, ...] = (*AXES[:18], *EXTRA_SLOTS, *AXES[18:])
 
@@ -67,6 +69,22 @@ BULLETS = ("family", "dash", "dot", "square", "bar", "circle")
 BULLET_INKS = ("accent", "text", "muted")
 ENTRY_SEPS = ("em", "pipe", "dot", "paren")
 HEADER_STYLES = ("plain", "top-rule", "bottom-rule", "left-bar", "tinted", "centered")
+# Axes below are hand-written values no lib primitive reports (no `<vitae-axis>` metadata): each is always emitted when
+# drawn, with a snippet that is a plain `#let` the builder uses where the note says; they never sit in SILENT.
+# date-style: with accent-role name-dates lib recolours the dates with the accent whatever date-st says (the role wins),
+# so that role only draws bold-accent (the banner never names a muted date the document would not show).
+DATE_STYLES = ("bold-muted", "regular-muted", "regular-body", "bold-accent", "italic-muted")
+HEADING_WEIGHTS = ("bold", "semibold", "regular")
+RULE_WEIGHTS = ("hairline", "medium", "heavy")
+# rule-weight is drawn only when the drawn boundary draws a line (family-own rules are not touched).
+RULE_BOUNDARIES = frozenset({"rule-above", "rule-below"})
+NAME_WEIGHTS = ("bold", "regular", "light")
+NAME_CASES = ("as-is", "caps")
+SPECLINES = ("none", "accent", "muted", "plain")
+SKILLS_LABELS = ("bold", "caps", "accent", "muted")
+SKILLS_GAPS = ("tight", "open")
+SKILLS_LABEL_FORMS = frozenset({"grid", "inline-label", "table", "marked-grid"})
+SKILLS_GAP_FORMS = frozenset({"grid"})
 SILENT: dict[str, str] = {"boundary": "family", "meta-style": "family", "contact-layout": "line", "layout": "single",
                           "margins": "family", "entry-order": "role-first", "org-style": "family", "bullet": "family",
                           "entry-sep": "em"}
@@ -75,6 +93,9 @@ OPTIONS: dict[str, tuple[str, ...]] = {
     "skills-form": SKILLS_FORMS, "contact-style": CONTACT_STYLES, "contact-layout": CONTACT_LAYOUTS,
     "margins": MARGINS, "date-place": DATE_PLACES, "entry-order": ENTRY_ORDERS, "org-style": ORG_STYLES,
     "bullet": BULLETS, "bullet-ink": BULLET_INKS, "entry-sep": ENTRY_SEPS, "header-style": HEADER_STYLES,
+    "date-style": DATE_STYLES, "heading-weight": HEADING_WEIGHTS, "rule-weight": RULE_WEIGHTS,
+    "name-weight": NAME_WEIGHTS, "name-case": NAME_CASES, "specline": SPECLINES,
+    "skills-label": SKILLS_LABELS, "skills-gap": SKILLS_GAPS,
 }
 
 # Accent hue bins (degrees, inclusive, mod 360): none in palette's brown band (10-35) nor within 12 degrees of the 40-70
@@ -92,6 +113,7 @@ CONSERVATIVE_DROP: dict[str, frozenset[str]] = {
     "boundary": frozenset({"band"}),
     "org-style": frozenset({"caps"}),
     "header-style": frozenset({"tinted"}),
+    "name-weight": frozenset({"light"}),
 }
 # ... and the heading classes it forbids (condensed display headings are loud).
 CONSERVATIVE_HEADING_DROP: frozenset[FontClass] = frozenset({"condensed-display"})
@@ -214,6 +236,29 @@ def _style(d: _Digest) -> dict[str, str]:
     return picks
 
 
+def _hand_written(d: _Digest, family: str | None, picks: dict[str, str]) -> dict[str, str]:
+    """The axes whose values the builder copies by hand (no lib primitive): date-style, heading-weight, rule-weight (only
+    with a rule-drawing boundary), the header composition (never for NO_HEADER_AXES families) and the skills labels (by
+    skills-form). `picks` holds the accent-role, boundary and skills-form already drawn."""
+    out: dict[str, str] = {}
+    dates = ["bold-accent"] if picks["accent-role"] == "name-dates" else d.options("date-style")
+    out["date-style"] = d.take("date-style", dates)
+    if family not in NO_HEADING_AXES:
+        out["heading-weight"] = d.take("heading-weight", d.options("heading-weight"))
+        if picks.get("boundary") in RULE_BOUNDARIES:
+            out["rule-weight"] = d.take("rule-weight", d.options("rule-weight"))
+    if family not in NO_HEADER_AXES:
+        out["name-weight"] = d.take("name-weight", d.options("name-weight"))
+        out["name-case"] = d.take("name-case", d.options("name-case"))
+        out["specline"] = d.take("specline", d.options("specline"))
+    form = picks["skills-form"]
+    if form in SKILLS_LABEL_FORMS:
+        out["skills-label"] = d.take("skills-label", d.options("skills-label"))
+    if form in SKILLS_GAP_FORMS:
+        out["skills-gap"] = d.take("skills-gap", d.options("skills-gap"))
+    return out
+
+
 def draw(seed: str, salt: str = "", family: str | None = None, conservative: bool = False,
          have: set[str] | None = None) -> dict[str, str]:
     """{"v", "seed" (12 hex), then one pick per drawn axis} (axes at lib's silent default are absent). `have` = family
@@ -241,6 +286,7 @@ def draw(seed: str, salt: str = "", family: str | None = None, conservative: boo
     margins = [o for o in options("margins") if family not in INDEX_MARGIN_FAMILIES and o not in MARGIN_DROP.get(family or "", ())]
     if margins:
         picks["margins"] = take("margins", margins)
+    picks |= _hand_written(d, family, picks)
     places = [o for o in options("date-place") if o != "gutter" or family not in INDEX_MARGIN_FAMILIES]
     picks["date-place"] = take("date-place", places)
     out: dict[str, str] = {"v": str(VERSION), "seed": d.seed12}

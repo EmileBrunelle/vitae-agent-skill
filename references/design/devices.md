@@ -88,17 +88,36 @@ Typographic class of `heading-face`, drawn first among the classes with an insta
 
 `#header-frame(style: "<value>", accent: accent)[...]` wraps the header block in place of the family's outer `#block(...)`. `plain` (clean unframed typography), `top-rule` (weighted top accent rule), `bottom-rule` (bottom accent rule), `left-bar` (left vertical accent bar), `tinted` (soft 9% accent tint behind the header; omitted under `--conservative`), `centered` (centred axis; omitted on `header-two-row` and `margin-index`). Omitted on `avant-poster`, `color-band`, `gutter-rail`, and `hard-edge` (which keep their own signature headers).
 
-## Hand-written axes (no lib primitive, no metadata)
+The next eight axes have no lib primitive and no metadata: each is drawn from the seed, emitted in the banner and as a plain `#let` snippet; `verify` does not compare them.
 
-Each is drawn from the seed, emitted in the banner and as a plain `#let` snippet the builder uses where the note says; `verify` does not compare them (lib reports nothing).
+## date-style
 
-- `date-style` (bold-muted, regular-muted, regular-body, bold-accent, italic-muted): `#let date-st = ..`, passed as `date-st:` to every `entry`. Precedence: with `accent-role` `name-dates` lib recolours dates with the accent over any fill, so that role draws only `bold-accent`.
-- `heading-weight` (bold, semibold, regular): `weight:` of the family's section title-st. Not drawn for `gutter-rail`.
-- `rule-weight` (hairline 0.4pt, medium 0.9pt, heavy 1.6pt): section rule thickness; drawn only with a `rule-above` / `rule-below` boundary.
-- `name-weight` (bold, regular, light): weight of the name in the header; `light` is dropped by `--conservative`.
-- `name-case` (as-is, caps): the name set as `name-case(name)`.
-- `specline` (none, accent, muted, plain): the keyword line under the name, `specline(items, st: specline-st)`; none omits it.
-- `skills-label` (bold, caps, accent, muted): `label-style:` of `skills`, drawn for the grid, inline-label, table and marked-grid forms.
-- `skills-gap` (tight 0.18em, open 0.4em): `label-gap:` of `skills`, drawn for the grid form only.
+`#let date-st = ..`, passed as `date-st:` to every `entry`: `bold-muted`, `regular-muted`, `regular-body`, `bold-accent`, `italic-muted`. Precedence: with `accent-role` `name-dates` lib recolours dates with the accent over any fill, so that role draws only `bold-accent`.
 
-`name-weight`, `name-case` and `specline` are never drawn for `avant-poster`, `color-band`, `gutter-rail`, `hard-edge` (own masthead).
+## heading-weight
+
+`#let heading-weight = "<value>"`, used as `weight:` in the family's section title-st: `bold`, `semibold`, `regular`. Not drawn for `gutter-rail`.
+
+## rule-weight
+
+`#let rule-weight = <length>`, the section rule thickness: `hairline` (0.4pt), `medium` (0.9pt), `heavy` (1.6pt). Drawn only with a `rule-above` / `rule-below` boundary.
+
+## name-weight
+
+`#let name-weight = "<value>"`, weight of the name in the header: `bold`, `regular`, `light` (dropped by `--conservative`). Not drawn for the signature-header families.
+
+## name-case
+
+The name set as `name-case(name)`: `as-is`, `caps` (`upper`). Not drawn for the signature-header families.
+
+## specline
+
+The keyword line under the name, `specline(items, st: specline-st)`: `none` (omit the line), `accent` (bold, accent), `muted` (regular, muted grey), `plain` (regular, body ink). Not drawn for the signature-header families.
+
+## skills-label
+
+`label-style:` of `skills` (`accent` also passes `accent: accent`), carried by the skills-form line: `bold`, `caps`, `accent`, `muted`. Drawn for the `grid`, `inline-label`, `table` and `marked-grid` forms.
+
+## skills-gap
+
+`label-gap:` of `skills`, carried by the skills-form line: `tight` (0.18em), `open` (0.4em). Drawn for the `grid` form only.
