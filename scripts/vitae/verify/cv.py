@@ -60,7 +60,7 @@ from vitae.verify.review_record import (
 )
 from vitae.verify.source import drawn_fill, fill_args_ok
 from vitae.verify.typst import doc_body_size, doc_par_list
-from vitae.verify.variation import declares_boundary_none
+from vitae.verify.variation import declares_boundary_none, pages_hint
 
 # ---------- main gate ----------
 
@@ -534,6 +534,8 @@ def _check_cv(typ: str, target: PageTarget, *, facts: str | None = None, allow_p
     else:
         print(f"FAIL  pages: {pages} (expected {expected}) — cut or add real content in cv.typ "
               f"(or, if {expected} was the wrong target, re-run with the right page count)")
+        if hint := pages_hint(Path(typ).read_text(encoding="utf-8")):
+            print(f"NEXT  {hint}")
         fail = 1
 
     family = family_from_path(typ)

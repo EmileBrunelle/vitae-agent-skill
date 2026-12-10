@@ -1,4 +1,4 @@
-"""vitae.variation (vary v4): the draw is deterministic, never borrows a device, keeps to lib's own axes, respects the
+"""vitae.variation (vary v5): the draw is deterministic, never borrows a device, keeps to lib's own axes, respects the
 family and compatibility rules, re-hashes the heading face among the installed faces, and different seeds differ on
 several axes. The picks are compiled through lib.typ and compared with the `<vitae-axis>` metadata it emits."""
 import itertools
@@ -35,6 +35,7 @@ from vitae.variation import (
     OPTIONS,
     RULE_WEIGHTS,
     SIGNATURE_BOUNDARY,
+    SIGNATURE_BOUNDARY_OWNER,
     SILENT,
     SPECLINE_FAMILIES,
     TWO_ROW_FAMILIES,
@@ -69,7 +70,7 @@ def test_same_input_same_banner_and_shape() -> None:
     a = draw("Marie Curie", family="swiss-grid", have=HAVE)
     assert a == draw("Marie Curie", family="swiss-grid", have=HAVE)
     b = banner(a)
-    assert a["v"] == "4" and len(a["seed"]) == 12 and b.startswith("// VARIATION: v=4 seed=") and b.count("\n") == 0
+    assert a["v"] == "5" and len(a["seed"]) == 12 and b.startswith("// VARIATION: v=5 seed=") and b.count("\n") == 0
     assert len(AXES) == 28 and len(set(AXES)) == 28
     assert AXES[:11] == ("accent-role", "boundary", "meta-style", "languages-form", "skills-form", "heading-face",
                          "contact-style", "contact-layout", "layout", "margins", "date-place")   # order is load-bearing
@@ -159,7 +160,7 @@ def test_conservative_exclusions() -> None:
         for n in NAMES[:80]:
             c = draw(n, family=family, conservative=True, have=HAVE)
             assert c.get("boundary") != "band"
-    loud = [draw(n, family="swiss-grid", have=HAVE) for n in NAMES]
+    loud = [draw(n, family="color-band", have=HAVE) for n in NAMES]
     assert "band" in {p.get("boundary") for p in loud}
 
 
@@ -170,6 +171,8 @@ def test_spread_every_value_appears_and_none_exceeds_twice_its_share(family: str
             ("boundary",) if family != "gutter-rail" else ()):
         counts = Counter(p.get(axis, SILENT.get(axis)) for p in picks)
         offered = set(OPTIONS[axis]) - (MARGIN_DROP.get(family or "", frozenset()) if axis == "margins" else frozenset())
+        if axis == "boundary":
+            offered -= {b for b, owner in SIGNATURE_BOUNDARY_OWNER.items() if owner != family}
         assert set(counts) == offered, (family, axis, counts)   # silent values count as "absent"
         assert max(counts.values()) <= 2 * len(picks) / len(counts), (family, axis, counts)
     skills = Counter(p["skills-form"] for p in picks)
@@ -505,11 +508,11 @@ def test_every_snippet_line_is_lib_code_with_a_placement_note() -> None:
 def test_cli_text_json_and_unknown_family(capsys: pytest.CaptureFixture[str]) -> None:
     variation.main(["--seed", "Marie Curie", "--family", "clause-index", "--conservative", "--date", "Septiembre 2023"])
     out = capsys.readouterr().out.splitlines()
-    assert out[0].startswith("// VARIATION: v=4 seed=") and out[-1].startswith("These picks are the direction")
+    assert out[0].startswith("// VARIATION: v=5 seed=") and out[-1].startswith("These picks are the direction")
     assert len(out) == 2 + len(parse_banner(out[0]) or {}) - 2 - len(NO_OWN_LINE & set(parse_banner(out[0]) or {}))
     variation.main(["--seed", "Marie Curie", "--json", "--family", "clause-index"])
     data = json.loads(capsys.readouterr().out)
-    assert data["v"] == "4" and set(data["snippets"]) == set(drawn_axes(data)) - NO_OWN_LINE and data["guidance"]
+    assert data["v"] == "5" and set(data["snippets"]) == set(drawn_axes(data)) - NO_OWN_LINE and data["guidance"]
     with pytest.raises(SystemExit) as e:
         variation.main(["--seed", "x", "--family", "nope"])
     assert e.value.code == 2
@@ -702,3 +705,29 @@ def test_specline_is_drawn_only_for_families_whose_template_calls_it() -> None:
     for family in (None, *FAMILIES):
         drawn = {"specline" in draw(n, family=family, have=HAVE) for n in WIDE[:80]}
         assert drawn == ({True} if family in SPECLINE_FAMILIES else {False}), family
+
+
+SEEDS = [f"Candidate {i}" for i in range(300)]
+
+
+def test_owned_boundary_is_drawn_for_its_owner_only() -> None:
+    owned = dict(SIGNATURE_BOUNDARY_OWNER)
+    assert owned == {"band": "color-band"}
+    for family in (*FAMILIES, None):
+        drawn = {draw(s, family=family, have=FULL).get("boundary") for s in SEEDS}
+        for boundary, owner in owned.items():
+            assert (boundary in drawn) == (family == owner), (family, boundary)
+
+
+def test_languages_asset_draws_prominent_forms_only() -> None:
+    free = {draw(s, family="swiss-grid", have=FULL).get("languages-form") for s in SEEDS}
+    assert {"table", "in-skills"} <= free   # without the flag every form stays drawable
+    for s in SEEDS:
+        for family in ("swiss-grid", "color-band", None):
+            assert draw(s, family=family, have=FULL, languages_asset=True).get("languages-form") in ("inline", "lines")
+
+
+def test_languages_asset_flag_on_the_cli(capsys: pytest.CaptureFixture[str]) -> None:
+    for s in SEEDS[:40]:
+        variation.main(["--seed", s, "--family", "swiss-grid", "--languages-asset", "--json"])
+        assert json.loads(capsys.readouterr().out)["languages-form"] in ("inline", "lines")
