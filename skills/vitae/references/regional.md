@@ -168,7 +168,7 @@ Oceania, Latin America, Africa
 | Soft skills (only with evidence) | Compétences générales | Core Strengths | Competências pessoais |
 | Languages | Langues | Languages | Línguas |
 
-PT column: European Portuguese (pt-PT). Brazilian Portuguese spells « Formação acadêmica » (circumflex) and says « Idiomas » for Languages; use those only for a Brazil target ([`regional/latin-america/brazil.md`](regional/latin-america/brazil.md)). The accent split is the 1990 orthographic agreement's own « acadêmico/académico » pair; the other labels are standard wording, not drawn from a source.
+PT column: European Portuguese (pt-PT). Brazilian Portuguese spells « Formação acadêmica » (circumflex); use that only for a Brazil target ([`regional/latin-america/brazil.md`](regional/latin-america/brazil.md)). The accent split is the 1990 orthographic agreement's own « acadêmico/académico » pair; the other labels are standard wording, not drawn from a source.
 
 Derive the target-field section name with the same pattern for any field ("Expérience en soins infirmiers", "Nursing Experience"). Keep names close to conventional stems — a qualifier after a conventional stem is safe; fully exotic names risk ATS misclassification.
 

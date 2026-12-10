@@ -337,11 +337,16 @@ def test_a_date_style_mismatch_warns_with_set_date_style_and_a_matching_one_is_s
 
 @pytest.mark.parametrize("place, hinted", [("above", True), ("inline", False), ("meta", False)])
 def test_pages_hint_only_for_date_place_above(place: str, hinted: bool) -> None:
-    hint = pages_hint(f"// vitae\n// VARIATION: v=5 seed=abc date-place={place}\n")
+    hint = pages_hint(f"// vitae\n// VARIATION: v=5 seed=abc date-place={place}\n", "2", "1")
     assert (hint is not None) == hinted
     if hint:
         assert "one line per entry" in hint and "--salt" in hint
 
 
 def test_pages_hint_absent_without_banner() -> None:
-    assert pages_hint("// vitae\n") is None
+    assert pages_hint("// vitae\n", "2", "1") is None
+
+
+@pytest.mark.parametrize("pages", ["1", "2", None])
+def test_pages_hint_absent_when_the_pdf_is_not_too_long(pages: str | None) -> None:
+    assert pages_hint("// vitae\n// VARIATION: v=5 seed=abc date-place=above\n", pages, "2") is None

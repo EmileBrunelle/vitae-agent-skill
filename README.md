@@ -73,6 +73,7 @@ git clone https://github.com/EmileBrunelle/vitae-agent-skill
 cp -r vitae-agent-skill/skills/vitae <skills-dir>/vitae     # or symlink it, to follow `git pull`
 ```
 
+- **Existing users**: since 0.18.1 the skill lives in `skills/vitae/`. `npx skills update` relocates it, else remove and re-add; if you copied or symlinked the repo root, repoint it to `skills/vitae`.
 - **Claude Code**: `~/.claude/skills/vitae/` (user-wide) or `.claude/skills/vitae/` (project); or as a plugin: `/plugin marketplace add EmileBrunelle/vitae-agent-skill`, then `/plugin install vitae@vitae-agent-skill`.
 - **claude.ai** (upload): zip the `vitae/` folder itself, so that `vitae/SKILL.md` is at the top of the archive.
 - **Gemini CLI**: `gemini skills install https://github.com/EmileBrunelle/vitae-agent-skill --path skills/vitae`.

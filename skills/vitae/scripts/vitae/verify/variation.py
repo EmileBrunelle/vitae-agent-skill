@@ -124,8 +124,10 @@ def check_variation(src: str, axis_values: list[object] | None = None) -> list[F
 PAGES_HINT_ENTRIES = 5
 
 
-def pages_hint(src: str) -> str | None:
-    """The NEXT hint for a page-count FAIL when the banner declares date-place=above (one extra line per entry), else None."""
+def pages_hint(src: str, pages: str | None, expected: str) -> str | None:
+    """The NEXT hint for a too-long page-count FAIL (pages > expected) when the banner declares date-place=above (one extra line per entry), else None."""
+    if pages is None or not (pages.isdigit() and expected.isdigit() and int(pages) > int(expected)):
+        return None
     picks = parse_banner(src)
     if picks is None or picks.get("date-place") != "above":
         return None

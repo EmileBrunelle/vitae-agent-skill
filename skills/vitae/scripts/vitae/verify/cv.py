@@ -534,7 +534,7 @@ def _check_cv(typ: str, target: PageTarget, *, facts: str | None = None, allow_p
     else:
         print(f"FAIL  pages: {pages} (expected {expected}) — cut or add real content in cv.typ "
               f"(or, if {expected} was the wrong target, re-run with the right page count)")
-        if hint := pages_hint(Path(typ).read_text(encoding="utf-8")):
+        if hint := pages_hint(Path(typ).read_text(encoding="utf-8"), pages, expected):
             print(f"NEXT  {hint}")
         fail = 1
 
