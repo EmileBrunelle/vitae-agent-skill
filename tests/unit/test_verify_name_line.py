@@ -53,6 +53,7 @@ def _build(tmp_path, align):
     return src, str(pdf)
 
 
+@pytest.mark.typst
 @pytest.mark.skipif(shutil.which("pdftotext") is None, reason="pdftotext (poppler) not installed")
 def test_bottom_layout_with_contacts_beside_the_name_warns(tmp_path):
     src, pdf = _build(tmp_path, "bottom")
@@ -60,6 +61,7 @@ def test_bottom_layout_with_contacts_beside_the_name_warns(tmp_path):
     assert level == Level.WARN and ("Springfield" in msg or "jane" in msg), msg
 
 
+@pytest.mark.typst
 @pytest.mark.skipif(shutil.which("pdftotext") is None, reason="pdftotext (poppler) not installed")
 def test_default_layout_is_not_checked_and_its_name_line_is_clean(tmp_path):
     src, pdf = _build(tmp_path, None)

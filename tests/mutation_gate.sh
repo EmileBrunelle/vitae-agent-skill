@@ -9,7 +9,8 @@
 # Killed = killed + mutmut "timeout" mutants (a mutant that loops forever is caught); skipped and
 # untested mutants are not counted. Tests: the tests/unit files that import the module by its dotted path
 # (`vitae.verify.declared`, `from vitae.verify import declared`, `verify.declared`), else those naming its basename,
-# else all of tests/unit; no xdist.
+# else all of tests/unit; no xdist; `-m "not typst"`: tests marked `typst` (Typst compiles, skill-script subprocesses)
+# are deselected, every mutant would recompile PDFs and a subprocess wait is 0 % CPU (see the wall-clock note below).
 #
 # Environment (all optional):
 #   MUTATION_GATE_THRESHOLD   minimum kill rate in percent per module        (default 85)
@@ -127,7 +128,7 @@ for mod in "${modules[@]}"; do
 [tool.mutmut]
 source_paths = ["$rel"]
 pytest_add_cli_args_test_selection = $selection
-pytest_add_cli_args = ["-p", "no:xdist", "-p", "no:cacheprovider"]
+pytest_add_cli_args = ["-p", "no:xdist", "-p", "no:cacheprovider", "-m", "not typst"]
 also_copy = $also
 max_stack_depth = 8
 timeout_multiplier = $mult

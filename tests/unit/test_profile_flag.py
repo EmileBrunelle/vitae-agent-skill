@@ -21,6 +21,7 @@ def run(script: str, args: list[str], cwd: Path) -> subprocess.CompletedProcess[
                           capture_output=True, text=True, cwd=cwd, check=False)
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize(("script", "args", "fails"), RUNS)
 def test_profile_prints_the_table_on_stderr_and_changes_nothing_else(script: str, args: list[str], fails: bool,
                                                                      tmp_path: Path) -> None:

@@ -30,18 +30,22 @@ def _date_xmax(tmp_path, note, arg):
     return float(m.group(1))
 
 
+@pytest.mark.typst
 def test_auto_right_flushes_the_date_under_a_note_line_that_runs_under_it(tmp_path):
     assert _date_xmax(tmp_path, NOTE, "") > PAGE_W - MARGIN - 5
 
 
+@pytest.mark.typst
 def test_date_inline_false_is_the_same_as_the_default(tmp_path):
     assert _date_xmax(tmp_path, NOTE, ", date-inline: false") == _date_xmax(tmp_path, NOTE, "")
 
 
+@pytest.mark.typst
 def test_date_inline_true_sets_the_date_right_after_the_role(tmp_path):
     assert _date_xmax(tmp_path, NOTE, ", date-inline: true") < PAGE_W / 2
 
 
+@pytest.mark.typst
 def test_date_inline_true_matches_what_auto_already_does_for_a_short_note(tmp_path):
     assert _date_xmax(tmp_path, NOTE_SHORT, ", date-inline: true") == _date_xmax(tmp_path, NOTE_SHORT, "")
 
@@ -62,6 +66,7 @@ def _frame_date_xmax(tmp_path, layout):
     return float(m.group(1))
 
 
+@pytest.mark.typst
 def test_right_sidebar_sets_the_date_inline_where_the_left_sidebar_right_flushes_it(tmp_path):
     left, right = _frame_date_xmax(tmp_path, "sidebar-left"), _frame_date_xmax(tmp_path, "sidebar-right")
     assert left > 20 / 2.54 * 72 - MARGIN - 5        # not touched: flushed to the page's right margin

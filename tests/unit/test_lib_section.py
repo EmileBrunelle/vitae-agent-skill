@@ -51,6 +51,7 @@ def _word(pdf, text):
     return tuple(map(float, m.groups()))
 
 
+@pytest.mark.typst
 def test_inline_rule_sits_on_the_heading_line_and_spans_to_the_right_margin(tmp_path):
     pdf = _build(tmp_path, '"inline"', sections=("Experience",))
     _x0, y0, x1, y1 = _word(pdf, "Experience")
@@ -70,6 +71,7 @@ def test_inline_rule_sits_on_the_heading_line_and_spans_to_the_right_margin(tmp_
     assert min(dark) / k > x1, "the rule starts to the right of the heading text"
 
 
+@pytest.mark.typst
 def test_inline_has_no_rule_above_and_saves_its_height(tmp_path):
     inline = _word(_build(tmp_path, '"inline"', name="a"), "Skills")
     above = _word(_build(tmp_path, '"above"', name="b"), "Skills")
@@ -81,6 +83,7 @@ def test_inline_has_no_rule_above_and_saves_its_height(tmp_path):
         assert min(_px(im, x, y) for x in range(int(MARGIN * k), int((PAGE_W - MARGIN) * k))) > 200
 
 
+@pytest.mark.typst
 def test_default_is_the_rule_above_the_heading(tmp_path):
     pdf = _build(tmp_path, '"above"', name="d")
     y0 = _word(pdf, "Skills")[1]
@@ -91,6 +94,7 @@ def test_default_is_the_rule_above_the_heading(tmp_path):
     assert max(row_dark) > 0.95 * (PAGE_W - 2 * MARGIN) * k
 
 
+@pytest.mark.typst
 def test_unknown_rule_value_is_refused(tmp_path):
     with pytest.raises(Exception, match="rule is"):
         _build(tmp_path, '"sideways"', name="e")
@@ -103,22 +107,26 @@ def _gate(pdf):
     return list(check_whitespace(str(png), boxes=boxes[0]))
 
 
+@pytest.mark.typst
 def test_verify_accepts_an_inline_rule_as_the_boundary_device(tmp_path):
     res = _gate(_build(tmp_path, '"inline"', name="g"))
     assert not any(f for f, _ in res), res
     assert any("boundary devices:" in m for _, m in res)
 
 
+@pytest.mark.typst
 def test_verify_accepts_a_pale_inline_rule(tmp_path):
     res = _gate(_build(tmp_path, '"inline"', extra=', stroke: 0.6pt + rgb("#ddd3c9")', name="p"))
     assert not any(f for f, _ in res), res
 
 
+@pytest.mark.typst
 def test_verify_still_fails_a_page_with_no_device(tmp_path):
     res = _gate(_build(tmp_path, "none", name="n"))
     assert any(f and "no ink" in m for f, m in res), res
 
 
+@pytest.mark.typst
 def test_a_link_underline_beside_no_heading_rule_is_not_a_device(tmp_path):
     # body rows underlined mid-section, headings bare: the underline starts under words, never right of a heading
     for f in ("lib.typ", "icons.typ"):

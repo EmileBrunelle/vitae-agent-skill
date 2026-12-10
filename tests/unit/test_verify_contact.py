@@ -31,28 +31,33 @@ def _items(words):
     return " ".join("#contact(none)[" + w.replace("@", "\\@") + "]" for w in words)
 
 
+@pytest.mark.typst
 def test_one_row_passes(tmp_path):
     assert _check(tmp_path, _items(["Montreal", "555-0100", "me@x.org"]))[0][0] == Level.OK
 
 
+@pytest.mark.typst
 def test_wrapped_single_row_fails(tmp_path):
     out = _check(tmp_path, _items(["Montreal", "514-555-0100", "maya@example.com", "linkedin.com/in/maya", "github.com/maya"]))
     assert out[0][0] == Level.FAIL
     assert "wraps" in out[0][1]
 
 
+@pytest.mark.typst
 def test_wrapped_fail_hints_contact_rows_declaration(tmp_path):
     out = _check(tmp_path, _items(["Montreal", "514-555-0100", "maya@example.com", "linkedin.com/in/maya", "github.com/maya"]))
     rows = int(out[0][1].split(" items take ")[1].split(" rows")[0])
     assert f"#contact-rows({rows})" in out[0][1]
 
 
+@pytest.mark.typst
 def test_designed_multi_row_passes_and_extra_wrap_fails(tmp_path):
     col = "#contact(none)[a] \\ #contact(none)[b] \\ #contact(none)[c]"
     assert _check(tmp_path, col, rows=3)[0][0] == Level.OK
     assert _check(tmp_path, col, rows=2)[0][0] == Level.FAIL
 
 
+@pytest.mark.typst
 def test_no_contact_item_is_not_measured(tmp_path):
     assert _check(tmp_path, "plain contact text")[0][0] == Level.INFO
 
@@ -60,14 +65,17 @@ def test_no_contact_item_is_not_measured(tmp_path):
 ARABIC = ["مونتريال", "٥١٤-٥٥٥-٠١٤٢", "maya@example.com", "linkedin.com/in/maya", "github.com/maya-okafor"]
 
 
+@pytest.mark.typst
 def test_rtl_arabic_one_row_passes(tmp_path):
     assert _check(tmp_path, _items(ARABIC[:3]), lang="ar", font="Noto Sans Arabic", rtl=True)[0][0] == Level.OK
 
 
+@pytest.mark.typst
 def test_rtl_arabic_wrapped_fails(tmp_path):
     assert _check(tmp_path, _items(ARABIC), lang="ar", font="Noto Sans Arabic", rtl=True)[0][0] == Level.FAIL
 
 
+@pytest.mark.typst
 def test_cjk_unspaced_one_row_passes_and_wrapped_fails(tmp_path):
     one = _check(tmp_path, _items(["モントリオール", "５１４－５５５", "maya"]), lang="ja", font="Noto Serif CJK JP")
     assert one[0][0] == Level.OK
@@ -93,6 +101,7 @@ def _query_count(tmp_path, body, label="<vitae-contact>"):
     return len(vals)
 
 
+@pytest.mark.typst
 def test_nb_is_not_a_contact_item(tmp_path):
     """nb is the general mark+value primitive (Languages, skills): it must not be counted as contact."""
     assert _query_count(tmp_path, "#nb(none)[French] #nb(none)[English]") == 0
@@ -101,6 +110,7 @@ def test_nb_is_not_a_contact_item(tmp_path):
     assert out[0][0] == Level.INFO
 
 
+@pytest.mark.typst
 def test_mixed_mark_heights_stay_one_row(tmp_path):
     """Marks of 14pt and 16pt beside plain text differ in box top by >4pt but share one baseline."""
     body = ("#contact(none)[Montreal] #contact(box(width: 8pt, height: 14pt, baseline: 3pt))[555-0100] "
@@ -118,6 +128,7 @@ def test_unavailable_query_is_warn():
     assert check_contact_line(None, None)[0][0] == Level.WARN
 
 
+@pytest.mark.typst
 def test_a_verify_runs_one_typst_query_for_all_labels(tmp_path, monkeypatch):
     """The marks, the bullets and both contact labels come from ONE query (one compile), not three."""
     from vitae.verify.groups import query
@@ -130,6 +141,7 @@ def test_a_verify_runs_one_typst_query_for_all_labels(tmp_path, monkeypatch):
     assert all(lbl in calls[0] for lbl in ("<vitae-contact>", "<vitae-contact-rows>", "<vitae-bullet>", "<vitae-head>"))
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("rel", ["resume.typ", "families/engraved-card/resume.typ"])
 def test_every_header_contact_item_is_tagged(tmp_path, rel):
     """City, phone, mail, profile or portfolio: four tagged items, so a wrap of any of them is seen."""
@@ -153,6 +165,7 @@ def test_contact_is_recognised_by_its_explicit_kind_only(tmp_path, monkeypatch):
     assert note is not None and "malformed" in note
 
 
+@pytest.mark.typst
 def test_contact_rows_accepts_a_whole_number_float(tmp_path):
     body = "#contact(none)[a] \\\\ #contact(none)[b]"
     assert _check(tmp_path, body, rows="2.0")[0][0] == Level.OK

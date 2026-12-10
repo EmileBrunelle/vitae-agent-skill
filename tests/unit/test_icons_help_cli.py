@@ -14,17 +14,20 @@ def run(*args):
                           capture_output=True, text=True, check=False)
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("flag", ["--help", "-h"])
 def test_help_prints_usage_and_exits_zero(flag):
     r = run(flag)
     assert r.returncode == 0 and "usage:" in r.stdout and "harvest_icons.py" in r.stdout and r.stderr == ""
 
 
+@pytest.mark.typst
 def test_no_args_is_usage_error_on_stderr_exit_1():
     r = run()
     assert r.returncode == 2 and "usage:" in r.stderr and r.stdout == ""
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("args", [["x", "--help"], ["--help", "x"]])
 def test_help_anywhere_is_help(args):
     r = run(*args)

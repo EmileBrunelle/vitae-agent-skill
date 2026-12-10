@@ -67,6 +67,7 @@ CASES = {
 }
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("body, want", CASES.values(), ids=CASES.keys())
 def test_layout_verdict(tmp_path, body, want):
     res = check_hidden_text(_pdf(tmp_path, HDR + body + "\n"))
@@ -76,6 +77,7 @@ def test_layout_verdict(tmp_path, body, want):
         assert first.startswith("hidden text: remove ") and "(p.1)" in first
 
 
+@pytest.mark.typst
 def test_text_wholly_off_the_page_fails_once(tmp_path):
     pytest.importorskip("pypdf")
     res = check_hidden_text(_pdf(tmp_path, HDR + PLACED.format(40, 260, f"box(width: 200pt, [{LURE}])") + "\n"))
@@ -96,12 +98,14 @@ META = {
 }
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("fields, warns", META.values(), ids=META.keys())
 def test_metadata_stuffing(tmp_path, fields, warns):
     res = check_hidden_text(_pdf(tmp_path, f"#set document({fields})\n" + HDR))
     assert [lv for lv, _ in res] == ([WARN] if warns else []), res
 
 
+@pytest.mark.typst
 def test_attachment_warns(tmp_path):
     (tmp_path / "kw.txt").write_text("python django")
     pdf = _pdf(tmp_path, '#pdf.attach("kw.txt", relationship: "source", description: "keywords")\n' + HDR)
@@ -110,6 +114,7 @@ def test_attachment_warns(tmp_path):
     assert any("attachment" in m for lv, m in check_hidden_text(pdf) if lv == WARN)
 
 
+@pytest.mark.typst
 def test_missing_pypdf_is_said_never_a_silent_ok(tmp_path):
     pdf = _pdf(tmp_path, HDR)
     with mock.patch.dict(sys.modules, {"pypdf": None}):

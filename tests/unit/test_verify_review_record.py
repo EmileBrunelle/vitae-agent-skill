@@ -558,6 +558,7 @@ def _lines(capsys):
     return [ln for ln in capsys.readouterr().out.splitlines() if ln.strip()]
 
 
+@pytest.mark.typst
 def test_failing_record_gives_exit_1_no_footer_and_ends_on_fail_without_pass(gate, tmp_path, capsys):
     rc, footer = gate(_cv(tmp_path), "60", "100")
     lines = _lines(capsys)
@@ -565,6 +566,7 @@ def test_failing_record_gives_exit_1_no_footer_and_ends_on_fail_without_pass(gat
     assert lines[-1].startswith("FAIL") and not any(ln.startswith("PASS") for ln in lines)
 
 
+@pytest.mark.typst
 def test_failing_record_is_printed_after_the_mechanical_verdict(gate, tmp_path, capsys):
     gate(_cv(tmp_path), "60", "100")
     lines = _lines(capsys)
@@ -572,6 +574,7 @@ def test_failing_record_is_printed_after_the_mechanical_verdict(gate, tmp_path, 
     assert any(ln.startswith("FAIL  review record missing") for ln in lines[mech + 1:])
 
 
+@pytest.mark.typst
 def test_failing_record_tells_the_agent_to_look_at_the_pngs_first(gate, tmp_path, capsys):
     """Mutation: dropping the cue fails here."""
     gate(_cv(tmp_path), "60", "100")
@@ -579,6 +582,7 @@ def test_failing_record_tells_the_agent_to_look_at_the_pngs_first(gate, tmp_path
     assert "now LOOK at the PNGs (Visual pass:), then step 7" in verdict
 
 
+@pytest.mark.typst
 def test_valid_record_passes_and_prints_the_info_before_the_pass(gate, tmp_path, capsys):
     typ = _cv(tmp_path)
     _record(tmp_path)
@@ -589,6 +593,7 @@ def test_valid_record_passes_and_prints_the_info_before_the_pass(gate, tmp_path,
     assert any(ln.startswith("PASS  all mechanical checks") for ln in lines[info + 1:])
 
 
+@pytest.mark.typst
 def test_mechanical_fail_keeps_its_behaviour_and_skips_the_record(gate, tmp_path, capsys):
     rc, footer = gate(_cv(tmp_path), "90", "100")          # the stubbed 80% fill is under the 90% minimum
     out = capsys.readouterr().out
@@ -596,6 +601,7 @@ def test_mechanical_fail_keeps_its_behaviour_and_skips_the_record(gate, tmp_path
     assert "review record" not in out and "mechanical gates: PASS" not in out
 
 
+@pytest.mark.typst
 def test_allow_placeholders_run_does_not_check_the_record(gate, tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(cv, "placeholders_allowed", lambda typ: True)
     rc, _ = gate(_cv(tmp_path), "60", "100", allow_placeholders=True)
@@ -615,6 +621,7 @@ def test_gates_mode_does_not_check_the_record(gate, tmp_path, capsys, monkeypatc
     assert rc == 0 and "review record" not in capsys.readouterr().out
 
 
+@pytest.mark.typst
 def test_without_gates_mode_the_same_cv_lacks_its_record(gate, tmp_path, capsys, monkeypatch):
     """Positive control of the --gates test: the same CV, same missing record, fails in the one-file gate."""
     from vitae.verify import cli
@@ -623,6 +630,7 @@ def test_without_gates_mode_the_same_cv_lacks_its_record(gate, tmp_path, capsys,
     assert rc == 1 and "FAIL  review record missing" in capsys.readouterr().out
 
 
+@pytest.mark.typst
 def test_lowered_fill_warn_sits_right_under_the_mechanical_verdict_when_the_record_fails(gate, tmp_path, capsys):
     typ = _cv(tmp_path)
     typ.write_text("// vitae: pages=1 fill=70-80\n" + typ.read_text(encoding="utf-8"), encoding="utf-8")
@@ -632,6 +640,7 @@ def test_lowered_fill_warn_sits_right_under_the_mechanical_verdict_when_the_reco
     assert lines[mech + 1].startswith("WARN  fill target lowered below drawn target")
 
 
+@pytest.mark.typst
 def test_failing_record_without_fill_args_keeps_the_except_fill_wording(gate, tmp_path, capsys):
     """Mutation: printing `PASS (fill N%)` regardless of the args fails the first assert."""
     gate(_cv(tmp_path), None, None)
@@ -640,6 +649,7 @@ def test_failing_record_without_fill_args_keeps_the_except_fill_wording(gate, tm
     assert "mechanical gates: PASS (fill" not in out
 
 
+@pytest.mark.typst
 def test_rebuild_skips_only_the_record_and_says_so_on_the_verdict_line(gate, tmp_path, capsys):
     """Mutation: ignoring `rebuild` leaves the missing record a FAIL and fails the first assert."""
     rc, _ = gate(_cv(tmp_path), "60", "100", rebuild=True)       # no review.md at all
@@ -648,11 +658,13 @@ def test_rebuild_skips_only_the_record_and_says_so_on_the_verdict_line(gate, tmp
     assert "review record" not in out.replace("review record skipped", "")
 
 
+@pytest.mark.typst
 def test_rebuild_does_not_excuse_a_mechanical_fail(gate, tmp_path, capsys):
     rc, footer = gate(_cv(tmp_path), "90", "100", rebuild=True)       # stubbed 80% fill under the 90% minimum
     assert rc == 1 and footer and "PASS (review record skipped" not in capsys.readouterr().out
 
 
+@pytest.mark.typst
 def test_rebuild_flag_reaches_the_gate_from_the_command_line(gate, tmp_path, capsys, monkeypatch):
     from vitae.verify import cli
     typ = str(_cv(tmp_path))                                      # no review.md at all
@@ -791,6 +803,7 @@ LAYOUT_LINE = "Layout review: subagent haiku"
 VISUAL_LINE = "Visual pass: subagent haiku"
 
 
+@pytest.mark.typst
 def test_gate_output_carries_the_layout_line_right_after_the_pass_line(gate, tmp_path, capsys):
     typ = _cv(tmp_path)
     _record(tmp_path)
@@ -800,6 +813,7 @@ def test_gate_output_carries_the_layout_line_right_after_the_pass_line(gate, tmp
     assert rc == 0 and lines[pass_at + 1] == LAYOUT_LINE and lines.count(LAYOUT_LINE) == 1
 
 
+@pytest.mark.typst
 def test_gate_layout_line_follows_a_lowered_fill_pass_too(gate, tmp_path, capsys):
     typ = _cv(tmp_path)
     typ.write_text("// vitae: pages=1 fill=70-80\n" + typ.read_text(encoding="utf-8"), encoding="utf-8")
@@ -811,6 +825,7 @@ def test_gate_layout_line_follows_a_lowered_fill_pass_too(gate, tmp_path, capsys
     assert rc == 0 and "Layout review: self" in lines[pass_at + 1:]
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("runtime,layout", [("none", "not run (no redesign)"), ("none", "self"), ("sub-agents", "user")])
 def test_gate_layout_line_maps_every_documented_layout_value(gate, tmp_path, capsys, runtime, layout):
     _record(tmp_path, GOOD.replace("runtime: sub-agents", f"runtime: {runtime}").replace("layout: subagent haiku", f"layout: {layout}"))
@@ -818,11 +833,13 @@ def test_gate_layout_line_maps_every_documented_layout_value(gate, tmp_path, cap
     assert rc == 0 and f"Layout review: {layout}" in _lines(capsys)
 
 
+@pytest.mark.typst
 def test_gate_prints_no_layout_line_without_a_record(gate, tmp_path, capsys):
     rc, _ = gate(_cv(tmp_path), "60", "100")
     assert rc == 1 and not any(ln.startswith("Layout review") for ln in _lines(capsys))
 
 
+@pytest.mark.typst
 def test_gate_prints_no_layout_line_for_an_invalid_record(gate, tmp_path, capsys):
     _record(tmp_path, GOOD.replace("recruiter, ", ""))                        # personas lack the recruiter: FAIL
     rc, _ = gate(_cv(tmp_path), "60", "100")
@@ -830,6 +847,7 @@ def test_gate_prints_no_layout_line_for_an_invalid_record(gate, tmp_path, capsys
     assert rc == 1 and "FAIL  review record: `personas:` lacks recruiter" in out and "Layout review" not in out
 
 
+@pytest.mark.typst
 def test_gate_prints_no_layout_line_when_the_record_is_skipped(gate, tmp_path, capsys, monkeypatch):
     _record(tmp_path)                                                         # a valid record is there, but skipped
     rc, _ = gate(_cv(tmp_path), "60", "100", rebuild=True)
@@ -852,6 +870,7 @@ def test_gates_mode_prints_no_layout_line_even_with_a_valid_record(gate, tmp_pat
     assert rc == 0 and "Layout review" not in capsys.readouterr().out
 
 
+@pytest.mark.typst
 def test_gate_json_exposes_the_layout_review_and_does_not_count_it_as_a_check(gate, tmp_path, capsys, monkeypatch):
     import json
 
@@ -866,6 +885,7 @@ def test_gate_json_exposes_the_layout_review_and_does_not_count_it_as_a_check(ga
     assert LAYOUT_LINE in cap.err                                             # a non-check line goes to stderr
 
 
+@pytest.mark.typst
 def test_gate_json_has_no_layout_review_without_a_valid_record(gate, tmp_path, capsys, monkeypatch):
     import json
 
@@ -994,6 +1014,7 @@ def test_asked_report_lines_drop_control_characters_and_are_empty_without_record
     assert asked_report_lines(str(_cv(tmp_path))) == [] and read_asked(str(_cv(tmp_path))) == []
 
 
+@pytest.mark.typst
 def test_gate_prints_visual_and_open_question_lines_after_the_layout_line(gate, tmp_path, capsys):
     typ = _cv(tmp_path)
     _record(tmp_path, ASKED)
@@ -1004,6 +1025,7 @@ def test_gate_prints_visual_and_open_question_lines_after_the_layout_line(gate, 
                                                 "Open question: Analyst — Still employed there?"]
 
 
+@pytest.mark.typst
 def test_gate_prints_no_visual_or_question_line_without_a_valid_record(gate, tmp_path, capsys):
     rc, _ = gate(_cv(tmp_path), "60", "100")
     out = capsys.readouterr().out

@@ -63,6 +63,7 @@ _VERSION = 'if [ "$1" = "--version" ]; then echo "typst 0.15.2"; exit 0; fi'
 
 
 # ---- 1. bbox_pages / hidden-text gate
+@pytest.mark.typst
 def test_hung_pdftotext_fails_the_hidden_text_gate(tmp_path, monkeypatch, capsys):
     _tool(tmp_path, monkeypatch, "pdftotext")
     monkeypatch.setattr(proc, "POPPLER_S", LIMIT)
@@ -75,6 +76,7 @@ def test_hung_pdftotext_fails_the_hidden_text_gate(tmp_path, monkeypatch, capsys
     _fail_line(capsys, "pdftotext")
 
 
+@pytest.mark.typst
 def test_missing_pdftotext_is_still_a_warn(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path))           # no pdftotext anywhere
     monkeypatch.setattr(pdf, "pdf_backend", lambda: "poppler")
@@ -84,6 +86,7 @@ def test_missing_pdftotext_is_still_a_warn(tmp_path, monkeypatch):
 
 
 # ---- 2. typst query
+@pytest.mark.typst
 def test_hung_typst_query_fails_and_is_not_memoized(tmp_path, monkeypatch, capsys, fresh_typst_probes):
     _tool(tmp_path, monkeypatch, "typst", _VERSION)
     _typst_cli_only(monkeypatch)
@@ -97,6 +100,7 @@ def test_hung_typst_query_fails_and_is_not_memoized(tmp_path, monkeypatch, capsy
 
 
 # ---- 3. pdftoppm in the ink gap
+@pytest.mark.typst
 def test_hung_pdftoppm_fails_the_ink_gap(tmp_path, monkeypatch, capsys):
     _tool(tmp_path, monkeypatch, "pdftoppm")
     monkeypatch.setattr(proc, "POPPLER_S", LIMIT)
@@ -108,6 +112,7 @@ def test_hung_pdftoppm_fails_the_ink_gap(tmp_path, monkeypatch, capsys):
 
 
 # ---- 4. --tune aborts on the first compile timeout
+@pytest.mark.typst
 def test_tune_probe_timeout_aborts_instead_of_reading_as_page_count_off(tmp_path, monkeypatch, capsys, fresh_typst_probes):
     _tool(tmp_path, monkeypatch, "typst", f"{_VERSION}\necho compile >> {tmp_path / 'compiles'}")
     _typst_cli_only(monkeypatch)
@@ -122,6 +127,7 @@ def test_tune_probe_timeout_aborts_instead_of_reading_as_page_count_off(tmp_path
 
 
 # ---- 5. doctor and route
+@pytest.mark.typst
 def test_hung_typst_version_is_a_doctor_fail_and_the_cli_is_not_routed(tmp_path, monkeypatch, capsys, fresh_typst_probes):
     _tool(tmp_path, monkeypatch, "typst")
     monkeypatch.setattr(proc, "PROBE_S", LIMIT)
@@ -133,6 +139,7 @@ def test_hung_typst_version_is_a_doctor_fail_and_the_cli_is_not_routed(tmp_path,
     assert (route.compile, route.query) == ("api", "api")       # typst-py takes over, as for a missing CLI
 
 
+@pytest.mark.typst
 def test_hung_typst_version_without_typst_py_leaves_no_route(tmp_path, monkeypatch, fresh_typst_probes):
     _tool(tmp_path, monkeypatch, "typst")
     monkeypatch.setattr(proc, "PROBE_S", LIMIT)
@@ -171,6 +178,7 @@ class _RecordedCommunicate:
         monkeypatch.setattr(subprocess.Popen, "communicate", communicate)
 
 
+@pytest.mark.typst
 @pytest.mark.skipif(os.name == "nt" or not Path("/proc/self/stat").exists(), reason="process groups and /proc: POSIX only")
 def test_timeout_kills_the_grandchild_too(tmp_path, monkeypatch):
     pidfile = tmp_path / "grandchild.pid"
@@ -224,6 +232,7 @@ def _bomb_png(path: Path, side: int) -> None:
     path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(b"\0")) + chunk(b"IEND", b""))
 
 
+@pytest.mark.typst
 def test_huge_raster_png_is_one_fail_line(tmp_path):
     png = tmp_path / "bomb.png"
     _bomb_png(png, 60000)
@@ -248,6 +257,7 @@ def test_gates_refuses_an_academic_cv(tmp_path, monkeypatch, capsys):
 
 
 # ---- 10. no swallowing between the tool and the entry point
+@pytest.mark.typst
 def test_hung_typst_fonts_propagates_and_missing_typst_stays_none(tmp_path, monkeypatch, fresh_typst_probes):
     monkeypatch.setattr(env, "_typst_py_probe", lambda: env.TypstPyProbe(None, "", "", False))
     _tool(tmp_path, monkeypatch, "typst", _VERSION)
@@ -258,6 +268,7 @@ def test_hung_typst_fonts_propagates_and_missing_typst_stays_none(tmp_path, monk
     assert env.typst_fonts() is None                     # missing tool: unchanged
 
 
+@pytest.mark.typst
 def test_hung_pdfinfo_is_not_a_corrupt_pdf(tmp_path, monkeypatch):
     _tool(tmp_path, monkeypatch, "pdfinfo")
     monkeypatch.setattr(proc, "POPPLER_S", LIMIT)
@@ -270,6 +281,7 @@ def test_hung_pdfinfo_is_not_a_corrupt_pdf(tmp_path, monkeypatch):
     assert pdf.pdf_unreadable(str(f)) is True            # genuinely unreadable stays True
 
 
+@pytest.mark.typst
 @pytest.mark.skipif(os.name == "nt", reason="setsid: POSIX only")
 def test_a_grandchild_holding_the_pipe_does_not_block_the_timeout(tmp_path, monkeypatch):
     pidfile = tmp_path / "gc.pid"

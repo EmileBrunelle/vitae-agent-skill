@@ -24,6 +24,7 @@ def _dist(tmp_path: Path, *args: str, addopts: str | None = None) -> str:
     return next(line for line in r.stdout.splitlines() if line.startswith("DIST=")).removeprefix("DIST=")
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize(("args", "expected"), [
     (["-n", "2"], "worksteal"),
     (["-n", "2", "--dist", "load"], "load"),
@@ -37,6 +38,7 @@ def test_an_explicit_dist_is_kept_and_the_default_is_worksteal(tmp_path: Path, a
     assert _dist(tmp_path, *args) == expected
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize(("addopts", "expected"), [
     ("--dist load", "load"),
     ("--dist=loadfile", "loadfile"),

@@ -133,6 +133,7 @@ def _write(tmp_path: Path, body: str) -> Path:
 LIST = '#set list(marker: list-marker("%s", black))\n- A\n- B\n'
 
 
+@pytest.mark.typst
 def test_verify_reads_the_applied_axes_from_a_compiled_document(tmp_path: Path) -> None:
     typ = _write(tmp_path, '#set-contact-style("text")\n' + LIST % "circle")
     values = typst_values(str(typ), "<vitae-axis>", str(tmp_path))
@@ -144,6 +145,7 @@ def test_verify_reads_the_applied_axes_from_a_compiled_document(tmp_path: Path) 
     assert len(_warns(res)) == 1 and "applied bar" in _warns(res)[0]
 
 
+@pytest.mark.typst
 def test_make_context_reads_the_bullet_axis_in_the_batched_query(tmp_path: Path) -> None:
     """The <vitae-axis> values ride the marks query (no extra `typst query` spawn)."""
     typ = _write(tmp_path, LIST % "circle")
@@ -241,6 +243,7 @@ def test_an_old_banner_with_a_sidebar_layout_is_one_warn_saying_it_is_no_longer_
     assert _warns(check_variation(_v3(layout="single"), _meta(("layout", "single")))) == []
 
 
+@pytest.mark.typst
 def test_a_real_vary_snippet_compiled_through_lib_gives_no_warn_and_an_altered_one_does(tmp_path: Path) -> None:
     from test_variation import HAVE, build_cv
     from vitae.variation import banner, draw
@@ -292,6 +295,7 @@ def test_the_gutter_fix_does_not_claim_a_missing_date_flag() -> None:
     assert "set-gutter-width(" in w and "--date" not in w and "assumed" not in w
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("place", ["right", "inline", "above", "gutter"])
 def test_sidebar_right_keeps_the_drawn_date_place_in_the_metadata(tmp_path: Path, place: str) -> None:
     """`entry` sets a right-flushed date inline under sidebar-right, but `date-place: "right"` IS the adaptive

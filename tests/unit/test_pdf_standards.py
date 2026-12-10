@@ -54,6 +54,7 @@ def declaration(path: Path) -> dict[str, object]:
 EXPECTED: dict[str, object] = {"struct": True, "marked": True, "lang": "fr", "ua": ["1"], "pdfa": ["2", "A"]}
 
 
+@pytest.mark.typst
 @pytest.mark.usefixtures("via")
 def test_compiled_pdf_declares_pdf_ua_1_and_pdf_a_2a(tmp_path: Path) -> None:
     typ = _write(tmp_path, DOC)
@@ -71,6 +72,7 @@ def test_a_document_without_a_title_does_not_compile(tmp_path: Path) -> None:
     assert not (tmp_path / "a.pdf").exists()
 
 
+@pytest.mark.typst
 @needs_pikepdf
 def test_the_hex_rewrite_keeps_the_whole_declaration(tmp_path: Path) -> None:
     typ = _write(tmp_path, DOC)
@@ -131,6 +133,7 @@ def _compile(tmp_path: Path, src: str) -> tuple[bool, str]:
     return pdf.compile_pdf(str(_write(tmp_path, src)), str(tmp_path / "a.pdf"))
 
 
+@pytest.mark.typst
 @pytest.mark.usefixtures("via")
 def test_a_missing_title_fails_with_the_line_to_add(tmp_path: Path) -> None:
     ok, err = _compile(tmp_path, "Hello\n")
@@ -141,6 +144,7 @@ def test_a_missing_title_fails_with_the_line_to_add(tmp_path: Path) -> None:
     assert "missing document title" in err        # Typst's own error follows
 
 
+@pytest.mark.typst
 @pytest.mark.usefixtures("via")
 def test_an_image_without_alt_fails_with_the_fix(tmp_path: Path) -> None:
     ok, err = _compile(tmp_path, TITLE + '#image("a.png")\n')
@@ -151,6 +155,7 @@ def test_an_image_without_alt_fails_with_the_fix(tmp_path: Path) -> None:
     assert "missing alt text" in err
 
 
+@pytest.mark.typst
 @pytest.mark.usefixtures("via")
 def test_a_conformant_cv_shows_no_fail(tmp_path: Path) -> None:
     """Positive control of the two tests above: title + described image + artifact image compile with no message."""
@@ -186,6 +191,7 @@ def test_an_unrecognised_refusal_gets_the_neutral_line_and_no_fix(what: str) -> 
     assert "document(title" not in advice and "alt:" not in advice and "To fix" not in advice
 
 
+@pytest.mark.typst
 @pytest.mark.usefixtures("via")
 def test_a_skipped_heading_level_gets_the_neutral_line(tmp_path: Path) -> None:
     ok, err = _compile(tmp_path, TITLE + "= A\n=== B\n")
@@ -193,6 +199,7 @@ def test_a_skipped_heading_level_gets_the_neutral_line(tmp_path: Path) -> None:
     assert "skipped from heading level 1 to 3" in err and "To fix" not in err
 
 
+@pytest.mark.typst
 @pytest.mark.usefixtures("via")
 def test_a_private_use_codepoint_gets_the_neutral_line(tmp_path: Path) -> None:
     ok, err = _compile(tmp_path, TITLE + '#set text(font: "Libertinus Serif")\n= A\n\uE000 x\n')

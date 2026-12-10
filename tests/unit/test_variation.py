@@ -412,6 +412,7 @@ COMPILE_CASES = [(n, f) for n in ("Marie Curie", "Ada Lovelace", "Zoé André", 
                  for f in (None, "swiss-grid", "color-band")]
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize(("seed", "family"), COMPILE_CASES)
 def test_the_banner_axes_are_exactly_what_lib_reports(tmp_path: Path, seed: str, family: str | None) -> None:
     """Every drawn axis that lib reports compiles through lib's own primitives and appears in the metadata with the very
@@ -429,6 +430,7 @@ def test_the_banner_axes_are_exactly_what_lib_reports(tmp_path: Path, seed: str,
     assert {a for a, _ in reported} - {"contact-style", "contact-align", "contact-sep", "bullet"} <= set(drawn_axes(picks)) | {"date-place", "entry-order"}
 
 
+@pytest.mark.typst
 def test_sidebar_and_margins_are_reported_by_page_frame(tmp_path: Path) -> None:
     p = {"v": "4", "seed": "abc", "layout": "sidebar-left", "margins": "wide", "skills-form": "list"}
     assert {("layout", "sidebar-left"), ("margins", "wide"), ("skills-form", "list")} <= metadata_of(tmp_path, build_cv(p, None))
@@ -449,6 +451,7 @@ def _word_boxes(tmp_path: Path, src: str) -> dict[str, tuple[float, float]]:
             for m in re.finditer(r'xMin="([\d.]+)" yMin="[\d.]+" xMax="([\d.]+)" yMax="[\d.]+">(.*?)</word>', xml)}
 
 
+@pytest.mark.typst
 @pytest.mark.skipif(shutil.which("pdftotext") is None, reason="poppler not installed")
 @pytest.mark.parametrize("date", ["Septiembre 2023 – actualidad", "Anschliessend-September 2023 – heute", "Jan 2023 – Present"])
 def test_no_date_word_overflows_the_sized_gutter(tmp_path: Path, date: str) -> None:
@@ -482,6 +485,7 @@ def _date_colour(tmp_path: Path, family: str | None, role: str) -> str | None:
     return str(got[0]) if got else None
 
 
+@pytest.mark.typst
 def test_duotone_dates_take_hue_b_through_lib(tmp_path: Path) -> None:
     """Defect (d): on a duotone family the dates are hue B (accent2 #502d66), not the band hue A (accent #1f3a5f)."""
     assert _date_colour(tmp_path, "color-band", "name-dates") == "#502d66"
@@ -502,6 +506,7 @@ def test_every_snippet_line_is_lib_code_with_a_placement_note() -> None:
             assert "dispf" not in "".join(sn) or "heading-face" in sn
 
 
+@pytest.mark.typst
 def test_cli_text_json_and_unknown_family(capsys: pytest.CaptureFixture[str]) -> None:
     variation.main(["--seed", "Marie Curie", "--family", "clause-index", "--conservative", "--date", "Septiembre 2023"])
     out = capsys.readouterr().out.splitlines()
@@ -520,6 +525,7 @@ HAND_AXES = frozenset({"date-style", "heading-weight", "rule-weight", "name-weig
 EVERY_VALUE = [(axis, value) for axis, values in OPTIONS.items() for value in values]
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize(("axis", "value"), EVERY_VALUE, ids=[f"{a}={v}" for a, v in EVERY_VALUE])
 def test_every_drawable_value_compiles_through_lib_and_is_reported(tmp_path: Path, axis: str, value: str) -> None:
     """Deterministic and never skipped (typst-py compiles and queries): the `lib_code` line of EVERY value of EVERY drawn
@@ -661,6 +667,7 @@ DATE_FILL = {"bold-muted": b"#6e6e6e", "regular-muted": b"#6e6e6e", "regular-bod
              "bold-accent": b"#1f3a5f"}
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("role", ["decor", "text"])
 def test_date_style_shows_under_an_accent_role_and_every_value_differs(tmp_path: Path, role: str) -> None:
     """Under accent-role decor / text lib recolours the family's date-st with the role's ink: the pick must still win, and
@@ -681,6 +688,7 @@ def test_date_style_shows_under_an_accent_role_and_every_value_differs(tmp_path:
     assert small != big   # the family's size is kept, not replaced by a hardcoded one
 
 
+@pytest.mark.typst
 def test_date_style_is_reported_as_the_banner_axis(tmp_path: Path) -> None:
     for value in DATE_STYLES:
         p = {"v": "4", "seed": "x", "date-style": value}
@@ -689,6 +697,7 @@ def test_date_style_is_reported_as_the_banner_axis(tmp_path: Path) -> None:
                                                                           "color-band"))
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("value", RULE_WEIGHTS)
 def test_rule_weight_sets_the_drawn_rule_thickness(tmp_path: Path, value: str) -> None:
     code = lib_code({"v": "4", "seed": "x", "rule-weight": value}, None)["rule-weight"].split("   //")[0]

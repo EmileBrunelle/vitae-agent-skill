@@ -35,6 +35,7 @@ def _assert_every_spawn_was_killed(tmp_path: Path, expected_spawns: int | None =
     assert not (tmp_path / "finished").exists(), "a fake tool ran to completion: it was not killed at its timeout"
 
 
+@pytest.mark.typst
 def test_run_kills_a_hung_tool_and_names_tool_and_limit(tmp_path, monkeypatch):
     _fake_tool(tmp_path, monkeypatch, "slowtool")
     with pytest.raises(proc.ToolTimeout) as ei:
@@ -43,6 +44,7 @@ def test_run_kills_a_hung_tool_and_names_tool_and_limit(tmp_path, monkeypatch):
     _assert_every_spawn_was_killed(tmp_path, 1)
 
 
+@pytest.mark.typst
 def test_run_keeps_a_fast_failing_tool_as_a_result(tmp_path, monkeypatch):
     d = tmp_path / "bin"
     d.mkdir()
@@ -55,6 +57,7 @@ def test_run_keeps_a_fast_failing_tool_as_a_result(tmp_path, monkeypatch):
         proc.run(["no-such-tool-xyz"], LIMIT)       # a missing tool stays an OSError, not a timeout
 
 
+@pytest.mark.typst
 def test_typst_compile_timeout_propagates_with_tool_and_limit(tmp_path, monkeypatch, fresh_typst_probes):
     _fake_tool(tmp_path, monkeypatch, "typst", 'if [ "$1" = "--version" ]; then echo "typst 0.15.2"; exit 0; fi')
     monkeypatch.setattr(env, "_typst_py_probe", lambda: env.TypstPyProbe(None, "", "", False))   # the CLI route only
@@ -66,6 +69,7 @@ def test_typst_compile_timeout_propagates_with_tool_and_limit(tmp_path, monkeypa
     _assert_every_spawn_was_killed(tmp_path)
 
 
+@pytest.mark.typst
 def test_poppler_timeout_reaches_the_entry_point_as_one_fail_line(tmp_path, monkeypatch, capsys):
     _fake_tool(tmp_path, monkeypatch, "pdfinfo")
     monkeypatch.setattr(proc, "POPPLER_S", LIMIT)
@@ -81,6 +85,7 @@ def test_poppler_timeout_reaches_the_entry_point_as_one_fail_line(tmp_path, monk
 # a hung `pdftotext -bbox` is covered by test_timeout_is_fail.py::test_hung_pdftotext_fails_the_hidden_text_gate
 
 
+@pytest.mark.typst
 def test_env_version_probe_timeout_is_marked_not_unknown(tmp_path, monkeypatch, fresh_typst_probes):
     _fake_tool(tmp_path, monkeypatch, "typst")
     monkeypatch.setattr(proc, "PROBE_S", LIMIT)

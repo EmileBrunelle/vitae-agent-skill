@@ -42,12 +42,14 @@ def _ink_box(pdf: Path) -> tuple[float, float] | None:
     return None if box is None else ((box[2] - box[0]) / SCALE, (box[3] - box[1]) / SCALE)
 
 
+@pytest.mark.typst
 def test_square_on_libertinus_draws_ink(tmp_path):
     """The reproduction: Libertinus Serif has no ▪ and no `square` key, and the marker used to vanish."""
     pdf, _ = _doc(tmp_path, "Libertinus Serif", "square")
     assert _ink_box(pdf) is not None, "list-marker drew no ink"
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("kind", ["dot", "square"])
 @pytest.mark.parametrize("font", [f for f in OUTSIDE if f.lower() in INSTALLED])
 def test_marker_ink_exists_and_is_sized_to_x_height(tmp_path, font, kind):
@@ -62,6 +64,7 @@ def test_enough_fonts_outside_the_table():
     assert sum(f.lower() in INSTALLED for f in OUTSIDE) >= 3
 
 
+@pytest.mark.typst
 @pytest.mark.parametrize("kind", ["dash", "emdash", "dot", "square", "mid", "circle", "bar"])
 @pytest.mark.parametrize("font", ["Libertinus Serif", "Geist", "Caladea"])
 def test_every_kind_draws_ink_on_every_font(tmp_path, font, kind):

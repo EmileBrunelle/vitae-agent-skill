@@ -45,6 +45,7 @@ def _baseline(box):
     return y1 - 0.2 * (y1 - y0)
 
 
+@pytest.mark.typst
 @pytest.mark.skipif(shutil.which("pdftotext") is None, reason="pdftotext (poppler) not installed")
 @pytest.mark.parametrize("lines", [3, 2])
 def test_last_contact_line_shares_the_title_baseline(tmp_path, lines):
@@ -53,6 +54,7 @@ def test_last_contact_line_shares_the_title_baseline(tmp_path, lines):
     assert delta <= 1.0, delta
 
 
+@pytest.mark.typst
 @pytest.mark.skipif(shutil.which("pdftotext") is None, reason="pdftotext (poppler) not installed")
 def test_contact_block_rises_above_the_title_and_reading_order_is_name_title_contact(tmp_path):
     w = _words(tmp_path, 3)
@@ -63,6 +65,7 @@ def test_contact_block_rises_above_the_title_and_reading_order_is_name_title_con
     assert txt.index("NAMEWORD") < txt.index("SUBTITLE") < txt.index("ROW1")
 
 
+@pytest.mark.typst
 @pytest.mark.skipif(shutil.which("pdftotext") is None, reason="pdftotext (poppler) not installed")
 def test_a_contact_block_taller_than_the_left_column_pulls_the_title_down(tmp_path):
     w = _words(tmp_path, 7, 7)  # 7 contact lines (~77pt) against a 24pt name over a 10.5pt title
@@ -71,6 +74,7 @@ def test_a_contact_block_taller_than_the_left_column_pulls_the_title_down(tmp_pa
 
 
 
+@pytest.mark.typst
 @pytest.mark.skipif(shutil.which("pdftotext") is None, reason="pdftotext (poppler) not installed")
 def test_default_keeps_the_name_band_free_of_contact_words(tmp_path):
     w = _words(tmp_path, 3, align=None)  # no align argument: the ATS-safe default
@@ -81,6 +85,7 @@ def test_default_keeps_the_name_band_free_of_contact_words(tmp_path):
     assert abs(_baseline(w["ROW1"]) - _baseline(w["SUBTITLE"])) <= 4.0
 
 
+@pytest.mark.typst
 @pytest.mark.skipif(shutil.which("pdftotext") is None, reason="pdftotext (poppler) not installed")
 def test_bottom_shares_the_name_band_and_default_does_not(tmp_path):
     bottom = _words(tmp_path, 3, align="bottom")
@@ -89,6 +94,7 @@ def test_bottom_shares_the_name_band_and_default_does_not(tmp_path):
     assert top["ROW1"][0] >= _baseline(top["NAMEWORD"])
 
 
+@pytest.mark.typst
 def test_unknown_align_is_rejected(tmp_path):
     with pytest.raises(Exception, match="align must be"):
         _words(tmp_path, 3, align="middle")
