@@ -4,7 +4,7 @@ from __future__ import annotations
 import statistics
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, assert_never
 
 from vitae.core.base import (
     DetailRow,
@@ -325,9 +325,14 @@ def _print_detail(rows: list[Measure], grp: list[GroupMeasure]) -> None:
         print(f'DETAIL group "{r.text[:30]}" p{r.page} lines={r.n} internal={r.internal:.2f}pt '
               f'between={r.between:.2f}pt ratio={r.ratio:.2f}{hp}{" next=section" if r.next_sec else ""}')
     for row in rows:
-        if isinstance(row, SecMeasure):
-            print(f'DETAIL section "{row.text[:30]}" p{row.page} before-bar={row.before:.2f}pt '
-                  f'bar-to-first={row.after:.2f}pt ratio={row.ratio:.2f}')
+        match row:
+            case SecMeasure():
+                print(f'DETAIL section "{row.text[:30]}" p{row.page} before-bar={row.before:.2f}pt '
+                      f'bar-to-first={row.after:.2f}pt ratio={row.ratio:.2f}')
+            case GroupMeasure():
+                pass    # printed by the loop above
+            case _:
+                assert_never(row)
 
 
 def _section_finding(sec: list[SecMeasure]) -> Finding:
@@ -411,7 +416,13 @@ def sec_detail(r: SecMeasure) -> SecRow:
 
 def detail_row(r: Measure) -> DetailRow:
     """The DETAIL row (the JSON shape) of a measured row: the serialization boundary of measure_groups."""
-    return group_detail(r) if isinstance(r, GroupMeasure) else sec_detail(r)
+    match r:
+        case GroupMeasure():
+            return group_detail(r)
+        case SecMeasure():
+            return sec_detail(r)
+        case _:
+            assert_never(r)
 
 
 def check_group_proximity(typ: str, pdf: str, root: str | None = None,

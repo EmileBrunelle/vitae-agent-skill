@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from vitae.core.base import BulletLayout, DetailRow, Mark
+from vitae.core.env import PdfBackend
 
 
 @dataclass(frozen=True)
@@ -18,7 +19,7 @@ class VerifyContext:
     pdf: str
     txt: str
     src: str
-    backend: str | None
+    backend: PdfBackend
     root: str | None = None
     facts: str | None = None
     can_query: bool = True

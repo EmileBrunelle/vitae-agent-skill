@@ -11,9 +11,11 @@ from __future__ import annotations
 import re
 from datetime import date
 from pathlib import Path
+from typing import assert_never
 
 from vitae.core.base import DetailRow, HiddenStat, Mark
 from vitae.core.context import VerifyContext
+from vitae.core.env import PdfBackend
 from vitae.core.level import Finding, Level
 from vitae.verify.contact import check_contact_line
 from vitae.verify.declared import (
@@ -61,7 +63,7 @@ CONTEXT_MARKS = ENTRY_MARKS + ".or(<vitae-sec>).or(<vitae-contact>).or(<vitae-co
 CONTEXT_MARKS_HEADINGS = CONTEXT_MARKS + ".or(" + HEADING_SELECTOR + ")"
 
 
-def make_context(typ: str, pdf: str, txt: str, src: str, backend: str | None, *, root: str | None = None,
+def make_context(typ: str, pdf: str, txt: str, src: str, backend: PdfBackend, *, root: str | None = None,
                  facts: str | None = None, can_query: bool = True,
                  detail: list[DetailRow] | None = None) -> VerifyContext:
     """Build the gates' inputs; the lib markers are queried here, once, when `typst query` is usable, and the
@@ -90,9 +92,13 @@ def make_context(typ: str, pdf: str, txt: str, src: str, backend: str | None, *,
 def _bad(ctx: VerifyContext, msg: str) -> Finding:
     """FAIL on the reference extractor, WARN on the pypdf fallback: pypdf's extraction is indicative
     only (the run says so up front), so a hard FAIL on it would be a verdict the evidence does not support."""
-    if ctx.backend != "pypdf":
-        return Level.FAIL, msg
-    return Level.WARN, msg + " — pypdf extraction is indicative; confirm with pdftotext before believing it"
+    match ctx.backend:
+        case "poppler" | "pdfium" | None:
+            return Level.FAIL, msg
+        case "pypdf":
+            return Level.WARN, msg + " — pypdf extraction is indicative; confirm with pdftotext before believing it"
+        case _:
+            assert_never(ctx.backend)
 
 
 def placeholder_gate(ctx: VerifyContext) -> list[Finding]:
@@ -147,9 +153,14 @@ def _reading_order(ctx: VerifyContext) -> list[Finding]:
     """Sections contiguous in pdftotext's default and `-layout` modes. Needs poppler's `-raw` as the reference order: the
     other extractions follow the content stream already, so they cannot show the defect (a WARN says it did not run)."""
     titles = [s["text"] for s in ctx.secs or ()]
-    if ctx.backend != "poppler":
-        return [(Level.WARN, f"reading order not checked: needs poppler pdftotext (the {ctx.backend} extraction follows the "
-                             "content stream and cannot show a re-sorted column)")]
+    match ctx.backend:
+        case "poppler":
+            pass
+        case "pdfium" | "pypdf" | None:
+            return [(Level.WARN, f"reading order not checked: needs poppler pdftotext (the {ctx.backend} extraction follows the "
+                                 "content stream and cannot show a re-sorted column)")]
+        case _:
+            assert_never(ctx.backend)
     raw = raw_text(ctx.pdf)
     out: list[Finding] = []
     for mode, text, layout in (("default", ctx.txt, False), ("-layout", layout_text(ctx.pdf), True)):

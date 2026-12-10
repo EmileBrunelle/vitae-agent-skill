@@ -14,6 +14,7 @@ import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import assert_never
 
 import vitae.fill as measure_fill
 from vitae.core import proc
@@ -618,8 +619,13 @@ def _check_cv(typ: str, target: PageTarget, *, facts: str | None = None, allow_p
     if "[#cat:]" in typ_text:
         print("WARN  template skills block (\"Category: items\") — clone marker #2; use the chosen family's skills shape")
 
-    if backend == "pypdf":     # the fallback extractor: say so once, the extraction gates then downgrade to WARN
-        print("WARN  pypdf extraction is indicative only (spurious spaces inside words, e.g. \"FORMA TION\") — poppler's pdftotext is the reference extractor (references/ats.md)")
+    match backend:
+        case "pypdf":     # the fallback extractor: say so once, the extraction gates then downgrade to WARN
+            print("WARN  pypdf extraction is indicative only (spurious spaces inside words, e.g. \"FORMA TION\") — poppler's pdftotext is the reference extractor (references/ats.md)")
+        case "poppler" | "pdfium" | None:
+            pass
+        case _:
+            assert_never(backend)
 
     # No `typst query`: the layout gates that need it are skipped with a notice, the rest still run.
     gates = tuple(g for g in GATES if not (allow_placeholders and g.name == "placeholders"))

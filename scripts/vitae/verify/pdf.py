@@ -19,7 +19,7 @@ from collections.abc import Callable, Generator, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from types import ModuleType
-from typing import Literal, overload
+from typing import Literal, assert_never, overload
 
 from PIL import Image
 
@@ -227,16 +227,20 @@ def pdfium_doc(pdf: str) -> PdfiumDoc:
 
 def count_pages(pdf: str, backend: PdfBackend) -> str | None:
     """The page count as text, compared with EXPECTED_PAGES as text; None when pdfinfo prints no Pages line."""
-    if backend == "pdfium":
-        return str(len(pdfium_doc(pdf)))
-    if backend == "poppler":
-        out = pdfinfo_output(pdf)
-        for line in out.splitlines():
-            if line.startswith("Pages:"):
-                return line.split()[1]
-        return None
-    pypdf = importlib.import_module("pypdf")
-    return str(len(pypdf.PdfReader(pdf).pages))
+    match backend:
+        case "pdfium":
+            return str(len(pdfium_doc(pdf)))
+        case "poppler":
+            out = pdfinfo_output(pdf)
+            for line in out.splitlines():
+                if line.startswith("Pages:"):
+                    return line.split()[1]
+            return None
+        case "pypdf" | None:
+            pypdf = importlib.import_module("pypdf")
+            return str(len(pypdf.PdfReader(pdf).pages))
+        case _:
+            assert_never(backend)
 
 
 def ensure_icons(typ: str) -> None:
@@ -333,15 +337,19 @@ def _pdfium_page_text(pg: PdfiumPage) -> str:
 
 def extract_text(pdf: str, backend: PdfBackend) -> str:
     """The PDF text the ATS checks read, in pdftotext's shape whatever the backend. pypdf's is indicative only."""
-    if backend == "poppler":
-        return proc.run(["pdftotext", pdf, "-"], proc.POPPLER_S).stdout
-    if backend == "pdfium":
-        # pdftotext's shape: pages end with \f (a blank line before it), lines with \n
-        return "".join(t.replace("\r\n", "\n").rstrip("\n") + "\n\n\f"
-                       for t in (_pdfium_page_text(pg) for pg in pdfium_doc(pdf)))
-    pypdf = importlib.import_module("pypdf")
-    reader = pypdf.PdfReader(pdf)
-    return "\n".join(page.extract_text() or "" for page in reader.pages)
+    match backend:
+        case "poppler":
+            return proc.run(["pdftotext", pdf, "-"], proc.POPPLER_S).stdout
+        case "pdfium":
+            # pdftotext's shape: pages end with \f (a blank line before it), lines with \n
+            return "".join(t.replace("\r\n", "\n").rstrip("\n") + "\n\n\f"
+                           for t in (_pdfium_page_text(pg) for pg in pdfium_doc(pdf)))
+        case "pypdf" | None:
+            pypdf = importlib.import_module("pypdf")
+            reader = pypdf.PdfReader(pdf)
+            return "\n".join(page.extract_text() or "" for page in reader.pages)
+        case _:
+            assert_never(backend)
 
 
 def banner_from_path(path: str) -> str | None:
