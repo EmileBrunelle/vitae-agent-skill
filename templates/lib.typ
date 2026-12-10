@@ -95,6 +95,37 @@
 }
 // `st` (a style function) with `part`'s forced colour laid INSIDE it: the innermost fill wins over the style's own
 #let force-colour(st, part) = { let c = accent-force(part); if c == none { st } else { it => st(text(fill: c, it)) } }
+// date-style — document-level weight / style / ink of the entry dates (state, every part auto = no change). It overrides ONLY
+// the properties it is given, laid INSIDE the family's date-st and the accent role's force-colour (like `force-colour`, so
+// the innermost wins): the family's font and size stay. ink: "muted" (the grey of `meta-style: "muted"`), "body" (the accent
+// role's ink when it has one, else the body colour), "accent" (the accent role's accent; none given: the family's own date
+// colour stays) or a colour. Recorded as the `date-style` axis when the triple is one of `date-styles`.
+#let date-styles = (bold-muted: ("bold", "normal", "muted"), regular-muted: ("regular", "normal", "muted"),
+                    regular-body: ("regular", "normal", "body"), bold-accent: ("bold", "normal", "accent"),
+                    italic-muted: ("regular", "italic", "muted"))
+#let date-style-state = state("date-style", (weight: auto, style: auto, ink: auto))
+#let set-date-style(weight: auto, style: auto, ink: auto) = {
+  assert(style in (auto, "normal", "italic"), message: "date-style style must be \"normal\" or \"italic\"")
+  assert(ink == auto or type(ink) == color or ink in ("muted", "body", "accent"),
+    message: "date-style ink must be \"muted\", \"body\", \"accent\" or a colour")
+  date-style-state.update((weight: weight, style: style, ink: ink))
+  let kind = if type(ink) == color { "accent" } else { ink }
+  for (name, parts) in date-styles { if parts == (weight, style, kind) { note-axis("date-style", name) } }
+}
+// `st` (a date style function) with the document's `date-style` laid inside it. Call inside a `context`.
+#let date-style-apply(st) = {
+  let s = date-style-state.get()
+  let role = accent-role-state.get()
+  let fill = if s.ink == "muted" { luma(110) }
+    else if s.ink == "body" { if role.ink != auto { role.ink } else { text.fill } }
+    else if s.ink == "accent" { if role.accent != none { role.accent } else { none } }
+    else if s.ink == auto { none } else { s.ink }
+  let args = (:)
+  if s.weight != auto { args.weight = s.weight }
+  if s.style != auto { args.style = s.style }
+  if fill != none { args.fill = fill }
+  if args.len() == 0 { st } else { it => st(text(..args, it)) }
+}
 // meta-style / gutter-width — document-level defaults of `entry(meta-style:, gutter-width:)`, like `date-place`.
 // `set-meta-style` also wins over the org-st / note-st a family wrapper passes (an explicit `entry(meta-style:)` does not).
 #let meta-styles = ("family", "muted", "italic", "plain")
@@ -785,6 +816,7 @@
   let date-st = if date-st != auto { force-colour(date-st, "date") } else {
     let c = accent-auto("date")
     if c == none { it => text(size: 9pt, weight: "bold", it) } else { it => text(size: 9pt, weight: "bold", fill: c, it) } }
+  let date-st = date-style-apply(date-st)
   let meta(weight) = if meta-style == "muted" { it => text(weight: weight, fill: luma(110), it) }
     else if meta-style == "italic" { it => text(weight: weight, style: "italic", it) }
     else { it => text(weight: weight, style: "normal", it) }
@@ -1445,19 +1477,19 @@
 }
 #let _skills-forms = ("grid", "run", "table", "inline-label", "list", "marked-grid")
 #let _skills-label-styles = ("bold", "caps", "accent", "muted")
-// `label-style` of a skills label: "bold" (strong), "caps" (regular weight, upper-case, tracked, small), "accent" (bold in the
-// accent role's accent colour, plain bold when no accent role carries one) or "muted" (regular weight, grey meta ink).
+// `label-style` of a skills label: "bold" (strong), "caps" (regular weight, upper-case, tracked, 0.85em, or `scale` when a form already shrinks the label), "accent" (bold in the
+// accent role's accent colour; `accent:` or the role must supply one, else it panics) or "muted" (regular weight, grey meta ink).
 // The label stays real text (caps via `upper`, which pdftotext reads back as the upper-cased words).
-#let _skills-label(style, body, accent: none) = {
-  if style == "bold" { strong(body) }
-  else if style == "caps" { text(size: 0.85em, tracking: 0.06em, upper(body)) }
-  else if style == "muted" { text(fill: luma(110), body) }
+#let _skills-label(style, body, accent: none, scale: 1em) = {
+  if style == "bold" { text(size: scale, strong(body)) }
+  else if style == "caps" { text(size: if scale == 1em { 0.85em } else { scale }, tracking: 0.06em, upper(body)) }
+  else if style == "muted" { text(size: scale, fill: luma(110), body) }
   else { context {
     // the lib holds no accent of its own (a family's accent is a local `#let`): `accent:` wins, then the accent role's.
     // Never a silent plain bold: no accent at all is an error.
     let a = if accent != none { accent } else { accent-role-state.get().accent }
     assert(a != none, message: "skills label-style \"accent\" needs an accent: pass accent: or call set-accent-role(..., accent:)")
-    text(weight: "bold", fill: a, body)
+    text(size: scale, weight: "bold", fill: a, body)
   } }
 }
 // `label-gap`: the grid form's label-to-items gap (the other forms have no stacked label).
@@ -1491,7 +1523,7 @@
     for (i, g) in groups.enumerate() {
       let sep-stroke = if i < groups.len() - 1 { (bottom: 0.4pt + luma(210)) } else { none }
       block(width: 100%, above: 0pt, below: 0pt, stroke: sep-stroke, inset: (y: 2.5pt))[
-        #par[#if g.at(0) != none [#text(size: 0.85em, _skills-label(label-style, [#g.at(0)#label-colon], accent: accent)) ]#_join-items(g.at(1), [, ])]
+        #par[#if g.at(0) != none [#_skills-label(label-style, [#g.at(0)#label-colon], accent: accent, scale: 0.85em) ]#_join-items(g.at(1), [, ])]
       ]
     }
   } else {   // marked-grid: marked linear rows (one marked row per labelled group, or per item when unlabelled)

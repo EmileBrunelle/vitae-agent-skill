@@ -104,12 +104,14 @@ def test_unknown_label_style_panics(tmp_path: Path, bad: str) -> None:
 
 
 def test_label_gap_moves_items_down(tmp_path: Path) -> None:
-    def item_y(gap: str) -> float:
+    def item_y(gap: str) -> tuple[float, float]:
         _text(tmp_path, f', label-gap: {gap}')
-        return _words(tmp_path)["Python,"]
-    tight, wide = item_y("0.18em"), item_y("1em")
-    assert abs((wide - tight) - 8.2) < 0.3        # (1em - 0.18em) at 10pt
-    # second group shifts twice as much, and label-gap has no effect on the inline-label form
+        w = _words(tmp_path)
+        return w["Python,"], w["Git,"]
+    (t1, t2), (w1, w2) = item_y("0.18em"), item_y("1em")
+    assert abs((w1 - t1) - 8.2) < 0.3        # (1em - 0.18em) at 10pt
+    assert abs((w2 - t2) - 16.4) < 0.5       # second group shifts twice as much (two wider gaps above it)
+    # label-gap has no effect on the inline-label form
     a = _text(tmp_path, ', form: "inline-label"')
     b = _text(tmp_path, ', form: "inline-label", label-gap: 2em')
     assert a == b

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from vitae.core.level import Finding, Level
 from vitae.core.narrow import is_object_dict
-from vitae.variation import parse_banner
+from vitae.variation import OPTIONS, parse_banner
 from vitae.variation_snippets import snippets
 from vitae.verify.pdf import banner_from_text
 
@@ -26,7 +26,7 @@ CHECKED_DEFAULTS: dict[str, str | None] = {
     "contact-style": "icons", "bullet": None, "boundary": "family", "meta-style": None, "contact-layout": "line",
     "layout": "single", "margins": "family", "accent-role": None, "skills-form": None, "languages-form": None,
     "date-place": None, "entry-order": "role-first", "org-style": "family", "bullet-ink": None,
-    "entry-sep": "em", "header-style": None,
+    "entry-sep": "em", "header-style": None, "date-style": None,
 }
 
 # Likely causes of a mismatch, per axis: where the banner's call goes (variation_snippets._WHERE says it in full).
@@ -35,6 +35,7 @@ CAUSES: dict[str, str] = {
     "meta-style": "snippet not pasted (a document-level setter wins over the family's wrappers, wherever it sits)",
     "date-place": "snippet not pasted (a document-level setter wins over the family's wrappers, wherever it sits)",
     "entry-sep": "snippet not pasted (put `#set-entry-sep(..)` after the lib import, before the first entry)",
+    "date-style": "snippet not pasted (put `#set-date-style(..)` after the lib import, before the first entry)",
     "header-style": "header block not wrapped in `#header-frame(style: ..)[..]`",
 }
 DEFAULT_CAUSE = "snippet not pasted, or the family's own code overriding it (see where the fix says it goes)"
@@ -75,7 +76,9 @@ def _fix(axis: str, want: str, family: str | None = None, picks: dict[str, str] 
         return ('languages(pairs, form: "in-skills", label: "Languages")   // lib.typ; one more group of the skills call: '
                 '#skills((..groups, <this>), form: ...)')
     # a verify user never passed `vary` flags: the gutter size is a default, not "no --date given"
-    return snippets({"v": "4", "seed": "", axis: want}, family,
+    # the skills call carries the labels (and the folded languages) of the banner: one line, so the fix carries them all
+    extra = {k: v for k, v in (picks or {}).items() if axis == "skills-form" and k in ("skills-label", "skills-gap", "languages-form")}
+    return snippets({"v": "4", "seed": "", axis: want, **extra}, family,
                     no_dates_note=" (default size; widen it if a date wraps)")[axis]
 
 
@@ -102,8 +105,8 @@ def check_variation(src: str, axis_values: list[object] | None = None) -> list[F
         return [*out, (Level.INFO, "lib.typ predates variation metadata; copy the current one (the banner is not checked)")]
     for axis, default in CHECKED_DEFAULTS.items():
         want = picks.get(axis)
-        if want is None:
-            continue
+        if want is None or (axis == "date-style" and want not in OPTIONS["date-style"]):
+            continue   # (a v2 banner's date-style named the family's own code: judged by review, not compared)
         got = applied.get(axis)
         fix, cause = _fix(axis, want, family, picks), _cause(axis)
         if got is not None and len(got) > 1:

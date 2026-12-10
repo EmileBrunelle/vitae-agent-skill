@@ -69,10 +69,11 @@ BULLETS = ("family", "dash", "dot", "square", "bar", "circle")
 BULLET_INKS = ("accent", "text", "muted")
 ENTRY_SEPS = ("em", "pipe", "dot", "paren")
 HEADER_STYLES = ("plain", "top-rule", "bottom-rule", "left-bar", "tinted", "centered")
-# Axes below are hand-written values no lib primitive reports (no `<vitae-axis>` metadata): each is always emitted when
-# drawn, with a snippet that is a plain `#let` the builder uses where the note says; they never sit in SILENT.
-# date-style: with accent-role name-dates lib recolours the dates with the accent whatever date-st says (the role wins),
-# so that role only draws bold-accent (the banner never names a muted date the document would not show).
+# Axes below are hand-written values: each is always emitted when drawn and never sits in SILENT. date-style is a lib
+# setter (`set-date-style`, reported as `<vitae-axis>` metadata, verify compares it); the others are plain `#let`s the builder
+# uses where the snippet's note says (no metadata).
+# date-style: the accent role name-dates means the dates carry the accent, so that role only draws bold-accent (a muted date
+# there would contradict the role the banner also names).
 DATE_STYLES = ("bold-muted", "regular-muted", "regular-body", "bold-accent", "italic-muted")
 HEADING_WEIGHTS = ("bold", "semibold", "regular")
 RULE_WEIGHTS = ("hairline", "medium", "heavy")
@@ -83,6 +84,8 @@ NAME_CASES = ("as-is", "caps")
 SPECLINES = ("none", "accent", "muted", "plain")
 SKILLS_LABELS = ("bold", "caps", "accent", "muted")
 SKILLS_GAPS = ("tight", "open")
+# specline is drawn only for families whose resume.typ calls `specline(` (a test checks this against the templates).
+SPECLINE_FAMILIES = frozenset({"bold-display", "clause-index"})
 SKILLS_LABEL_FORMS = frozenset({"grid", "inline-label", "table", "marked-grid"})
 SKILLS_GAP_FORMS = frozenset({"grid"})
 SILENT: dict[str, str] = {"boundary": "family", "meta-style": "family", "contact-layout": "line", "layout": "single",
@@ -250,7 +253,8 @@ def _hand_written(d: _Digest, family: str | None, picks: dict[str, str]) -> dict
     if family not in NO_HEADER_AXES:
         out["name-weight"] = d.take("name-weight", d.options("name-weight"))
         out["name-case"] = d.take("name-case", d.options("name-case"))
-        out["specline"] = d.take("specline", d.options("specline"))
+        if family in SPECLINE_FAMILIES:
+            out["specline"] = d.take("specline", d.options("specline"))
     form = picks["skills-form"]
     if form in SKILLS_LABEL_FORMS:
         out["skills-label"] = d.take("skills-label", d.options("skills-label"))

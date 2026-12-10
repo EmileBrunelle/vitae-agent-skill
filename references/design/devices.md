@@ -88,11 +88,11 @@ Typographic class of `heading-face`, drawn first among the classes with an insta
 
 `#header-frame(style: "<value>", accent: accent)[...]` wraps the header block in place of the family's outer `#block(...)`. `plain` (clean unframed typography), `top-rule` (weighted top accent rule), `bottom-rule` (bottom accent rule), `left-bar` (left vertical accent bar), `tinted` (soft 9% accent tint behind the header; omitted under `--conservative`), `centered` (centred axis; omitted on `header-two-row` and `margin-index`). Omitted on `avant-poster`, `color-band`, `gutter-rail`, and `hard-edge` (which keep their own signature headers).
 
-The next eight axes have no lib primitive and no metadata: each is drawn from the seed, emitted in the banner and as a plain `#let` snippet; `verify` does not compare them.
+The next eight axes are drawn from the seed and emitted in the banner. `date-style` is a lib setter that `verify` compares (metadata); heading-weight, rule-weight, name-weight, name-case and specline are plain `#let` snippets (labelled hand-written) with no metadata, so `verify` does not compare them; skills-label and skills-gap ride the `skills(..)` call.
 
 ## date-style
 
-`#let date-st = ..`, passed as `date-st:` to every `entry`: `bold-muted`, `regular-muted`, `regular-body`, `bold-accent`, `italic-muted`. Precedence: with `accent-role` `name-dates` lib recolours dates with the accent over any fill, so that role draws only `bold-accent`.
+`#set-date-style(weight:, style:, ink:)`, once after the lib import: `bold-muted`, `regular-muted`, `regular-body`, `bold-accent`, `italic-muted`. lib lays only the given weight / style / fill inside the family's own `date-st` and the accent role's date colour (innermost wins, like the role's own recolouring), so the family's font and size stay and the pick shows under every accent role. `ink`: `"muted"` (grey), `"body"` (role ink, else body colour), `"accent"` (the role's accent; none given: the family's date colour stays) or a colour (the snippet passes `accent`, `accent2` on a duotone family). Reported as the `date-style` axis. `name-dates` still draws only `bold-accent` (the role means accent dates).
 
 ## heading-weight
 
@@ -112,7 +112,7 @@ The name set as `name-case(name)`: `as-is`, `caps` (`upper`). Not drawn for the 
 
 ## specline
 
-The keyword line under the name, `specline(items, st: specline-st)`: `none` (omit the line), `accent` (bold, accent), `muted` (regular, muted grey), `plain` (regular, body ink). Not drawn for the signature-header families.
+The keyword line under the name, `specline(items, st: specline-st)`: `none` (omit the line), `accent` (bold, accent), `muted` (regular, muted grey), `plain` (regular, body ink). Drawn only for families whose `resume.typ` calls `specline(` and that have no signature header (`bold-display`, `clause-index`; `variation.SPECLINE_FAMILIES`).
 
 ## skills-label
 

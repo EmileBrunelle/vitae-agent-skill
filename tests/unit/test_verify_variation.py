@@ -316,3 +316,16 @@ def test_bullet_ink_is_compared_and_the_fix_carries_the_banner_ink() -> None:
     assert _warns(check_variation(src, ok)) == []
     (w,) = _warns(check_variation(src, _meta(("bullet", "dash"), ("bullet-ink", "text"))))
     assert "bullet-ink=muted" in w and "applied text" in w and 'set-bullet.with("dash", ink: "muted")' in w
+
+
+def test_a_skills_form_mismatch_fix_carries_the_banner_labels_and_folded_languages() -> None:
+    banner = ("// VARIATION: v=4 seed=abc skills-form=grid skills-label=caps skills-gap=open languages-form=in-skills\n")
+    warn, = [m for m in _warns(check_variation(banner, _meta(("skills-form", "run")))) if "banner says skills-form" in m]
+    assert 'label-style: "caps"' in warn and "label-gap: 0.4em" in warn and "in-skills" in warn
+
+
+def test_a_date_style_mismatch_warns_with_set_date_style_and_a_matching_one_is_silent() -> None:
+    banner = "// VARIATION: v=4 seed=abc date-style=regular-muted\n"
+    warns = _warns(check_variation(banner, _meta(("date-place", "right"), ("date-style", "bold-muted"))))
+    assert len(warns) == 1 and '#set-date-style(weight: "regular", style: "normal", ink: "muted")' in warns[0]
+    assert not _warns(check_variation(banner, _meta(("date-style", "regular-muted"))))

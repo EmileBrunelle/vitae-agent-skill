@@ -24,6 +24,7 @@ from vitae.variation import (
     BODY_CLASSES,
     BODY_FACES,
     CONSERVATIVE_HEADING_DROP,
+    DATE_STYLES,
     DISPLAY_FACES,
     FAMILIES,
     HUE_BINS,
@@ -32,8 +33,10 @@ from vitae.variation import (
     NO_HEADER_AXES,
     NO_HEADING_AXES,
     OPTIONS,
+    RULE_WEIGHTS,
     SIGNATURE_BOUNDARY,
     SILENT,
+    SPECLINE_FAMILIES,
     TWO_ROW_FAMILIES,
     banner,
     body_class_of,
@@ -48,6 +51,7 @@ from vitae.variation_snippets import (
     ASSUMED_LONGEST_WORD,
     GUTTER_MAX_CM,
     GUTTER_MIN_CM,
+    RULE_PT,
     gutter_width_cm,
     lib_code,
     snippets,
@@ -529,7 +533,7 @@ def test_every_drawable_value_compiles_through_lib_and_is_reported(tmp_path: Pat
         value = "dash"
     else:
         assert axis in lib_code(picks, None, ["Jan 2023 – Present"]) or value == SILENT.get(axis) or axis in NO_OWN_LINE
-    if axis in HAND_AXES:   # no lib primitive reports these: compiled in their context, nothing to query
+    if axis in HAND_AXES - {"date-style"}:   # no lib primitive reports these: compiled in their context, nothing to query
         picks |= {"skills-form": "grid", "boundary": "rule-above"} if axis in ("skills-label", "skills-gap", "rule-weight") else {}
         code = lib_code(picks, None)
         assert {"skills-label": "label-style", "skills-gap": "label-gap"}.get(axis, "") in code.get("skills-form", "") or axis not in NO_OWN_LINE
@@ -585,7 +589,8 @@ def test_light_name_never_under_conservative_and_header_axes_absent_for_signatur
         for n in WIDE[:100]:
             p = draw(n, family=family, have=HAVE)
             assert not set(HEADER_HAND) & set(p), (family, p)
-    assert all(set(HEADER_HAND) <= set(draw(n, family="swiss-grid", have=HAVE)) for n in WIDE[:100])
+    assert all(set(HEADER_HAND) - {"specline"} <= set(draw(n, family="swiss-grid", have=HAVE)) for n in WIDE[:100])
+    assert all(set(HEADER_HAND) <= set(draw(n, family="bold-display", have=HAVE)) for n in WIDE[:100])
 
 
 def test_name_dates_role_only_draws_the_accent_date_style() -> None:
@@ -597,7 +602,8 @@ def test_name_dates_role_only_draws_the_accent_date_style() -> None:
 
 @pytest.mark.parametrize("axis", sorted(HAND_AXES))
 def test_no_value_of_a_hand_written_axis_exceeds_60_percent(axis: str) -> None:
-    drawn = [p[axis] for n in WIDE if axis in (p := draw(n, have=HAVE))]
+    family = "bold-display" if axis == "specline" else None   # drawn only for families with a keyword line
+    drawn = [p[axis] for n in WIDE if axis in (p := draw(n, family=family, have=HAVE))]
     counts = Counter(drawn)
     assert set(counts) == set(OPTIONS[axis]), (axis, counts)
     assert max(counts.values()) <= 0.6 * len(drawn), (axis, counts)
@@ -608,7 +614,7 @@ def test_hand_snippets_are_the_ready_to_paste_lets() -> None:
          "name-weight": "light", "name-case": "caps", "specline": "accent", "skills-form": "grid",
          "skills-label": "caps", "skills-gap": "open"}
     c = lib_code(p, None)
-    assert c["date-style"] == '#let date-st = it => text(size: 9pt, weight: "regular", style: "italic", fill: luma(110), it)'
+    assert c["date-style"] == '#set-date-style(weight: "regular", style: "italic", ink: "muted")'
     assert c["heading-weight"] == '#let heading-weight = "semibold"' and c["rule-weight"] == "#let rule-weight = 1.6pt"
     assert c["name-weight"] == '#let name-weight = "light"' and c["name-case"] == "#let name-case(it) = upper(it)"
     assert c["specline"] == '#let specline-st = it => text(weight: "bold", fill: accent, it)'
@@ -616,7 +622,11 @@ def test_hand_snippets_are_the_ready_to_paste_lets() -> None:
     acc = lib_code({**p, "skills-label": "accent"}, None)["skills-form"]
     assert acc == '#skills(groups, form: "grid", label-style: "accent", accent: accent, label-gap: 0.4em)'
     assert "accent:" not in c["skills-form"]
-    assert "fill: accent2" in lib_code({**p, "date-style": "bold-accent"}, "color-band")["date-style"]
+    assert "ink: accent2" in lib_code({**p, "date-style": "bold-accent"}, "color-band")["date-style"]
+    assert "ink: accent)" in lib_code({**p, "date-style": "bold-accent"}, None)["date-style"]
+    sn = snippets(p, None)
+    assert "// lib.typ; once, after the lib import" in sn["date-style"] and "// hand-written;" in sn["heading-weight"]
+    assert "// lib.typ;" in sn["skills-form"] and "// hand-written;" in sn["specline"]
     assert "no keyword line" in lib_code({**p, "specline": "none"}, None)["specline"]
 
 
@@ -629,3 +639,66 @@ def test_verify_accepts_a_banner_with_the_new_axes_and_old_banners() -> None:
     assert parsed is not None and parsed["specline"] == "muted"
     old = check_variation("// vitae\n// VARIATION: v=4 seed=abc date-place=inline\n", [])
     assert all(lv is Level.INFO for lv, _ in old)
+
+
+# ---- hand-written axes have a real effect (not just a compile)
+
+def _svg(tmp_path: Path, body: str) -> bytes:
+    for f in ("lib.typ", "icons.typ"):
+        shutil.copy(ROOT / "templates" / f, tmp_path / f)
+    typ = tmp_path / "e.typ"
+    typ.write_text('#import "lib.typ": *\n#let accent = rgb("#1f3a5f")\n#let accent2 = rgb("#502d66")\n'
+                   "#set page(width: 12cm, height: auto, margin: 1cm)\n" + body, encoding="utf-8")
+    out = typst.compile(str(typ), root=str(tmp_path), format="svg")
+    return out if isinstance(out, bytes) else out[0]
+
+
+def _fills(svg: bytes) -> set[bytes]:
+    return set(re.findall(rb'fill="(#[0-9a-f]{6})"', svg))
+
+
+DATE_FILL = {"bold-muted": b"#6e6e6e", "regular-muted": b"#6e6e6e", "regular-body": b"#000000", "italic-muted": b"#6e6e6e",
+             "bold-accent": b"#1f3a5f"}
+
+
+@pytest.mark.parametrize("role", ["decor", "text"])
+def test_date_style_shows_under_an_accent_role_and_every_value_differs(tmp_path: Path, role: str) -> None:
+    """Under accent-role decor / text lib recolours the family's date-st with the role's ink: the pick must still win, and
+    keep the family's own font size (a 7pt date stays 7pt)."""
+    outs: dict[str, bytes] = {}
+    for value in DATE_STYLES:
+        p = {"v": "4", "seed": "x", "date-style": value}
+        body = (f'#set-accent-role("{role}", accent: accent)\n{lib_code(p, None)["date-style"].split("   //")[0]}\n'
+                '#entry("Dev", "Acme", "Jan 2023", [x], date-st: it => text(size: 7pt, weight: "bold", it))')
+        outs[value] = _svg(tmp_path, body)
+        fills = _fills(outs[value])
+        assert (DATE_FILL[value] in fills) and (b"#6e6e6e" in fills) == (DATE_FILL[value] == b"#6e6e6e"), (role, value, fills)
+    assert len(set(outs.values())) == len(DATE_STYLES), role   # regular-muted and regular-body no longer coincide
+    small = _svg(tmp_path, f'#set-accent-role("{role}", accent: accent)\n#set-date-style(weight: "regular")\n'
+                 '#entry("Dev", "Acme", "Jan 2023", [x], date-st: it => text(size: 7pt, it))')
+    big = _svg(tmp_path, f'#set-accent-role("{role}", accent: accent)\n#set-date-style(weight: "regular")\n'
+               '#entry("Dev", "Acme", "Jan 2023", [x], date-st: it => text(size: 12pt, it))')
+    assert small != big   # the family's size is kept, not replaced by a hardcoded one
+
+
+def test_date_style_is_reported_as_the_banner_axis(tmp_path: Path) -> None:
+    for value in DATE_STYLES:
+        p = {"v": "4", "seed": "x", "date-style": value}
+        assert ("date-style", value) in metadata_of(tmp_path, build_cv(p, None)), value
+    assert ("date-style", "bold-accent") in metadata_of(tmp_path, build_cv({"v": "4", "seed": "x", "date-style": "bold-accent"},
+                                                                          "color-band"))
+
+
+@pytest.mark.parametrize("value", RULE_WEIGHTS)
+def test_rule_weight_sets_the_drawn_rule_thickness(tmp_path: Path, value: str) -> None:
+    code = lib_code({"v": "4", "seed": "x", "rule-weight": value}, None)["rule-weight"].split("   //")[0]
+    svg = _svg(tmp_path, code + '\n#section("S", [x], stroke: rule-weight + accent, boundary: "rule-below")')
+    assert f'stroke-width="{RULE_PT[value].removesuffix("pt")}"'.encode() in svg
+
+
+def test_specline_is_drawn_only_for_families_whose_template_calls_it() -> None:
+    fams = {f for f in FAMILIES if "specline(" in (ROOT / "templates/families" / f / "resume.typ").read_text(encoding="utf-8")}
+    assert SPECLINE_FAMILIES == fams - NO_HEADER_AXES
+    for family in (None, *FAMILIES):
+        drawn = {"specline" in draw(n, family=family, have=HAVE) for n in WIDE[:80]}
+        assert drawn == ({True} if family in SPECLINE_FAMILIES else {False}), family
