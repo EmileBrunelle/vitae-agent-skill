@@ -1,7 +1,6 @@
-# AGENT: do not read this file — run it. Its printed output is the instruction.
+# CLI module behind scripts/verify.py. Run the script rather than reading this file to save context.
 # Usage: python3 scripts/verify.py <cv.typ> PAGES [FILL_MIN FILL_MAX]
 #        python3 scripts/verify.py --tune <cv.typ> PAGES FILL_MIN FILL_MAX
-# (Reading it wastes context: a small model read this file 3 times and never wrote the CV.)
 """One-command gate for the MECHANICAL subset of SKILL.md step 6 (any platform with Python 3: Linux, macOS,
 Windows). Exits non-zero if any check fails. Left to do by hand: the visual PNG inspection, recomputing the
 accent's contrast, the date-order check, and re-diffing bullets against the fact sheet.

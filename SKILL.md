@@ -7,7 +7,7 @@ metadata:
   author: EmileBrunelle
   version: "0.18.0"
   repository: https://github.com/EmileBrunelle/vitae-agent-skill
-allowed-tools: Bash(python3:*) Bash(uv:*) Bash(typst:*) Bash(pdfinfo:*) Bash(pdftotext:*) Bash(cp:*) Bash(pdftoppm:*)
+allowed-tools: Bash(python3 scripts/verify*.py *) Bash(python3 scripts/pick_design.py *) Bash(python3 scripts/harvest_icons.py *) Bash(python3 scripts/measure_fill.py *) Bash(python3 scripts/gen_palette.py *) Bash(python3 scripts/vary.py *) Bash(python3 */scripts/pick_design.py *) Bash(uv run scripts/verify*.py *) Bash(uv run scripts/pick_design.py *) Bash(uv run scripts/harvest_icons.py *) Bash(uv run scripts/measure_fill.py *) Bash(uv run scripts/gen_palette.py *) Bash(uv run scripts/vary.py *) Bash(uv run */scripts/pick_design.py *) Bash(typst:*) Bash(pdfinfo:*) Bash(pdftotext:*) Bash(cp:*) Bash(pdftoppm:*)
 ---
 
 # vitae — résumés that survive both the ATS and the 30-second human scan

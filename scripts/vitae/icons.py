@@ -1,6 +1,5 @@
-# AGENT: do not read this file — run it. Its printed output is the instruction.
+# CLI module behind scripts/harvest_icons.py. Run the script rather than reading this file to save context.
 # Usage: python3 scripts/harvest_icons.py <cv folder>   (writes <cv folder>/icons.typ)
-# (Reading it wastes context: a small model read a sibling script 3 times and never wrote the CV.)
 """Fetch the contact/platform mark path data into a generated `icons.typ`.
 
 Run this at CV-BUILD time, in the folder that holds the `.typ` and its

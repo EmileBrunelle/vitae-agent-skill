@@ -1,6 +1,5 @@
-# AGENT: do not read this file — run it. Its printed output is the instruction.
+# CLI module behind scripts/pick_design.py. Run the script rather than reading this file to save context.
 # Usage: python3 scripts/pick_design.py --name "<candidate>" --field <field> --market <market> --init <cv folder>
-# (Reading it wastes context: a small model read a sibling script 3 times and never wrote the CV.)
 """Pick the design family and its secondary parameters for one candidate.
 
 Deterministic: the same candidate always gets the same look, so the 1-page,
