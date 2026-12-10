@@ -44,6 +44,7 @@ Cross-CV convergence: two CVs drawn from the same family no longer read as one g
 
 ### Fixed
 
+- pypdf floor raised to 7.3.1 (PEP 723 headers of `verify.py`, `verify_academic.py`, `verify_letter.py`, `verify_guide.py`, README install lines, `references/steps/0-env.md`): the 7.x releases add resource limits against crafted PDFs (cross-reference, CMap, outline, embedded-file parsing); a cached `uv run` environment keeps an older 7.x until the floor moves.
 - `date-place: "above"` with `org-first` mis-measured the date (`first:` is now passed to the head mark and to the proximity gate); `date-place: "above"` with many entries no longer pushes content to a second page in the fill budget.
 - `entry` with an empty org opens its note without a separator.
 - `no-split` read a page that opens cleanly on a numbered section as a split: `pdftotext` emits the numeral and the title on separate lines ("6", "", "Languages"), so the opening line "6" matched no heading. A lone numeral line is now joined with the next line (or the next line is taken alone); a page opening mid-section, a numeral-looking list item included, still FAILs. Pre-existing: any numbered-heading CV whose page break lands on a section was affected. The section-boundary ink check also dropped a bar at the very top of a page (no white above it to measure), now counted from the top margin.
