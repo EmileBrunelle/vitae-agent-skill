@@ -58,7 +58,26 @@ def test_caps_is_uppercase_real_text_with_items_unchanged(tmp_path: Path, form: 
 @pytest.mark.parametrize("style", ["accent", "muted"])
 @pytest.mark.parametrize("form", FORMS)
 def test_accent_and_muted_keep_text_identical(tmp_path: Path, form: str, style: str) -> None:
-    assert _text(tmp_path, f', form: "{form}", label-style: "{style}"') == _text(tmp_path, f', form: "{form}"')
+    acc = ', accent: rgb("#c0392b")' if style == "accent" else ""
+    assert _text(tmp_path, f', form: "{form}", label-style: "{style}"{acc}') == _text(tmp_path, f', form: "{form}"')
+
+
+def _svg(tmp_path: Path, body: str) -> str:
+    r = _build(tmp_path, body)
+    assert r.returncode == 0, r.stderr
+    subprocess.run(["typst", "compile", "--format", "svg", str(tmp_path / "cv.typ"), str(tmp_path / "cv.svg")], check=True)
+    return (tmp_path / "cv.svg").read_text().lower()
+
+
+@pytest.mark.parametrize("form", FORMS)
+def test_accent_param_colours_label_without_any_role(tmp_path: Path, form: str) -> None:
+    assert "#c0392b" in _svg(tmp_path, f'#skills({GROUPS}, form: "{form}", label-style: "accent", accent: rgb("#c0392b"))')
+    assert "#c0392b" not in _svg(tmp_path, f'#skills({GROUPS}, form: "{form}", accent: rgb("#c0392b"))')
+
+
+def test_accent_without_any_accent_is_an_error_not_plain_bold(tmp_path: Path) -> None:
+    r = _build(tmp_path, f'#skills({GROUPS}, label-style: "accent")')
+    assert r.returncode != 0 and "needs an accent" in r.stderr
 
 
 def test_accent_uses_role_accent_and_muted_is_grey(tmp_path: Path) -> None:

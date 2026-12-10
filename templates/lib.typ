@@ -1448,17 +1448,20 @@
 // `label-style` of a skills label: "bold" (strong), "caps" (regular weight, upper-case, tracked, small), "accent" (bold in the
 // accent role's accent colour, plain bold when no accent role carries one) or "muted" (regular weight, grey meta ink).
 // The label stays real text (caps via `upper`, which pdftotext reads back as the upper-cased words).
-#let _skills-label(style, body) = {
+#let _skills-label(style, body, accent: none) = {
   if style == "bold" { strong(body) }
   else if style == "caps" { text(size: 0.85em, tracking: 0.06em, upper(body)) }
   else if style == "muted" { text(fill: luma(110), body) }
   else { context {
-    let a = accent-role-state.get().accent
-    if a == none { strong(body) } else { text(weight: "bold", fill: a, body) }
+    // the lib holds no accent of its own (a family's accent is a local `#let`): `accent:` wins, then the accent role's.
+    // Never a silent plain bold: no accent at all is an error.
+    let a = if accent != none { accent } else { accent-role-state.get().accent }
+    assert(a != none, message: "skills label-style \"accent\" needs an accent: pass accent: or call set-accent-role(..., accent:)")
+    text(weight: "bold", fill: a, body)
   } }
 }
 // `label-gap`: the grid form's label-to-items gap (the other forms have no stacked label).
-#let skills(groups, form: "grid", label-style: "bold", label-gap: 0.18em) = {
+#let skills(groups, form: "grid", label-style: "bold", label-gap: 0.18em, accent: none) = {
   assert(form in _skills-forms, message: "skills form must be one of " + _skills-forms.join(", "))
   assert(label-style in _skills-label-styles, message: "skills label-style must be one of " + _skills-label-styles.join(", "))
   let groups = _as-items(groups).map(g => (g.at(0), _as-items(g.at(1)))).filter(g => g.at(1).len() > 0)
@@ -1469,7 +1472,7 @@
     for (i, g) in groups.enumerate() {
       block(above: if i == 0 { 0pt } else { 0.55em }, below: 0pt)[
         #set par(spacing: 0pt)
-        #if g.at(0) != none [#par[#_skills-label(label-style, g.at(0))]#v(label-gap)]
+        #if g.at(0) != none [#par[#_skills-label(label-style, g.at(0), accent: accent)]#v(label-gap)]
         #par[#_join-items(g.at(1), [, ])]
       ]
     }
@@ -1478,7 +1481,7 @@
     par(groups.map(g => _join-items(g.at(1), [, ])).join([; ]))
   } else if form == "inline-label" {
     for g in groups {
-      par[#if g.at(0) != none [#_skills-label(label-style, [#g.at(0)#label-colon]) ]#_join-items(g.at(1), [, ])]
+      par[#if g.at(0) != none [#_skills-label(label-style, [#g.at(0)#label-colon], accent: accent) ]#_join-items(g.at(1), [, ])]
     }
   } else if form == "list" {
     for g in groups { for i in g.at(1) { par(i) } }
@@ -1488,13 +1491,13 @@
     for (i, g) in groups.enumerate() {
       let sep-stroke = if i < groups.len() - 1 { (bottom: 0.4pt + luma(210)) } else { none }
       block(width: 100%, above: 0pt, below: 0pt, stroke: sep-stroke, inset: (y: 2.5pt))[
-        #par[#if g.at(0) != none [#text(size: 0.85em, _skills-label(label-style, [#g.at(0)#label-colon])) ]#_join-items(g.at(1), [, ])]
+        #par[#if g.at(0) != none [#text(size: 0.85em, _skills-label(label-style, [#g.at(0)#label-colon], accent: accent)) ]#_join-items(g.at(1), [, ])]
       ]
     }
   } else {   // marked-grid: marked linear rows (one marked row per labelled group, or per item when unlabelled)
     for g in groups {
       if g.at(0) != none {
-        par(hanging-indent: 1em, [#box(width: 1em, current-marker)#_skills-label(label-style, [#g.at(0)#label-colon]) #_join-items(g.at(1), [, ])])
+        par(hanging-indent: 1em, [#box(width: 1em, current-marker)#_skills-label(label-style, [#g.at(0)#label-colon], accent: accent) #_join-items(g.at(1), [, ])])
       } else {
         for i in g.at(1) {
           par(hanging-indent: 1em, [#box(width: 1em, current-marker)#i])
