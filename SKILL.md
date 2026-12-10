@@ -5,7 +5,7 @@ license: MIT
 compatibility: Python 3.11+ and typst 0.14+ (0.15 calibrated; the typst Python package is the fallback). Script dependencies are in each script's PEP 723 header, `uv run scripts/verify.py` installs them, else pip install what the header pins. Optional poppler-utils (academic mode needs it), LibreOffice (.docx/.odt copies), pikepdf (PHP parsers). `scripts/verify.py --doctor` diagnoses.
 metadata:
   author: EmileBrunelle
-  version: "0.17.2"
+  version: "0.18.0"
   repository: https://github.com/EmileBrunelle/vitae-agent-skill
 allowed-tools: Bash(python3:*) Bash(uv:*) Bash(typst:*) Bash(pdfinfo:*) Bash(pdftotext:*) Bash(cp:*) Bash(pdftoppm:*)
 ---
