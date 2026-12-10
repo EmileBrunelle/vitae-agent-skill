@@ -822,7 +822,7 @@
   let dated = has-text(dates)
   let note = if type(note) in (str, content) or note == none { note } else [#note]   // an int / length note is content, as before
   let date-inline = date-inline or date-place == "inline"
-  let line = [#org-st(org)#if has-text(note) [#note-st([#sep#note])]]
+  let line = [#org-st(org)#if has-text(note) [#note-st([#if has-text(org) [#sep]#note])]]
   let has-line = has-text(org) or has-text(note)
   // DATE ANCHOR. pdftotext — and the ATS extractors that cluster lines the
   // same way — reads a right-flushed date in place only when a text line set

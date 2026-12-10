@@ -114,6 +114,20 @@ def test_contact_sep_respects_explicit_text_mid_in_text_mode(tmp_path: Path) -> 
     assert "Dublin | +353 87 555 0189" in txt and "·" not in txt
 
 
+@pytest.mark.parametrize(("sep", "glyph"), [("em", "—"), ("pipe", "|"), ("dot", "·"), ("paren", ",")])
+def test_entry_with_empty_org_opens_its_note_without_separator(tmp_path: Path, sep: str, glyph: str) -> None:
+    # conv11 p1: a project entry with no org printed its note as ", Sherbrooke (QC) …"
+    body = (f'#set-entry-sep("{sep}")\n'
+            '#entry("Place des Tisserands", "", "2024", "Sherbrooke · pedestrian square")\n'
+            '#entry("Parc Saint-Henri", "Atelier Boreal", "2023", "Montreal")\n')
+    _, _, txt = _compile(tmp_path, body)
+    lines = [ln.strip() for ln in txt.splitlines() if ln.strip()]
+    note = next(ln for ln in lines if "Sherbrooke" in ln)
+    assert note.startswith("Sherbrooke"), note
+    org = next(ln for ln in lines if "Atelier Boreal" in ln)
+    assert glyph in org.split("Atelier Boreal", 1)[1], org
+
+
 @pytest.mark.parametrize(("region", "want"), [("ie", "a4"), ("nz", "a4"), ("ch", "a4"), ("de", "a4"), ("us", "us-letter"), ("ca", "us-letter"), (None, "us-letter")])
 def test_pick_design_init_sets_paper_from_region(tmp_path: Path, region: str | None, want: str) -> None:
     assert paper_for(region) == want
