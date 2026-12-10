@@ -3,7 +3,7 @@ harvest_icons.py) may import a network module. A static scan, no import of the s
 import ast
 import pathlib
 
-SCRIPTS = pathlib.Path(__file__).resolve().parents[2] / "scripts"
+SCRIPTS = pathlib.Path(__file__).resolve().parents[2] / "skills" / "vitae" / "scripts"
 NETWORK = {"urllib.request", "http.client", "socket", "requests", "httpx", "ftplib", "smtplib", "telnetlib"}
 ALLOWED = {pathlib.PurePosixPath("vitae/icons.py")}
 

@@ -1,4 +1,4 @@
-"""Put scripts/ on sys.path so tests import the façades (`verify`, ...) and the `vitae` package.
+"""Put skills/vitae/scripts/ on sys.path so tests import the façades (`verify`, ...) and the `vitae` package.
 
 Importing these modules has no side effect: main() is behind __main__. Shared path constants live in `_paths`.
 """

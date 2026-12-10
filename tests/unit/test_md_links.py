@@ -4,7 +4,7 @@ import re
 import subprocess
 
 import pytest
-from _paths import ROOT
+from _paths import REPO_ROOT
 
 pytestmark = [pytest.mark.lint, pytest.mark.markdown]
 
@@ -13,14 +13,14 @@ HEADING = re.compile(r"^#{1,6}\s+(.*?)\s*#*\s*$")
 
 
 def md_files():
-    out = subprocess.run(["git", "ls-files", "*.md"], cwd=ROOT, capture_output=True, text=True, check=True)
+    out = subprocess.run(["git", "ls-files", "*.md"], cwd=REPO_ROOT, capture_output=True, text=True, check=True)
     return [f for f in out.stdout.split("\n") if f]
 
 
 def prose_lines(path):
     """Lines of a file outside fenced code blocks. `path` is repo-relative (or absolute)."""
     fence = False
-    with open(ROOT / path, encoding="utf-8") as fh:
+    with open(REPO_ROOT / path, encoding="utf-8") as fh:
         for n, line in enumerate(fh, 1):
             if line.lstrip().startswith("```"):
                 fence = not fence
@@ -56,7 +56,7 @@ def test_relative_md_links_resolve():
                     continue
                 path, _, frag = target.partition("#")
                 dest = os.path.normpath(os.path.join(os.path.dirname(src), path)) if path else src
-                if not os.path.exists(ROOT / dest):
+                if not os.path.exists(REPO_ROOT / dest):
                     errors.append(f"{src}:{n}: missing file {target}")
                 elif frag and dest.endswith(".md") and frag not in anchors(dest):
                     errors.append(f"{src}:{n}: no heading #{frag} in {dest}")

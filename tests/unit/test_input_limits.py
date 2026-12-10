@@ -242,7 +242,7 @@ def test_measure_fill_rejects_oversize_png(monkeypatch: pytest.MonkeyPatch, caps
 
 def test_shipped_files_fit_well_inside_the_caps() -> None:
     """The caps keep the margin their comments claim (>= 50x the largest shipped file)."""
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[2] / "skills" / "vitae"
     # *.pdf is a build artefact (gitignored, absent on a fresh clone): a kind with no file is skipped, never an error
     checked = 0
     for pattern, cap in (("*.typ", limits.MAX_TYP_BYTES), ("*.pdf", limits.MAX_PDF_BYTES), ("*.toml", limits.MAX_TOML_BYTES)):

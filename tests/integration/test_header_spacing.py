@@ -10,10 +10,10 @@ import importlib
 from pathlib import Path
 
 import pytest
-from harness import ROOT, CheckResult, importable_isolated
+from harness import REPO_ROOT, CheckResult, importable_isolated
 from vitae.core.pdfium import PdfiumDoc
 
-FIXTURES = sorted(p.stem for p in (ROOT / "tests" / "fixtures").glob("*.typ"))
+FIXTURES = sorted(p.stem for p in (REPO_ROOT / "tests" / "fixtures").glob("*.typ"))
 
 # (left, bottom, right, top, text), PDF points, y up; a word is a run of non-space characters.
 Word = tuple[float, float, float, float, str]

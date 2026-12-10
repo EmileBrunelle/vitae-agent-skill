@@ -4,12 +4,12 @@ import sys
 
 import pytest
 import vitae.verify.guide as vg
-from _paths import ROOT
+from _paths import REPO_ROOT
 from vitae.core.base import Mark
 from vitae.core.env import preflight
 from vitae.verify.groups.query import HEADING_SELECTOR, typst_query
 
-FIX = ROOT / "tests" / "fixtures" / "guide"
+FIX = REPO_ROOT / "tests" / "fixtures" / "guide"
 needs_typst_pdf = pytest.mark.skipif(
     shutil.which("typst") is None and not preflight().ok, reason="no typst / pdf text backend")
 

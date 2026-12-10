@@ -1,7 +1,7 @@
 """Font classes: every pooled face has exactly one class, the CI font set covers each class, lookups behave."""
 
 import pytest
-from _paths import ROOT
+from _paths import REPO_ROOT, ROOT
 from vitae.design.font_classes import (
     FACE_CLASS,
     FONT_CLASSES,
@@ -12,7 +12,7 @@ from vitae.design.font_classes import (
 )
 from vitae.design.tables import FAMILIES, FONTS
 
-CI_FONTS = {n for n in (ROOT / ".github/actions/fonts/families.txt").read_text(encoding="utf-8").splitlines() if n}
+CI_FONTS = {n for n in (REPO_ROOT / ".github/actions/fonts/families.txt").read_text(encoding="utf-8").splitlines() if n}
 CI_FONTS |= {"DejaVu Sans Mono", "Libertinus Serif"}  # embedded in Typst
 POOLED = {n for p in FONTS.values() for pool in (p["display"], p["body"], p.get("mono", [])) for n, _ in pool}
 # Classes with fewer than two faces in the CI font set (a heading draw of that class has no alternative there).

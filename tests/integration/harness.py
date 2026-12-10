@@ -14,7 +14,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SKILL_ROOT = REPO_ROOT / "skills" / "vitae"
+ROOT = SKILL_ROOT  # the shipped skill: SKILL.md, scripts/, templates/, references/, assets/
 SCRIPTS = ROOT / "scripts"
 
 

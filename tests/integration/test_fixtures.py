@@ -7,9 +7,9 @@ import sys
 from pathlib import Path
 
 import pytest
-from harness import ROOT, CheckResult, assert_passed, importable_isolated, run_check
+from harness import REPO_ROOT, CheckResult, assert_passed, importable_isolated, run_check
 
-FIXTURES = sorted(p.stem for p in (ROOT / "tests" / "fixtures").glob("*.typ"))
+FIXTURES = sorted(p.stem for p in (REPO_ROOT / "tests" / "fixtures").glob("*.typ"))
 
 
 @pytest.mark.usefixtures("_not_quick")
@@ -40,11 +40,11 @@ def test_fixture_gates(name: str, fixtures_rendered: tuple[CheckResult, Path], s
 
 def test_fixtures_are_generated(tmp_path: Path) -> None:
     """The committed tests/fixtures/*.typ are what gen.py produces from the current templates (byte for byte). Cheap: runs under --quick too."""
-    gen = ROOT / "tests" / "fixtures" / "gen.py"
+    gen = REPO_ROOT / "tests" / "fixtures" / "gen.py"
     p = subprocess.run([sys.executable, "-I", str(gen), "--out", str(tmp_path)], capture_output=True, text=True, check=False)
     assert p.returncode == 0, p.stderr
     made = sorted(f.name for f in tmp_path.glob("*.typ"))
-    kept = sorted(f.name for f in (ROOT / "tests" / "fixtures").glob("*.typ"))
+    kept = sorted(f.name for f in (REPO_ROOT / "tests" / "fixtures").glob("*.typ"))
     assert made == kept, f"fixture set differs: only generated {sorted(set(made) - set(kept))}, only committed {sorted(set(kept) - set(made))}"
-    stale = [n for n in made if (tmp_path / n).read_bytes() != (ROOT / "tests" / "fixtures" / n).read_bytes()]
+    stale = [n for n in made if (tmp_path / n).read_bytes() != (REPO_ROOT / "tests" / "fixtures" / n).read_bytes()]
     assert not stale, f"stale fixtures (run tests/fixtures/gen.py): {stale}"

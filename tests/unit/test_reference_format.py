@@ -10,7 +10,7 @@ import pytest
 
 pytestmark = [pytest.mark.lint, pytest.mark.markdown]
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "skills", "vitae"))
 SCOPE = ("references/regional/", "references/certifications/", "references/fields/")
 MIN_WORDS = 80
 GENRES = (

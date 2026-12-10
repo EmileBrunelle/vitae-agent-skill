@@ -16,6 +16,7 @@ SAMPLE = '''#!/usr/bin/env python3
 '''
 SCRIPTS = pathlib.Path(env.__file__).resolve().parents[2]
 ROOT = SCRIPTS.parent
+REPO_ROOT = ROOT.parents[1]  # the skill lives in <repo>/skills/vitae
 
 
 def test_parses_the_dependencies_markers_included():
@@ -62,7 +63,7 @@ def test_doctor_advice_quotes_the_typst_range(monkeypatch):
     assert env._pip("typst") == f'pip install "typst>={lower},<{upper}"'
 
 
-_DOC_FILES = [ROOT / "README.md", ROOT / "README.fr.md", *sorted((ROOT / "references").rglob("*.md"))]
+_DOC_FILES = [REPO_ROOT / "README.md", REPO_ROOT / "README.fr.md", *sorted((ROOT / "references").rglob("*.md"))]
 _PIP_TYPST = re.compile(r"pip (install|download)\b([^`\n]*)")
 
 

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 import typst
-from _paths import ROOT
+from _paths import REPO_ROOT
 from PIL import Image
 from vitae.core import proc
 from vitae.verify import pdf
@@ -179,7 +179,7 @@ class TestExtractText:
         # hard-edge's header at its tightened leading: the 25 pt name's box reaches over the title's below it
         # (a pulled-up `#v(-5pt)`); pdfium's own text range joined them into one line, poppler cuts them
         out = tmp_path / "hard-edge.pdf"
-        typst.compile(str(ROOT / "tests" / "fixtures" / "hard-edge.typ"), output=str(out), root=str(ROOT))
+        typst.compile(str(REPO_ROOT / "tests" / "fixtures" / "hard-edge.typ"), output=str(out), root=str(REPO_ROOT))
         lines = [" ".join(ln.split()) for ln in pdf.extract_text(str(out), backend).split("\n")]
         assert "Firstname Lastname" in lines
         assert any(ln.startswith("[Target title") for ln in lines)
@@ -496,7 +496,7 @@ class TestCompile:
 
 class TestEnsureIcons:
     def test_never_writes_into_the_skill_tree(self):
-        skill = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+        skill = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "skills", "vitae"))
         d = os.path.join(skill, "templates", "academic")
         stray = os.path.join(d, "icons.typ")
         existed = os.path.exists(stray)
@@ -508,7 +508,7 @@ class TestEnsureIcons:
                 os.remove(stray)
 
     def test_a_symlinked_dir_into_the_skill_is_still_the_skill_tree(self, tmp_path):
-        skill = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+        skill = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "skills", "vitae"))
         d = os.path.join(skill, "templates", "academic")
         stray = os.path.join(d, "icons.typ")
         existed = os.path.exists(stray)
@@ -525,7 +525,7 @@ class TestEnsureIcons:
         typ = tmp_path / "cv.typ"
         typ.write_text("x", encoding="utf-8")
         pdf.ensure_icons(str(typ))
-        src = os.path.join(os.path.dirname(__file__), "..", "..", "templates", "icons.typ")
+        src = os.path.join(os.path.dirname(__file__), "..", "..", "skills", "vitae", "templates", "icons.typ")
         with open(src, "rb") as fh:
             assert (tmp_path / "icons.typ").read_bytes() == fh.read()
 

@@ -7,13 +7,13 @@ import re
 from pathlib import Path
 
 import pytest
-from _paths import ROOT
+from _paths import REPO_ROOT, ROOT
 from vitae.core.typst_source import strip_typst_comments
 
 pytestmark = pytest.mark.lint
 
 CV_FILES = sorted([*(ROOT / "templates/families").glob("*/*.typ"), ROOT / "templates/resume.typ",
-                   ROOT / "templates/academic/cv.typ", *(ROOT / "tests/fixtures").glob("*.typ")])
+                   ROOT / "templates/academic/cv.typ", *(REPO_ROOT / "tests/fixtures").glob("*.typ")])
 RHYTHM_LINE = re.compile(r"^#let rhythm = \d+(\.\d+)?[ \t]*(//.*)?$")
 NUM = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?|\.\d+)(pt|em|mm|cm|in)\b")
 # `rhythm` as a whole identifier: Typst identifiers allow `-`, so `rhythm-x` is another name.
@@ -172,18 +172,18 @@ def scan(text: str) -> list[tuple[str, str, str]]:
     return found
 
 
-@pytest.mark.parametrize("path", CV_FILES, ids=lambda p: str(p.relative_to(ROOT)))
+@pytest.mark.parametrize("path", CV_FILES, ids=lambda p: str(p.relative_to(REPO_ROOT)))
 def test_one_column_zero_rhythm_line(path: Path):
     lines = [ln for ln in path.read_text().splitlines() if re.match(r"#let rhythm\b", ln)]
     assert len(lines) == 1, f"{path.name}: expected exactly one column-0 `#let rhythm`, found {len(lines)}"
     assert RHYTHM_LINE.match(lines[0]), f"{path.name}: rhythm line must be `#let rhythm = <number>`: {lines[0]!r}"
 
 
-@pytest.mark.parametrize("path", CV_FILES, ids=lambda p: str(p.relative_to(ROOT)))
+@pytest.mark.parametrize("path", CV_FILES, ids=lambda p: str(p.relative_to(REPO_ROOT)))
 def test_gaps_follow_the_rhythm_convention(path: Path):
     bad = [f"{slot}: {expr} -> {why}" for slot, expr, why in scan(path.read_text())
            if (path.name, slot, expr) not in ALLOW]
-    assert not bad, f"{path.relative_to(ROOT)}:\n  " + "\n  ".join(bad)
+    assert not bad, f"{path.relative_to(REPO_ROOT)}:\n  " + "\n  ".join(bad)
 
 
 def test_the_scan_catches_the_two_mistakes_and_spares_the_rest():
@@ -230,7 +230,7 @@ def test_scan_spares_the_correct_forms(src):
     assert not scan(src), (src, scan(src))
 
 
-@pytest.mark.parametrize("path", CV_FILES, ids=lambda p: str(p.relative_to(ROOT)))
+@pytest.mark.parametrize("path", CV_FILES, ids=lambda p: str(p.relative_to(REPO_ROOT)))
 def test_every_entry_call_passes_the_rhythm(path: Path):
     bad = [e for slot, e, _ in scan(path.read_text()) if slot == "entry("]
     assert not bad, f"{path.name}: {bad}"

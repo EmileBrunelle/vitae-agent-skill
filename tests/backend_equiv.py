@@ -32,7 +32,8 @@ from pathlib import Path
 from typing import TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.abspath(os.path.join(HERE, ".."))
+REPO_ROOT = os.path.abspath(os.path.join(HERE, ".."))
+ROOT = os.path.join(REPO_ROOT, "skills", "vitae")  # the shipped skill
 
 # Known, explained divergences: (case glob, gate-key glob) -> reason. Anything else is a failure.
 ALLOW: dict[tuple[str, str], str] = {
@@ -145,7 +146,14 @@ def main() -> int:
         w = os.path.join(out, "work-" + env); shutil.rmtree(w, ignore_errors=True); os.makedirs(w + "/tests")
         for d in ("templates", "scripts", "references"):
             shutil.copytree(os.path.join(ROOT, d), os.path.join(w, d), symlinks=False)
-        shutil.copytree(os.path.join(ROOT, "tests/fixtures"), os.path.join(w, "tests/fixtures"))
+        shutil.copytree(os.path.join(REPO_ROOT, "tests/fixtures"), os.path.join(w, "tests/fixtures"))
+        for name in os.listdir(os.path.join(w, "tests/fixtures")):  # the scratch copy is flat, like an installed skill
+            if name.endswith(".typ"):
+                path = os.path.join(w, "tests/fixtures", name)
+                with open(path, encoding="utf-8") as fh:
+                    src = fh.read()
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(src.replace("../../skills/vitae/templates/", "../../templates/"))
         work[env] = w
     sys.path.insert(0, os.path.join(ROOT, "scripts"))
     from vitae.design.tables import FAMILIES

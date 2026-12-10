@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
-from harness import ROOT, SCRIPTS, CheckResult, Template, discover_templates, run_check
+from harness import REPO_ROOT, ROOT, SCRIPTS, CheckResult, Template, discover_templates, run_check
 
 if str(SCRIPTS) not in sys.path:
     sys.path.append(str(SCRIPTS))
@@ -62,9 +62,12 @@ def scratch(out_dir: Path) -> Path:
         shutil.copytree(ROOT / d, s / d, ignore=ignore)
     (s / "tests").mkdir()
     for d in ("fixtures", "font_fallback", "language"):
-        shutil.copytree(ROOT / "tests" / d, s / "tests" / d, ignore=ignore)
+        shutil.copytree(REPO_ROOT / "tests" / d, s / "tests" / d, ignore=ignore)
+    # the scratch copy is flat (the skill folder's content, as an installer lays it out): the fixtures reach lib.typ there
+    for typ in (s / "tests" / "fixtures").glob("*.typ"):
+        typ.write_text(typ.read_text(encoding="utf-8").replace("../../skills/vitae/templates/", "../../templates/"), encoding="utf-8")
     for f in ("compare_backends.py",):
-        shutil.copy2(ROOT / "tests" / f, s / "tests" / f)
+        shutil.copy2(REPO_ROOT / "tests" / f, s / "tests" / f)
     if (ROOT / "SKILL.md").is_file():
         shutil.copy2(ROOT / "SKILL.md", s)
     return s

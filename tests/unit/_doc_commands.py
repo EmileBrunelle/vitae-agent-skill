@@ -8,7 +8,7 @@ import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
-from _paths import ROOT
+from _paths import REPO_ROOT, ROOT
 
 SCRIPTS = ("gen_palette", "harvest_icons", "measure_fill", "pick_design", "vary", "verify_academic", "verify_guide", "verify_letter", "verify")
 _CALL = re.compile(r"(?<![\w.-])(?:[\w./~<>-]*/)?(" + "|".join(SCRIPTS) + r")\.py\b(?P<rest>[^`]*)")
@@ -38,7 +38,7 @@ class DocCommand:
 
 
 def doc_files() -> list[Path]:
-    return [ROOT / "SKILL.md", *sorted(ROOT.glob("README*.md")), *sorted((ROOT / "references").rglob("*.md")),
+    return [ROOT / "SKILL.md", *sorted(REPO_ROOT.glob("README*.md")), *sorted((ROOT / "references").rglob("*.md")),
             *sorted(p for p in (ROOT / "templates").rglob("README*") if p.is_file())]
 
 
@@ -76,7 +76,7 @@ def _spans(line: str, in_fence: bool) -> list[str]:
 
 
 def commands_of(path: Path) -> list[DocCommand]:
-    rel = path.relative_to(ROOT).as_posix()
+    rel = path.relative_to(REPO_ROOT).as_posix()
     out: list[DocCommand] = []
     fence = False
     pending: tuple[int, str] | None = None

@@ -7,10 +7,10 @@ import unicodedata
 import pytest
 
 pytestmark = pytest.mark.markdown
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = pathlib.Path(__file__).resolve().parents[2] / "skills" / "vitae"
 TREES = ("references", "templates", "scripts")
 SUFFIXES = {".md", ".typ", ".toml", ".yaml", ".yml", ".json", ".txt", ".py"}
-# (posix path relative to the repo root, codepoint) -> why it is legitimate. Measured 2026-12-10: no hits.
+# (posix path relative to the skill root, codepoint) -> why it is legitimate. Measured 2026-12-10: no hits.
 ALLOWED: dict[tuple[str, int], str] = {}
 
 

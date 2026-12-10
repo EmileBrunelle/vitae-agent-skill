@@ -8,9 +8,9 @@ The marker counts only as a real `pytestmark` assignment or `@pytest.mark.markdo
 import ast
 
 import pytest
-from _paths import ROOT
+from _paths import REPO_ROOT
 
-TESTS = ROOT / "tests"
+TESTS = REPO_ROOT / "tests"
 REPO_MD_NAMES = ("SKILL.md", "CHANGELOG", "GALLERY", "references/")
 TMP_ONLY = {   # module -> why it is not a repo-Markdown reader
     "tests/unit/test_reference_format_rules.py": "checks synthetic (path, text) pairs",
@@ -69,9 +69,9 @@ def _modules():
     return sorted(p for p in TESTS.rglob("*.py") if p.name.startswith("test_") and "mutants" not in p.parts)
 
 
-@pytest.mark.parametrize("path", _modules(), ids=lambda p: str(p.relative_to(ROOT)))
+@pytest.mark.parametrize("path", _modules(), ids=lambda p: str(p.relative_to(REPO_ROOT)))
 def test_markdown_readers_carry_the_marker(path):
-    rel = str(path.relative_to(ROOT))
+    rel = str(path.relative_to(REPO_ROOT))
     source = path.read_text(encoding="utf-8")
     if rel in TMP_ONLY:
         return
@@ -125,4 +125,4 @@ def test_marker_in_comment_string_or_other_name_is_not_accepted(source):
 
 
 def test_tmp_only_entries_exist():
-    assert all((ROOT / rel).is_file() for rel in TMP_ONLY)
+    assert all((REPO_ROOT / rel).is_file() for rel in TMP_ONLY)

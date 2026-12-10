@@ -46,28 +46,28 @@ max-statements = 50     # ruff default
 [tool.ruff.lint.per-file-ignores]
 # Modules written before C901/PLR0915/PLR0913 were enabled: listed explicitly, not refactored here.
 # A new long, branchy or many-argument function in any other file fails the lint; shrink an entry's function, then drop its line.
-"scripts/vitae/design/cli.py" = ["C901", "PLR0915"]
-"scripts/vitae/design/init.py" = ["C901", "PLR0915", "PLR0913"]
-"scripts/vitae/design/pick.py" = ["C901"]
-"scripts/vitae/icons.py" = ["C901", "PLR0915"]
-"scripts/vitae/palette.py" = ["C901"]
-"scripts/vitae/verify/academic/checks.py" = ["C901", "PLR0915", "PLR0913"]
-"scripts/vitae/verify/academic/cli.py" = ["C901"]
-"scripts/vitae/verify/cli.py" = ["C901", "PLR0915"]
-"scripts/vitae/verify/cv.py" = ["C901", "PLR0915"]
-"scripts/vitae/verify/fonts.py" = ["C901"]
-"scripts/vitae/verify/gates.py" = ["PLR0913"]
-"scripts/vitae/verify/groups/dates.py" = ["PLR0913"]
-"scripts/vitae/verify/groups/ink.py" = ["PLR0913"]
-"scripts/vitae/verify/groups/proximity.py" = ["PLR0913"]
-"scripts/vitae/verify/jsonout.py" = ["C901"]
-"scripts/vitae/verify/layout.py" = ["C901"]
-"scripts/vitae/verify/page.py" = ["C901", "PLR0915"]
-"scripts/vitae/verify/pdf.py" = ["C901", "PLR0913"]
-"scripts/vitae/verify/review_record.py" = ["C901", "PLR0915"]
-"scripts/vitae/verify/text.py" = ["C901", "PLR0913"]
-"scripts/vitae/verify/tune.py" = ["C901", "PLR0915", "PLR0913"]
-"scripts/vitae/verify/typst.py" = ["C901"]
+"skills/vitae/scripts/vitae/design/cli.py" = ["C901", "PLR0915"]
+"skills/vitae/scripts/vitae/design/init.py" = ["C901", "PLR0915", "PLR0913"]
+"skills/vitae/scripts/vitae/design/pick.py" = ["C901"]
+"skills/vitae/scripts/vitae/icons.py" = ["C901", "PLR0915"]
+"skills/vitae/scripts/vitae/palette.py" = ["C901"]
+"skills/vitae/scripts/vitae/verify/academic/checks.py" = ["C901", "PLR0915", "PLR0913"]
+"skills/vitae/scripts/vitae/verify/academic/cli.py" = ["C901"]
+"skills/vitae/scripts/vitae/verify/cli.py" = ["C901", "PLR0915"]
+"skills/vitae/scripts/vitae/verify/cv.py" = ["C901", "PLR0915"]
+"skills/vitae/scripts/vitae/verify/fonts.py" = ["C901"]
+"skills/vitae/scripts/vitae/verify/gates.py" = ["PLR0913"]
+"skills/vitae/scripts/vitae/verify/groups/dates.py" = ["PLR0913"]
+"skills/vitae/scripts/vitae/verify/groups/ink.py" = ["PLR0913"]
+"skills/vitae/scripts/vitae/verify/groups/proximity.py" = ["PLR0913"]
+"skills/vitae/scripts/vitae/verify/jsonout.py" = ["C901"]
+"skills/vitae/scripts/vitae/verify/layout.py" = ["C901"]
+"skills/vitae/scripts/vitae/verify/page.py" = ["C901", "PLR0915"]
+"skills/vitae/scripts/vitae/verify/pdf.py" = ["C901", "PLR0913"]
+"skills/vitae/scripts/vitae/verify/review_record.py" = ["C901", "PLR0915"]
+"skills/vitae/scripts/vitae/verify/text.py" = ["C901", "PLR0913"]
+"skills/vitae/scripts/vitae/verify/tune.py" = ["C901", "PLR0915", "PLR0913"]
+"skills/vitae/scripts/vitae/verify/typst.py" = ["C901"]
 "tests/**" = ["PLR0913", "PLC2701", "SLF001"]   # pytest fixtures count as arguments; reference implementations mirror the old signatures; the tests import their private helper modules (_paths, _typst_ref...) by bare name and reach into the code under test
 "tests/backend_equiv.py" = ["C901", "PLR0915"]
 "tests/unit/_typst_ref.py" = ["C901"]   # the replaced mask_non_markup, verbatim (oracle)
@@ -75,9 +75,9 @@ max-statements = 50     # ruff default
 [tool.pyrefly]
 # Type checker of the local gate and of the CI "Type check" step (pyrefly==1.5.3; mypy.ini stays for no-any-return). Replaces pyright strict: `pyrefly init` does not carry the unknown-type rules, so they are listed here.
 python-version = "3.11"
-project-includes = ["scripts", "tests"]
-# scripts/ on the import path the way tests/conftest.py puts it there (`vitae` and the façades); the unit and integration tests import their helpers (`_paths`, `harness`) by bare name.
-search-path = ["scripts", "tests/unit", "tests/integration"]
+project-includes = ["skills/vitae/scripts", "tests"]
+# skills/vitae/scripts/ on the import path the way tests/conftest.py puts it there (`vitae` and the façades); the unit and integration tests import their helpers (`_paths`, `harness`) by bare name.
+search-path = ["skills/vitae/scripts", "tests/unit", "tests/integration"]
 # Containers keep the type of their annotation or first literal (no inference from later uses): 9 false positives otherwise, none fixed.
 infer-with-first-use = false
 
@@ -132,5 +132,5 @@ markers = [
 [tool.mutmut]
 source_paths = ["src/vitae/verify/review_record.py", "src/vitae/verify/jsonout.py", "src/vitae/verify/registry.py", "src/vitae/verify/cv.py"]
 pytest_add_cli_args_test_selection = ["tests/unit/test_verify_review_record.py", "tests/unit/test_verify_json.py", "tests/unit/test_verify_jsonout.py", "tests/unit/test_verify_placeholders.py", "tests/unit/test_leading_family_ratio.py", "tests/unit/test_verify_help_cli.py", "tests/unit/test_verify_cv_files.py", "tests/unit/test_verify_locale.py"]
-also_copy = ["src/", "scripts/", "SKILL.md", "templates/", "references/", "tests/unit/"]
+also_copy = ["src/", "skills/vitae/", "tests/unit/"]
 max_stack_depth = 8

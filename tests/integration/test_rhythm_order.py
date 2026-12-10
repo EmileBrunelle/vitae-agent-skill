@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from harness import ROOT, Template
+from harness import REPO_ROOT, Template
 
 if not all(shutil.which(t) for t in ("typst", "pdftotext")):
     pytest.skip("needs the typst CLI and pdftotext", allow_module_level=True)
@@ -19,6 +19,6 @@ if not all(shutil.which(t) for t in ("typst", "pdftotext")):
 
 def test_rhythm_order(template: Template, scratch: Path) -> None:
     typ = scratch / "templates" / "families" / template.family / f"{template.name}.typ"
-    r = subprocess.run([sys.executable, str(ROOT / "tests" / "rhythm_measure.py"), str(typ)],
+    r = subprocess.run([sys.executable, str(REPO_ROOT / "tests" / "rhythm_measure.py"), str(typ)],
                        capture_output=True, text=True, timeout=60, check=False)
     assert r.returncode == 0, r.stdout + r.stderr

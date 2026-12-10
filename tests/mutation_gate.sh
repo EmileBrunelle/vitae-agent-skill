@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Local pre-push mutation gate (never run in CI): `tests/mutation_gate.sh`.
 #
-# Runs mutmut on the Python modules under scripts/vitae/ changed since the last tag
+# Runs mutmut on the Python modules under skills/vitae/scripts/vitae/ changed since the last tag
 # (`git describe --tags --abbrev=0`, committed, staged, unstaged and untracked), prints the kill rate per
 # module. Exit codes: 0 all modules at or above the threshold; 1 a module is below it (or produced no mutants),
 # even if another one also stalled (both are printed); 2 setup problem (venv, tag, module not found);
@@ -16,7 +16,7 @@
 #   MUTATION_GATE_THRESHOLD   minimum kill rate in percent per module        (default 85)
 #   MUTATION_GATE_VENV        Python 3.11 venv with mutmut + the test deps    (default ~/.cache/vitae-mut311)
 #   MUTATION_GATE_MODULES     space-separated modules to test instead of the changed ones,
-#                             e.g. "scripts/vitae/verify/letter.py"
+#                             e.g. "skills/vitae/scripts/vitae/verify/letter.py"
 #   MUTATION_GATE_TIMEOUT     wall-clock seconds per module before it is reported "timeout" (default 900)
 #   MUTATION_GATE_CHILDREN    mutmut --max-children                           (default 4)
 #   MUTATION_GATE_MULT        mutmut timeout_multiplier per mutant            (default 5; mutmut's own is 15)
@@ -24,7 +24,7 @@
 # Setup (once): python3.11 -m venv ~/.cache/vitae-mut311 &&
 #   ~/.cache/vitae-mut311/bin/pip install mutmut==3.8.1 pytest pytest-xdist hypothesis==6.170.34 pikepdf pypdfium2 typst
 # Why a 3.11 venv: mutmut deadlocks on the 3.15 fork. Why a copy: mutmut writes mutants/ and needs
-# src/vitae, the repo keeps scripts/vitae; the copy lives in a mktemp dir and is deleted on exit.
+# src/vitae, the repo keeps skills/vitae/scripts/vitae; the copy lives in a mktemp dir and is deleted on exit.
 # Why a wall-clock limit: mutmut's per-mutant timeout is a CPU-time limit (RLIMIT_CPU, SIGXCPU), so a
 # mutant that sleeps or blocks at 0 % CPU never trips it and the whole run hangs.
 set -euo pipefail
@@ -52,8 +52,8 @@ if [ -n "${MUTATION_GATE_MODULES:-}" ]; then
   read -r -a modules <<<"$MUTATION_GATE_MODULES"
 else
   tag=$(git describe --tags --abbrev=0) || { echo "mutation_gate: no tag to compare with" >&2; exit 2; }
-  mapfile -t modules < <({ git diff --name-only --diff-filter=d "$tag" -- scripts/vitae; git ls-files --others --exclude-standard -- scripts/vitae; } |
-    sort -u | grep -E '^scripts/vitae/.*\.py$' | grep -v '/__init__\.py$' || true)
+  mapfile -t modules < <({ git diff --name-only --diff-filter=d "$tag" -- skills/vitae/scripts/vitae; git ls-files --others --exclude-standard -- skills/vitae/scripts/vitae; } |
+    sort -u | grep -E '^skills/vitae/scripts/vitae/.*\.py$' | grep -v '/__init__\.py$' || true)
   echo "mutation_gate: ${#modules[@]} changed module(s) since $tag"
 fi
 if [ "${#modules[@]}" -eq 0 ]; then
@@ -87,7 +87,7 @@ work=$scratch/repo
 mkdir "$work"
 tar -C "$repo" --exclude=.git --exclude=__pycache__ --exclude=.mypy_cache --exclude=.ruff_cache --exclude=.pytest_cache \
   --exclude=mutants --exclude=.hypothesis --exclude=.notes --exclude=.claude -cf - . | tar -C "$work" -xf -
-ln -s scripts "$work/src"
+ln -s skills/vitae/scripts "$work/src"
 # some unit tests call `git ls-files`: the copy needs to be a repository (scratch only, nothing is committed)
 git -C "$work" init -q && git -C "$work" add -A
 # Replace the repo's [tool.mutmut] (the last table) by the gate's own.
@@ -106,12 +106,12 @@ also="[${also%, }]"
 fail=0 stalled=0 failed_mods=() stalled_mods=()
 printf '%-44s %12s %7s  %s\n' module killed/total rate verdict
 for mod in "${modules[@]}"; do
-  rel=src/${mod#scripts/}
+  rel=src/${mod#skills/vitae/scripts/}
   [ -f "$work/$mod" ] || { echo "mutation_gate: $mod not found" >&2; exit 2; }
   rm -rf "$work/mutants"
   # tests/unit files that name the module (dotted path or bare name); none -> the whole of tests/unit
   base=$(basename "$mod" .py)
-  dotted=$(sed -e 's|^scripts/||' -e 's|\.py$||' -e 's|/|.|g' <<<"$mod")
+  dotted=$(sed -e 's|^skills/vitae/scripts/||' -e 's|\.py$||' -e 's|/|.|g' <<<"$mod")
   # import path forms first (a bare basename like `cv` or `declared` also names unrelated tests), basename as fallback
   parent=${dotted%.*}
   esc() { printf '%s' "${1//./\\.}"; }
