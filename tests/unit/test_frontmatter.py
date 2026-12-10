@@ -42,3 +42,9 @@ def test_metadata_is_string_to_string() -> None:
     for key, value in metadata.items():
         assert isinstance(key, str), f"metadata key {key!r} must be a string"
         assert isinstance(value, str), f"metadata value for {key!r} must be a string, got {type(value).__name__}"
+
+
+def test_description_has_no_angle_brackets() -> None:
+    # Anthropic's skill-creator validator (quick_validate.py) rejects `<` and `>` in the description; skills_ref does not.
+    description = yaml.safe_load(_frontmatter())["description"]
+    assert "<" not in description and ">" not in description, "SKILL.md description must not contain < or >"
