@@ -83,13 +83,60 @@ class Parser(argparse.ArgumentParser):
     @overload
     def parse_intermixed_args(self, *, namespace: _N) -> _N: ...
     def parse_intermixed_args(self, args: Iterable[str] | None = None, namespace: object = None) -> object:
-        """argparse's, except that on Python 3.11 a command line holding "--" goes through `parse_args`: 3.11's
-        intermixed parsing reads the options after "--" as options (`harvest_icons.py -- -h` printed the help instead of
-        taking "-h" as the folder; fixed in 3.12). The one thing lost there is options interleaved between positionals."""
+        """argparse's; on Python 3.11 a command line holding "--" is parsed the way 3.12+ does. 3.11's intermixed parsing
+        reads the options after "--" as options (`harvest_icons.py -- -h` printed the help instead of taking "-h" as the
+        folder; fixed in 3.12). Here the options before "--" are read with the positionals switched off, then everything
+        left over, "--" and what follows, is matched against the positionals in one ordinary pass, as 3.12+ does."""
         argv = sys.argv[1:] if args is None else list(args)
-        if sys.version_info < (3, 12) and "--" in argv:
-            return self.parse_args(argv, namespace)
-        return super().parse_intermixed_args(argv, namespace)
+        if sys.version_info >= (3, 12) or "--" not in argv:
+            return super().parse_intermixed_args(argv, namespace)
+        cut = argv.index("--")
+        positionals = self._get_positional_actions()
+        if any(action.nargs in (argparse.PARSER, argparse.REMAINDER) for action in positionals):
+            raise TypeError("parse_intermixed_args: positional arg with nargs=" + str(positionals[0].nargs))
+        saved_usage = self.usage
+        try:
+            if self.usage is None:
+                self.usage = self.format_usage()[len("usage: "):]   # the full usage in the errors of the first pass
+            ns, rest = self._parse_options_only(argv[:cut], argparse.Namespace() if namespace is None else namespace, positionals)
+            ns, extras = self._parse_positionals_only([*rest, *argv[cut:]], ns)
+        finally:
+            self.usage = saved_usage
+        if extras:
+            self.error("unrecognized arguments: " + " ".join(extras))
+        return ns
+
+    def _parse_options_only(self, argv: list[str], namespace: _N, positionals: list[argparse.Action]) -> tuple[_N, list[str]]:
+        """First pass: the positionals are switched off (nargs and default SUPPRESS), then restored."""
+        saved = [(a.nargs, a.default) for a in positionals]
+        try:
+            for action in positionals:
+                action.nargs, action.default = argparse.SUPPRESS, argparse.SUPPRESS
+            ns, rest = self.parse_known_args(argv, namespace)
+        finally:
+            for action, (nargs, default) in zip(positionals, saved, strict=True):
+                action.nargs, action.default = nargs, default
+        for action in positionals:
+            if getattr(ns, action.dest, None) == []:
+                delattr(ns, action.dest)
+        return ns, rest
+
+    def _parse_positionals_only(self, argv: list[str], namespace: _N) -> tuple[_N, list[str]]:
+        """Second pass: what the first left, "--" included; an option is no longer mandatory (the first pass read them)."""
+        optionals = self._get_optional_actions()
+        required = [a.required for a in optionals]
+        group_required = [g.required for g in self._mutually_exclusive_groups]
+        try:
+            for action in optionals:
+                action.required = False
+            for group in self._mutually_exclusive_groups:
+                group.required = False
+            return self.parse_known_args(argv, namespace)
+        finally:
+            for action, was in zip(optionals, required, strict=True):
+                action.required = was
+            for group, was in zip(self._mutually_exclusive_groups, group_required, strict=True):
+                group.required = was
 
     def specs(self) -> tuple[ArgSpec, ...]:
         """Every argument but -h/--help (argparse's own), in registration order."""

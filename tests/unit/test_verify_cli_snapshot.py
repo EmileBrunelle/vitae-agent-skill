@@ -130,21 +130,27 @@ TYPST_BACKEND = re.compile(r"(typst \{VERSION}) \((?:CLI|Python API[^)]*)\)")
 # The doctor preamble lines about the PDF toolchain (poppler, pypdfium2, pikepdf, the pure-Python notice) exist or not with
 # the machine; the pure-python CI job has none of them. What the snapshot protects is the rest of the output.
 FONT_FAMILIES = re.compile(r"(may still be substituted, )\d+ families\)")   # the machine's installed fonts (CI fonts: 45)
+WHITESPACE = re.compile(r"(?:\s|\\n)+")
+USAGE_BLOCK = re.compile(r"usage: .*?(?=(?:\n|\\n)\S+: error: )", re.DOTALL)   # up to the "verify.py: error:" line, in text or in a JSON string
 TOOLCHAIN = re.compile(r"^(?:(?:OK|INFO|WARN|FAIL)\s+(?:poppler|pdf:|pikepdf|pypdfium2|\(Python\))|\s+- academic mode still needs poppler)")
 TOOLCHAIN_CHECK = re.compile(r"^(?:poppler|pdf:|pikepdf|pypdfium2|\(Python\)|academic mode still needs poppler)")
 
 
 def _mask(text: str) -> str:
-    if text.startswith('{"tool": "doctor"'):
+    if text.startswith('{"tool": '):   # --doctor and the gates' --json: the checks list holds the machine's toolchain lines
         doc = json.loads(text)
-        doc["checks"] = [c for c in doc["checks"] if not TOOLCHAIN_CHECK.match(c["message"])]
-        text = json.dumps(doc, ensure_ascii=False) + "\n"
+        if "checks" in doc:
+            doc["checks"] = [c for c in doc["checks"] if not TOOLCHAIN_CHECK.match(c["message"])]
+            text = json.dumps(doc, ensure_ascii=False) + "\n"
     text = "".join(line for line in text.splitlines(keepends=True) if not TOOLCHAIN.match(line))
     text = FONT_FAMILIES.sub(r"\1{N} families)", text)
     text = TYPST_BACKEND.sub(r"\1", DEPENDENCY_VERSION.sub(r"\1 {VERSION}", text))
     # argparse wraps the `usage:` line at different places on 3.11 and 3.15 (same words, same order): runs of whitespace
-    # compare as one space (a wrap inside a JSON string is the two characters `\n`).
-    return re.sub(r"(?:\s|\\n)+", " ", text)
+    # compare as one space (a wrap inside a JSON string is the two characters `\n`). Only argparse's own text gets this: the
+    # usage block of an error, and the whole of a --help; the gate's output keeps its spacing exactly.
+    if text.startswith("usage:"):
+        return WHITESPACE.sub(" ", text)
+    return USAGE_BLOCK.sub(lambda m: WHITESPACE.sub(" ", m.group()), text)
 
 
 def _deps(out: dict[str, object]) -> dict[str, object]:
