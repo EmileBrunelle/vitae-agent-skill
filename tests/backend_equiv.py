@@ -40,6 +40,9 @@ ALLOW: dict[tuple[str, str], str] = {
     # (antialiasing) different from poppler's. Allowed only if it still diverges.
     ("fixtures/hard-edge", "group proximity"): "1 px antialiasing at the threshold",
     ("templates/hard-edge/*", "group proximity"): "1 px antialiasing at the threshold",
+    # By design (gates.py reading-order gate, CHANGELOG 0.18.0): the order is read from poppler's pdftotext only,
+    # so any other extractor WARNs "not checked" instead of judging an order it does not reproduce.
+    ("*", "reading order not checked"): "reading order is checked with poppler only; other extractors WARN",
 }
 # date adjacency FAIL messages may list extra entry names on one backend: the gate key and status
 # are compared, never the text, so no entry is needed.

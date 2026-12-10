@@ -76,12 +76,13 @@ def left_sidebar_ratio(tmp_path: Path, main_title: bool, above: int = 16) -> flo
                            + "\n#v(60pt)\n*Skill*\n\nSomething\n")
     wb = word_boxes(str(pdf), with_text=True)
     assert wb is not None
-    word = {w: (b[0], b[1], b[2], b[3], w) for b, w in wb[0]}
+    page = [(b[0], b[1], b[2], b[3], w) for b, w in wb[0]]
+    word = {w: p for p in reversed(page) for w in [p[4]]}   # first occurrence of each text; `page` keeps every word ("item" twice)
     heads: list[Mark] = [{"kind": "entry", "text": t, "org": "", "page": 1, "x": word[t.split()[0]][0],
                           "y": word[t.split()[0]][1]} for t in ("Role One", "Skills")]
     secs: list[Mark] = [{"text": "Profile", "page": 1, "y": word["Profile"][1]}]
     detail: list[DetailRow] = []
-    check_group_proximity(str(typ), str(pdf), heads=heads, secs=secs, pages=[list(word.values())], detail=detail)
+    check_group_proximity(str(typ), str(pdf), heads=heads, secs=secs, pages=[page], detail=detail)
     return next(r for r in detail if r["kind"] == "sec")["ratio"]
 
 
