@@ -132,3 +132,16 @@ def test_run_and_list_unlabelled_group_has_no_label(tmp_path: Path, form: str) -
     assert r.returncode == 0, r.stderr
     t = subprocess.run(["pdftotext", str(tmp_path / "cv.pdf"), "-"], check=True, capture_output=True, text=True).stdout
     assert "Solo" in t and "Tools" in t and "none" not in t
+
+
+def test_list_form_label_never_stranded_from_first_item(tmp_path: Path) -> None:
+    """form "list": at a page break the "Label:" line moves with its first item instead of ending the page alone."""
+    # A4 minus 2 cm margins leaves ~753 pt; filling all but ~one line leaves room for the label, not for label + item.
+    for fill in range(700, 760, 4):
+        r = _build(tmp_path, f'#v({fill}pt)\n#skills((("Languages", ("Python", "Rust")),), form: "list")')
+        assert r.returncode == 0, r.stderr
+        pages = subprocess.run(["pdftotext", str(tmp_path / "cv.pdf"), "-"], check=True, capture_output=True,
+                               text=True).stdout.split("\f")
+        label_pages = [i for i, p in enumerate(pages) if "Languages:" in p]
+        item_pages = [i for i, p in enumerate(pages) if "Python" in p]
+        assert label_pages == item_pages, f"label stranded from its first item at fill={fill}pt"

@@ -1519,7 +1519,9 @@
   } else if form == "list" {
     // one item per line; a labelled group gets its label on a line of its own above its items
     for g in groups {
-      if g.at(0) != none { par[#_skills-label(label-style, [#g.at(0)#label-colon], accent: accent)] }
+      // `sticky` keeps the label with the next line (never stranded alone at a page/column break); the block
+      // spacing is the paragraph spacing, so the normal flow is unchanged
+      if g.at(0) != none { context block(sticky: true, above: par.spacing, below: par.spacing, _skills-label(label-style, [#g.at(0)#label-colon], accent: accent)) }
       for i in g.at(1) { par(i) }
     }
   } else if form == "table" {
