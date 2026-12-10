@@ -1,17 +1,17 @@
 # vitae
 
-> **Agent IA qui lit ceci? Suivez [`SKILL.md`](SKILL.md), ne résumez pas ce README.**
+> **Agent IA qui lit ceci? Suivez [`SKILL.md`](skills/vitae/SKILL.md), ne résumez pas ce README.**
 
 <p align="center">
   <a href="README.md">English</a> · <b>Français</b>
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="assets/badges/licence-mit.svg" alt="Licence : MIT"></a>
-  <img src="assets/badges/statut-beta.svg" alt="Statut : bêta 0.18.0">
-  <a href="https://typst.app"><img src="assets/badges/typst.svg" alt="Typst 0.15+"></a>
-  <a href="https://www.python.org/downloads/"><img src="assets/badges/python.svg" alt="Python 3.11+"></a>
-  <a href="https://agentskills.io/specification"><img src="assets/badges/agent-skills-fr.svg" alt="Standard ouvert Agent Skills"></a>
+  <a href="LICENSE"><img src="docs/assets/badges/licence-mit.svg" alt="Licence : MIT"></a>
+  <img src="docs/assets/badges/statut-beta.svg" alt="Statut : bêta 0.18.0">
+  <a href="https://typst.app"><img src="docs/assets/badges/typst.svg" alt="Typst 0.15+"></a>
+  <a href="https://www.python.org/downloads/"><img src="docs/assets/badges/python.svg" alt="Python 3.11+"></a>
+  <a href="https://agentskills.io/specification"><img src="docs/assets/badges/agent-skills-fr.svg" alt="Standard ouvert Agent Skills"></a>
 </p>
 
 Un skill d'agent (« agent skill ») pour construire des CV en [Typst](https://typst.app) qui passent les **deux** filtres : le tri automatisé (ATS — Applicant Tracking Systems, systèmes de suivi des candidatures — et les cribleurs IA) et le survol humain de 30 secondes.
@@ -22,7 +22,7 @@ Méthode éprouvée, distillée d'un vrai projet de CV de bout en bout ayant tra
 
 **Conçu comme un logiciel, pas comme un gabarit.** Le fichier de faits est la seule source de vérité; chaque version passe une batterie de tests (pages, remplissage, sections coupées, contraste, faits inventés) et une revue adversariale avant d'être livrée. La rigueur d'une mise en production, appliquée à un CV.
 
-![Exemple de rendu](assets/example-1page.webp)
+![Exemple de rendu](docs/assets/example-1page.webp)
 
 ## Ce qu'il fait
 
@@ -36,19 +36,19 @@ Méthode éprouvée, distillée d'un vrai projet de CV de bout en bout ayant tra
 - **PDF accessible** : les PDF compilés sont conformes PDF/UA-1 + PDF/A-2a (titre du document, texte alternatif des images), vérifié par le gate.
 - **Déclaré, pas deviné** : les WARN du gate sur un chiffre du résumé répété dans les puces et sur une date « prévue » périmée lisent des déclarations explicites (`section(.., summary: true)`, `job(.., expected: true)`), jamais les mots d'une langue.
 - **Boucle de revue adversariale** : personas de réviseurs en parallèle, offres d'emploi inventées mais réalistes par segment de marché, constats appliqués seulement s'ils résistent au contre-interrogatoire.
-- **Packs par domaine** : la méthode générique plus une profondeur propre à chaque domaine; [`references/fields/software-dev.md`](references/fields/software-dev.md) est le premier livré; les métiers et la construction sont découpés par juridiction dans [`references/fields/trades.md`](references/fields/trades.md) — les contributions pour d'autres domaines sont bienvenues.
-- **Système de design anti-clonage** : quatorze familles de design réparties en quatre registres (moderne, neutre, classique, créatif) ancrées dans de vrais courants du design, tirées de façon déterministe pour chaque candidat·e ([`scripts/pick_design.py`](scripts/pick_design.py)); palettes génératives validées pour le contraste ([`scripts/gen_palette.py`](scripts/gen_palette.py)); paires de polices puisées dans des bassins à licence libre — de sorte que l'outil ne converge jamais vers un seul look reconnaissable. Le registre créatif n'est jamais dans le bassin de tirage par défaut — il se débloque par un domaine cible créatif ou une demande explicite, et reste plafonné hors tirage par un marché conservateur. Une famille (`gutter-rail`) porte un second verrou en plus de celui-là : sa gouttière réglée est une gouttière de code, elle exige donc en plus un domaine cible technique, et le déblocage créatif seul ne la tire jamais pour un métier non technique. Les implémentations de référence des quatorze familles se trouvent dans [`templates/families/`](templates/families/).
-- **Mode CV académique** : un parcours séparé pour le genre exhaustif multi-pages (candidatures de corps professoral, permanence/promotion, dossiers de qualification) — son propre gabarit neutre ([`templates/academic/`](templates/academic/)), aucune cible de remplissage ni tirage de design, et son propre gate ([`scripts/verify_academic.py`](scripts/verify_academic.py)) qui vérifie un autre invariant (« aucune entrée à cheval sur un saut de page » plutôt que « aucune section jamais coupée »), confronté au fichier de données TOML déclaré (dérivé de `facts.md`) plutôt qu'aux seuils de remplissage/ séparation du CV industriel.
-- **Lettres de présentation** : une par offre, jamais une lettre générique, à partir de [`templates/letter.typ`](templates/letter.typ) — un en-tête réduit qui réutilise l'accent, la police et la ligne nom/coordonnées du même CV, trois paragraphes (pourquoi cet employeur, les preuves tirées de `facts.md`, la disponibilité), gatée par [`scripts/verify_letter.py`](scripts/verify_letter.py) (une page; l'employeur et l'intitulé exact du poste tous deux présents dans le texte extrait).
-- Livrables complémentaires optionnels (guide de recherche d'emploi, liste de vérification LinkedIn) via [`references/companion-guide.md`](references/companion-guide.md).
+- **Packs par domaine** : la méthode générique plus une profondeur propre à chaque domaine; [`references/fields/software-dev.md`](skills/vitae/references/fields/software-dev.md) est le premier livré; les métiers et la construction sont découpés par juridiction dans [`references/fields/trades.md`](skills/vitae/references/fields/trades.md) — les contributions pour d'autres domaines sont bienvenues.
+- **Système de design anti-clonage** : quatorze familles de design réparties en quatre registres (moderne, neutre, classique, créatif) ancrées dans de vrais courants du design, tirées de façon déterministe pour chaque candidat·e ([`scripts/pick_design.py`](skills/vitae/scripts/pick_design.py)); palettes génératives validées pour le contraste ([`scripts/gen_palette.py`](skills/vitae/scripts/gen_palette.py)); paires de polices puisées dans des bassins à licence libre — de sorte que l'outil ne converge jamais vers un seul look reconnaissable. Le registre créatif n'est jamais dans le bassin de tirage par défaut — il se débloque par un domaine cible créatif ou une demande explicite, et reste plafonné hors tirage par un marché conservateur. Une famille (`gutter-rail`) porte un second verrou en plus de celui-là : sa gouttière réglée est une gouttière de code, elle exige donc en plus un domaine cible technique, et le déblocage créatif seul ne la tire jamais pour un métier non technique. Les implémentations de référence des quatorze familles se trouvent dans [`templates/families/`](skills/vitae/templates/families/).
+- **Mode CV académique** : un parcours séparé pour le genre exhaustif multi-pages (candidatures de corps professoral, permanence/promotion, dossiers de qualification) — son propre gabarit neutre ([`templates/academic/`](skills/vitae/templates/academic/)), aucune cible de remplissage ni tirage de design, et son propre gate ([`scripts/verify_academic.py`](skills/vitae/scripts/verify_academic.py)) qui vérifie un autre invariant (« aucune entrée à cheval sur un saut de page » plutôt que « aucune section jamais coupée »), confronté au fichier de données TOML déclaré (dérivé de `facts.md`) plutôt qu'aux seuils de remplissage/ séparation du CV industriel.
+- **Lettres de présentation** : une par offre, jamais une lettre générique, à partir de [`templates/letter.typ`](skills/vitae/templates/letter.typ) — un en-tête réduit qui réutilise l'accent, la police et la ligne nom/coordonnées du même CV, trois paragraphes (pourquoi cet employeur, les preuves tirées de `facts.md`, la disponibilité), gatée par [`scripts/verify_letter.py`](skills/vitae/scripts/verify_letter.py) (une page; l'employeur et l'intitulé exact du poste tous deux présents dans le texte extrait).
+- Livrables complémentaires optionnels (guide de recherche d'emploi, liste de vérification LinkedIn) via [`references/companion-guide.md`](skills/vitae/references/companion-guide.md).
 
 ## Familles de design
 
-Quatorze implémentations de référence, une par famille, se trouvent sous `templates/families/<name>/`, réparties en quatre catégories (neutre, classique, moderne, créatif). Les recettes complètes (dispositif de titre, composition de l'en-tête, polices, traitement des frontières) sont dans [`references/design/families/<name>.md`](references/design/families/) (règles communes dans [`references/design/core.md`](references/design/core.md)); les rendus pleine page des quatorze familles sont dans [GALLERY.md](GALLERY.md).
+Quatorze implémentations de référence, une par famille, se trouvent sous `templates/families/<name>/`, réparties en quatre catégories (neutre, classique, moderne, créatif). Les recettes complètes (dispositif de titre, composition de l'en-tête, polices, traitement des frontières) sont dans [`references/design/families/<name>.md`](skills/vitae/references/design/families/) (règles communes dans [`references/design/core.md`](skills/vitae/references/design/core.md)); les rendus pleine page des quatorze familles sont dans [GALLERY.md](GALLERY.md).
 
-Le registre `creative` (`hard-edge`, `avant-poster`, `gutter-rail`) n'est jamais tiré par défaut — voir la section « Design families » de [`references/design/core.md`](references/design/core.md#design-families--every-candidate-gets-their-own-look).
+Le registre `creative` (`hard-edge`, `avant-poster`, `gutter-rail`) n'est jamais tiré par défaut — voir la section « Design families » de [`references/design/core.md`](skills/vitae/references/design/core.md#design-families--every-candidate-gets-their-own-look).
 
-[`templates/academic/**`](templates/academic/) (le gabarit du mode CV académique) est **hors de cet étalonnage industriel** : les cibles de remplissage, les dispositifs de séparation des sections et la liste des quatorze familles ci-dessus décrivent uniquement les CV du secteur privé et ne disent rien des dossiers académiques.
+[`templates/academic/**`](skills/vitae/templates/academic/) (le gabarit du mode CV académique) est **hors de cet étalonnage industriel** : les cibles de remplissage, les dispositifs de séparation des sections et la liste des quatorze familles ci-dessus décrivent uniquement les CV du secteur privé et ne disent rien des dossiers académiques.
 
 ## Installation
 
@@ -58,19 +58,26 @@ Avec le [CLI skills](https://skills.sh) (Claude Code, Codex, Cursor, opencode et
 npx skills add EmileBrunelle/vitae-agent-skill
 ```
 
+Le CLI trouve le skill sous `skills/` ; `--skill vitae` le nomme explicitement (`npx skills add EmileBrunelle/vitae-agent-skill --skill vitae`).
+
 Les mises à jour ne sont pas automatiques — pour obtenir une nouvelle version, lancez :
 
 ```
 npx skills update
 ```
 
-Ou copiez ce dossier dans le répertoire où votre agent charge ses skills, soit à l'échelle de l'utilisateur, soit par projet :
+Ou copiez le dossier du skill, `skills/vitae/` (la seule partie de ce dépôt dont un agent a besoin), dans le répertoire où votre agent charge ses skills, à l'échelle de l'utilisateur ou par projet, en gardant le nom de dossier `vitae` :
 
 ```
-<skills-dir>/vitae/
+git clone https://github.com/EmileBrunelle/vitae-agent-skill
+cp -r vitae-agent-skill/skills/vitae <skills-dir>/vitae     # ou un lien symbolique, pour suivre `git pull`
 ```
 
-Consultez la documentation propre à votre agent pour savoir où se trouve ce répertoire. Rien ici n'est lié à un seul fournisseur : [`SKILL.md`](SKILL.md) est le point d'entrée, et le reste n'est que des gabarits Typst et des scripts Python — un agent sans répertoire de skills du tout peut simplement être pointé vers [`SKILL.md`](SKILL.md).
+- **Claude Code** : `~/.claude/skills/vitae/` (utilisateur) ou `.claude/skills/vitae/` (projet) ; ou comme plugin : `/plugin marketplace add EmileBrunelle/vitae-agent-skill`, puis `/plugin install vitae@vitae-agent-skill`.
+- **claude.ai** (téléversement) : compressez le dossier `vitae/` lui-même, de sorte que `vitae/SKILL.md` soit à la racine de l'archive.
+- **Gemini CLI** : `gemini skills install https://github.com/EmileBrunelle/vitae-agent-skill --path skills/vitae`.
+
+Consultez la documentation propre à votre agent pour savoir où se trouve ce répertoire. Rien ici n'est lié à un seul fournisseur : [`SKILL.md`](skills/vitae/SKILL.md) est le point d'entrée, et le reste n'est que des gabarits Typst et des scripts Python — un agent sans répertoire de skills du tout peut simplement être pointé vers [`SKILL.md`](skills/vitae/SKILL.md).
 
 ## Utilisation
 
@@ -85,7 +92,7 @@ L'agent recueille les faits, choisit les conventions régionales, rédige à par
 
 ## Langues
 
-Le CV peut être dans n'importe quelle langue que Typst sait composer. Les contrôles qui ne dépendent pas de la langue valent partout : nombre de pages et remplissage, coupure des sections (titres non latins compris), polices et glyphes manquants, texte caché ou rogné, caractères de puce, espacements et séparateurs, et les chiffres de `--facts` (années et nombres, dates numériques comme 03/2020 comprises, « 1.500 » lu 1500 ou 1,5, numéros de téléphone ignorés). Les scripts ne connaissent aucune langue ni aucun pays : ils ne mesurent que des choses objectives, et la langue elle-même est réglée par le `lang` de Typst (`pick_design.py --lang`, avec `--region` pour une variante de marché). Les noms, dates, diplômes et intitulés de sections sont laissés à l'agent et à l'utilisateur, qui les comparent aux faits à la main (voir [`references/steps/6-verify.md`](references/steps/6-verify.md)).
+Le CV peut être dans n'importe quelle langue que Typst sait composer. Les contrôles qui ne dépendent pas de la langue valent partout : nombre de pages et remplissage, coupure des sections (titres non latins compris), polices et glyphes manquants, texte caché ou rogné, caractères de puce, espacements et séparateurs, et les chiffres de `--facts` (années et nombres, dates numériques comme 03/2020 comprises, « 1.500 » lu 1500 ou 1,5, numéros de téléphone ignorés). Les scripts ne connaissent aucune langue ni aucun pays : ils ne mesurent que des choses objectives, et la langue elle-même est réglée par le `lang` de Typst (`pick_design.py --lang`, avec `--region` pour une variante de marché). Les noms, dates, diplômes et intitulés de sections sont laissés à l'agent et à l'utilisateur, qui les comparent aux faits à la main (voir [`references/steps/6-verify.md`](skills/vitae/references/steps/6-verify.md)).
 
 ## Prérequis
 
@@ -93,8 +100,8 @@ Le CV peut être dans n'importe quelle langue que Typst sait composer. Les contr
 
 Notes par plateforme :
 - **Linux / macOS** : fonctionne tel quel (Apple Silicon pris en charge).
-- **Windows** (référence : Windows 11+, à jour) : `python scripts\verify.py --doctor` s'exécute directement; typst via `pip install "typst>=0.15.2,<0.16"` (API Python, aucun CLI requis); le mode académique requiert poppler (`pdftotext`), installé avec le gestionnaire de paquets du système. Ailleurs, `python3 scripts/verify.py`.
-- **Environnements pip seul** (aucun gestionnaire de paquets, aucun droit admin) : `pip install "typst>=0.15.2,<0.16" "pypdfium2>=5" "Pillow>=13" "pypdf>=7"` couvre tout sauf le mode académique (qui requiert poppler) : il compile le PDF (`typst` via son API Python), mesure le remplissage des pages, produit les PNG de pages et exécute les contrôles d'adjacence des dates, de proximité des groupes, de texte caché et de texte coupé (text-clip) (`pypdfium2` pour les comptes de pages, les boîtes de mots et le rendu, `pypdf` pour le contrôle du texte minuscule), et `python3 scripts/verify.py --doctor` affiche `OK (Python)`; l'extraction de texte ATS n'est qu'indicative. Avec `pypdf` seul (sans `pypdfium2`), ces quatre contrôles sont sautés (WARN) et `--doctor` affiche `DEGRADED` en les nommant. Pour une extraction de qualité poppler (et le mode académique), installez `poppler-utils` (ou `poppler`) avec le gestionnaire de paquets du système; `pip install "typst>=0.15.2,<0.16"` fournit typst sans droits admin (`--user` ou un venv). Lancez `python3 scripts/verify.py --doctor` pour les indications d'installation (voir [`references/steps/0-env.md`](references/steps/0-env.md)); voir [`references/ats.md`](references/ats.md) pour la mise en garde connue au sujet de pypdf.
+- **Windows** (référence : Windows 11+, à jour) : `python scripts\verify.py --doctor` (depuis le dossier du skill) s'exécute directement; typst via `pip install "typst>=0.15.2,<0.16"` (API Python, aucun CLI requis); le mode académique requiert poppler (`pdftotext`), installé avec le gestionnaire de paquets du système. Ailleurs, `python3 scripts/verify.py`.
+- **Environnements pip seul** (aucun gestionnaire de paquets, aucun droit admin) : `pip install "typst>=0.15.2,<0.16" "pypdfium2>=5" "Pillow>=13" "pypdf>=7"` couvre tout sauf le mode académique (qui requiert poppler) : il compile le PDF (`typst` via son API Python), mesure le remplissage des pages, produit les PNG de pages et exécute les contrôles d'adjacence des dates, de proximité des groupes, de texte caché et de texte coupé (text-clip) (`pypdfium2` pour les comptes de pages, les boîtes de mots et le rendu, `pypdf` pour le contrôle du texte minuscule), et `python3 scripts/verify.py --doctor` affiche `OK (Python)`; l'extraction de texte ATS n'est qu'indicative. Avec `pypdf` seul (sans `pypdfium2`), ces quatre contrôles sont sautés (WARN) et `--doctor` affiche `DEGRADED` en les nommant. Pour une extraction de qualité poppler (et le mode académique), installez `poppler-utils` (ou `poppler`) avec le gestionnaire de paquets du système; `pip install "typst>=0.15.2,<0.16"` fournit typst sans droits admin (`--user` ou un venv). Lancez `python3 scripts/verify.py --doctor` pour les indications d'installation (voir [`references/steps/0-env.md`](skills/vitae/references/steps/0-env.md)); voir [`references/ats.md`](skills/vitae/references/ats.md) pour la mise en garde connue au sujet de pypdf.
 - **Agents et modèles testés** : voir [`docs/models.md`](docs/models.md) pour le dernier résultat par modèle sur le skill 0.10 ou plus récent, les notes sur le bac à sable hors ligne et l'import par zip.
 - **Extracteurs de texte PDF** : voir [`docs/extractors.md`](docs/extractors.md) pour le comportement mesuré par moteur et par mode sur des CV (analyse ATS, repli OCR, écriture de droite à gauche).
 
@@ -140,7 +147,7 @@ Liste factuelle, pas un bac à sable : le skill est un ensemble d'instructions e
 - **Réseau.** `scripts/harvest_icons.py` ne contacte que `https://api.iconify.design`, trois requêtes par build, avec des noms d'icônes et aucune donnée personnelle; hors ligne, il écrit des marques vides (voir Tiers plus bas). `scripts/verify.py` ne fait aucun appel réseau, et `--doctor` affiche les commandes d'installation sans les exécuter. Aucun script n'envoie de données personnelles.
 - **Processus.** `typst`, `pdfinfo`, `pdftotext`, `pdftoppm` et `pdfdetach` sont appelés avec des listes d'arguments, jamais via un shell.
 - **Fichiers.** Écrits dans le dossier du CV (PDF, `icons.typ`) et dans le dossier temporaire du système (dossiers `vitae-*`). `verify.py --render` sans `--out` rend dans un nouveau dossier `vitae-render-*` sous le dossier temporaire du système et ne le supprime pas : les PNG de pages de votre CV y restent jusqu'à ce que vous les retiriez.
-- **Hors ligne.** Possible : une roue typst que vous fournissez (étape 0), des polices depuis des fichiers locaux ([`references/fonts.md`](references/fonts.md), route 2) et le `icons.typ` vide de repli.
+- **Hors ligne.** Possible : une roue typst que vous fournissez (étape 0), des polices depuis des fichiers locaux ([`references/fonts.md`](skills/vitae/references/fonts.md), route 2) et le `icons.typ` vide de repli.
 
 Ce qui n'est pas garanti : l'agent dans lequel vous l'exécutez a peut-être son propre accès au réseau, aux fichiers et aux modèles, et ce skill ne peut pas le restreindre. Pour une vraie garantie, lancez l'agent dans un conteneur sans réseau.
 
@@ -152,4 +159,4 @@ Les issues et les PR sont bienvenues — les packs de domaine (soins infirmiers,
 
 MIT — voir [LICENSE](LICENSE).
 
-**Tiers.** Rien n'est vendorisé ici. Les marques de contact et de plateforme (LinkedIn, GitHub, courriel, téléphone, épingle, site web) sont des données de tracé appartenant à leurs projets d'icônes — [Bootstrap Icons](https://github.com/twbs/icons), [Tabler Icons](https://github.com/tabler/tabler-icons), [Phosphor](https://github.com/phosphor-icons/core), toutes en licence MIT — donc ce dépôt stocke l'adresse, pas le dessin : `scripts/harvest_icons.py <dossier de CV>` les récupère depuis l'[API Iconify](https://iconify.design) dans un `icons.typ` **situé dans le dossier livrable**, aux côtés du `lib.typ` copié là, au moment où un CV est construit. Le [`templates/icons.typ`](templates/icons.typ) de ce dépôt est le repli versionné avec chaque marque VIDE, de sorte que `#import "icons.typ": *` se résout toujours — un clone sans réseau et sans script exécuté compile quand même. Rien à vendoriser, rien à garder synchronisé avec l'amont, et aucun tag à suivre. Quand l'API est injoignable, le script le signale sur stderr et écrit des marques vides : le CV compile sans icônes, avec ses URL de contact en texte brut — toujours valide, toujours lisible par un ATS. Notez qu'une licence couvre le dessin, jamais la marque de commerce : utiliser un logo sur un CV relève de l'usage nominatif, une question distincte de la redistribution du tracé. Aucun binaire de police n'est livré non plus : les bassins nomment des polices de leur source d'origine (Google Fonts ou l'éditeur), surtout sous la licence SIL Open Font 1.1 — voir [`references/fonts.md`](references/fonts.md) pour la provenance et l'installation dans votre dossier de polices utilisateur (vérifiez d'abord `typst fonts`).
+**Tiers.** Rien n'est vendorisé ici. Les marques de contact et de plateforme (LinkedIn, GitHub, courriel, téléphone, épingle, site web) sont des données de tracé appartenant à leurs projets d'icônes — [Bootstrap Icons](https://github.com/twbs/icons), [Tabler Icons](https://github.com/tabler/tabler-icons), [Phosphor](https://github.com/phosphor-icons/core), toutes en licence MIT — donc ce dépôt stocke l'adresse, pas le dessin : `scripts/harvest_icons.py <dossier de CV>` les récupère depuis l'[API Iconify](https://iconify.design) dans un `icons.typ` **situé dans le dossier livrable**, aux côtés du `lib.typ` copié là, au moment où un CV est construit. Le [`templates/icons.typ`](skills/vitae/templates/icons.typ) de ce dépôt est le repli versionné avec chaque marque VIDE, de sorte que `#import "icons.typ": *` se résout toujours — un clone sans réseau et sans script exécuté compile quand même. Rien à vendoriser, rien à garder synchronisé avec l'amont, et aucun tag à suivre. Quand l'API est injoignable, le script le signale sur stderr et écrit des marques vides : le CV compile sans icônes, avec ses URL de contact en texte brut — toujours valide, toujours lisible par un ATS. Notez qu'une licence couvre le dessin, jamais la marque de commerce : utiliser un logo sur un CV relève de l'usage nominatif, une question distincte de la redistribution du tracé. Aucun binaire de police n'est livré non plus : les bassins nomment des polices de leur source d'origine (Google Fonts ou l'éditeur), surtout sous la licence SIL Open Font 1.1 — voir [`references/fonts.md`](skills/vitae/references/fonts.md) pour la provenance et l'installation dans votre dossier de polices utilisateur (vérifiez d'abord `typst fonts`).

@@ -19,7 +19,9 @@ import os
 import shutil
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "vitae", "scripts"))
+# the repo keeps the scripts under skills/vitae/; the integration suite runs this file from a flat scratch copy (scripts/ at its root)
+sys.path.insert(0, next(p for p in (os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", *sub, "scripts")
+                                    for sub in (("skills", "vitae"), ())) if os.path.isdir(p)))
 import itertools
 
 from vitae.core.env import PdfBackend

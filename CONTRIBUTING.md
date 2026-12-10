@@ -2,13 +2,17 @@
 
 Thanks for helping. This project is bilingual (English and French).
 
+## Layout
+
+The skill itself is `skills/vitae/` (`SKILL.md`, `references/`, `scripts/`, `templates/`, `assets/`, `LICENSE`): that folder, and only that folder, is what installers copy to users. It must stay self-contained (nothing in it may read a path outside it). Everything else at the root (`tests/`, `docs/`, `evals/`, the READMEs, `CHANGELOG.md`, the lint and CI config) is for contributors and is never shipped. `skills/vitae/LICENSE` is a copy of the root `LICENSE` (a unit test checks they are byte-identical); there is no root `SKILL.md` and no symlink. Paths below are relative to `skills/vitae/` unless they start with `tests/`, `docs/` or `evals/`.
+
 ## Language
 
-Issues, PR descriptions and review comments can be written in English or French. Files in the repository ([`SKILL.md`](SKILL.md), references, code, comments, commit messages) stay in English, except [`README.fr.md`](README.fr.md).
+Issues, PR descriptions and review comments can be written in English or French. Files in the repository ([`SKILL.md`](skills/vitae/SKILL.md), references, code, comments, commit messages) stay in English, except [`README.fr.md`](README.fr.md).
 
 ## What helps most
 
-- **Field packs** — like [`references/fields/software-dev.md`](references/fields/software-dev.md), for other fields (nursing, finance, trades, ...).
+- **Field packs** — like [`references/fields/software-dev.md`](skills/vitae/references/fields/software-dev.md), for other fields (nursing, finance, trades, ...).
 - **Regional market files** — every country is verified individually, from a source. Never generalise one candidate's experience to a country.
 
 ## Culture: measured, not eyeballed
@@ -17,7 +21,7 @@ Every claim must be verifiable, with a source or a command that reproduces it. "
 
 ## Before opening a PR
 
-Run from the repository root (needs `typst`, `pdftotext`, Python 3 with Pillow, pypdfium2 and pypdf, and the fonts in [`references/fonts.md`](references/fonts.md)):
+Run from the repository root (needs `typst`, `pdftotext`, Python 3 with Pillow, pypdfium2 and pypdf, and the fonts in [`references/fonts.md`](skills/vitae/references/fonts.md)):
 
 1. Everything except spec validation, in one command:
    ```
@@ -26,14 +30,14 @@ Run from the repository root (needs `typst`, `pdftotext`, Python 3 with Pillow, 
    It runs the SKILL.md gates, the 29 templates against their fill targets (`pick_design.FAMILIES[f]['page']['fill']`; `swiss-grid/resume-2page.typ` at `2 94 96`), the `--doctor` simulations, the verify behaviour checks and the spacing fixtures with their gates (and that the fixtures match `tests/fixtures/gen.py`), on a scratch copy so the repo stays clean. It needs `pytest` (and `pytest-xdist` for `-n auto`); checks whose tool is missing are skipped with a reason. `--vitae-out DIR` keeps the template PDFs and PNGs in `DIR/pdf` and every check's log in `DIR/log` (default: a temp dir); Parallelism is pytest-xdist's: `-n auto` (or `-n N`), one scratch copy `DIR/work-<worker>` per worker, no `-n` = sequential. Every test must pass. CI runs the same command on every PR and attaches the 29 PDFs and PNGs as an artifact. Ruff, mypy and `tests/unit` are separate steps (`ruff check scripts tests evals`, `python -m mypy`, `python -m pytest -q -n auto tests/unit`).
    Before pushing, run it through `tests/ci_fonts.sh` (`tests/ci_fonts.sh python -m pytest -q -n auto tests/integration`): the host's fonts can differ from CI's (Fedora's Caladea is not Ubuntu's), which moves templates at the edge of the fill window. The script fetches the CI font set once into `~/.cache/vitae-ci-fonts` with `tests/fetch_fonts.sh` (the same script and pins `.github/actions/fonts` runs: pinned upstream sources and checksums, no distro packages) and runs the command in `bwrap` with the host fonts hidden (CI's runner may also expose its own preinstalled system fonts, only `fonts-noto-color-emoji` per the runner image readme, which `ci_fonts.sh` hides along with the rest); it needs `bwrap`, `typst`, `curl`, `git`, `tar`, `xz`, `ar` and `sha256sum`. To change a font pin, edit `tests/fetch_fonts.sh` only; it prints the new `FONTS_DIGEST` to paste on a mismatch. Install the Python dependencies (`pip install --require-hashes -r requirements-ci.txt`, the file CI installs; regenerate it after a pin change in `pyproject.toml` `[dependency-groups] ci` with `uv pip compile --group pyproject.toml:ci --universal --python-version 3.11 --generate-hashes -o requirements-ci.txt`) in a venv (`python -m venv ~/.cache/vitae-venv`), not with `pip install --user`: the gates run `python -I`, which ignores the user site, so a user-site `pypdfium2` makes some checks fail instead of skip.
    `tests/unit/test_skill_spec.py` validates `SKILL.md` against the Agent Skills spec with `skills-ref`, deliberately unpinned (latest spec; CI runs `pip install --upgrade skills-ref` after the hashed install). Upgrade it in local venvs too: `pip install -U skills-ref`.
-2. Spec validation, from a directory named `vitae` (the validator requires the directory name to match the skill name):
+2. Spec validation (the validator requires the directory name to match the skill name, which `skills/vitae` does):
    ```
-   npx skills-ref validate .
+   npx skills-ref validate skills/vitae
    ```
 
 ### Profiling a gate (local)
 
-`python scripts/verify.py --profile cv.typ 1 94 96` (and `scripts/verify_academic.py --profile cv.typ data.toml`) runs the gate under cProfile and prints the 15 functions with the largest cumulative time on stderr after the usual lines; stdout and the exit code are unchanged. Maintainer tool: it is not in the usage text and no step of the skill mentions it.
+`python skills/vitae/scripts/verify.py --profile cv.typ 1 94 96` (and `skills/vitae/scripts/verify_academic.py --profile cv.typ data.toml`) runs the gate under cProfile and prints the 15 functions with the largest cumulative time on stderr after the usual lines; stdout and the exit code are unchanged. Maintainer tool: it is not in the usage text and no step of the skill mentions it.
 
 ### Mutation testing (local, not in CI)
 
@@ -43,9 +47,9 @@ Run from the repository root (needs `typst`, `pdftotext`, Python 3 with Pillow, 
 tests/mutmut.sh run --max-children 4     # ~3 min; then: tests/mutmut.sh results | show <mutant> | browse
 ```
 
-The scope is `[tool.mutmut]` in `pyproject.toml`: `source_paths` (the modules to mutate, written `src/vitae/...`: mutmut only strips a leading `src.`, so `tests/mutmut.sh` links `src -> scripts` for the run) and `pytest_add_cli_args_test_selection` (the test files that run). To widen it, add the module to `source_paths` and the test files that import it to the selection. Survivors are either equivalent mutants (no behaviour change: case-insensitive regex keys, `encoding="UTF-8"`, unread initial values) or test gaps; kill the latter with a behaviour test, never one that mirrors the code. Current scope: `verify/review_record.py` (95 %), `verify/jsonout.py` (97 %), `verify/cv.py` (98 %), `verify/registry.py` (100 %); 1577 of 1628 mutants killed, 49 survivors and 2 timeouts (a mutant that loops forever). Every survivor left is equivalent: UTF-8 spelling variants of `encoding=` (`UTF-8`, `UTF-8-SIG`; a dropped `encoding=` is killed by `tests/unit/test_verify_locale.py`, which reads non-ASCII files under `LC_ALL=C -X utf8=0` in a subprocess), case-insensitive regex and field keys, no-op arguments (`split(None)`, `maxsplit`, `ensure_ascii=None`), and initial values that are overwritten before any read.
+The scope is `[tool.mutmut]` in `pyproject.toml`: `source_paths` (the modules to mutate, written `src/vitae/...`: mutmut only strips a leading `src.`, so `tests/mutmut.sh` links `src -> skills/vitae/scripts` for the run) and `pytest_add_cli_args_test_selection` (the test files that run). To widen it, add the module to `source_paths` and the test files that import it to the selection. Survivors are either equivalent mutants (no behaviour change: case-insensitive regex keys, `encoding="UTF-8"`, unread initial values) or test gaps; kill the latter with a behaviour test, never one that mirrors the code. Current scope: `verify/review_record.py` (95 %), `verify/jsonout.py` (97 %), `verify/cv.py` (98 %), `verify/registry.py` (100 %); 1577 of 1628 mutants killed, 49 survivors and 2 timeouts (a mutant that loops forever). Every survivor left is equivalent: UTF-8 spelling variants of `encoding=` (`UTF-8`, `UTF-8-SIG`; a dropped `encoding=` is killed by `tests/unit/test_verify_locale.py`, which reads non-ASCII files under `LC_ALL=C -X utf8=0` in a subprocess), case-insensitive regex and field keys, no-op arguments (`split(None)`, `maxsplit`, `ensure_ascii=None`), and initial values that are overwritten before any read.
 
-Pre-push (local, never in CI): `tests/mutation_gate.sh` runs mutmut on the `scripts/vitae/` modules changed since the last tag, on a scratch copy with a Python 3.11 venv (`~/.cache/vitae-mut311`; the script header gives the install line), prints the kill rate per module and exits non-zero below `MUTATION_GATE_THRESHOLD` (default 85 %) or when a module stalls past `MUTATION_GATE_TIMEOUT` (mutmut's own timeout counts CPU time, so a mutant blocked at 0 % CPU never trips it). `MUTATION_GATE_MODULES="scripts/vitae/verify/letter.py"` forces the module list. The gate runs pytest with `-m "not typst"`: tests that compile with Typst or spawn a skill script carry `@pytest.mark.typst` (CI still runs them), so a module covered only by such tests shows low kill rates until a pure test covers it.
+Pre-push (local, never in CI): `tests/mutation_gate.sh` runs mutmut on the `skills/vitae/scripts/vitae/` modules changed since the last tag, on a scratch copy with a Python 3.11 venv (`~/.cache/vitae-mut311`; the script header gives the install line), prints the kill rate per module and exits non-zero below `MUTATION_GATE_THRESHOLD` (default 85 %) or when a module stalls past `MUTATION_GATE_TIMEOUT` (mutmut's own timeout counts CPU time, so a mutant blocked at 0 % CPU never trips it). `MUTATION_GATE_MODULES="scripts/vitae/verify/letter.py"` forces the module list. The gate runs pytest with `-m "not typst"`: tests that compile with Typst or spawn a skill script carry `@pytest.mark.typst` (CI still runs them), so a module covered only by such tests shows low kill rates until a pure test covers it.
 
 ## Branching
 
@@ -53,7 +57,7 @@ Pre-push (local, never in CI): `tests/mutation_gate.sh` runs mutmut on the `scri
 
 ## Rules for templates
 
-- The repo holds no symlinks (claude.ai rejects zips containing them, and Windows checkouts break them): family templates import the shared files by relative path (`#import "../../lib.typ": *`), so they compile only with `--root` on an ancestor (by hand, from the repo root: `typst compile --root . templates/families/<family>/resume.typ out.pdf`) — `verify.py` adds it for you. `pick_design.py --init` rewrites that import to `"lib.typ"` in the starter it copies out. Never add a symlink.
+- The repo holds no symlinks (claude.ai rejects zips containing them, and Windows checkouts break them): family templates import the shared files by relative path (`#import "../../lib.typ": *`), so they compile only with `--root` on an ancestor (by hand, from the repo root: `typst compile --root skills/vitae skills/vitae/templates/families/<family>/resume.typ out.pdf`) — `verify.py` adds it for you. `pick_design.py --init` rewrites that import to `"lib.typ"` in the starter it copies out. Never add a symlink.
 - A change to `templates/lib.typ` must keep the 29 templates pixel-identical, or the PR must say why not.
 
 Python scripts must type-check with mypy (config in `mypy.ini`, run `python3 -m mypy`) and with pyrefly (config in `[tool.pyrefly]` of `pyproject.toml`, unknown-type rules on, pinned `pyrefly==1.5.3` in CI; run `pyrefly check`), and target Python 3.11 or later: the minimum is the oldest maintained Python (3.11 today; `tomllib` requires it), and `typing_extensions` is for type checking only (imported under `TYPE_CHECKING`, never at run time).
@@ -86,10 +90,10 @@ Applies to `references/regional/**`, `references/certifications/**` and `referen
 
 ## Where to edit
 
-[`SKILL.md`](SKILL.md) is a slim entry point and `tests/integration` fails above 13000 bytes. Add or change step detail in `references/steps/N-<slug>.md` (academic mode in [`references/academic-mode.md`](references/academic-mode.md), traps in [`references/known-traps.md`](references/known-traps.md)); keep `SKILL.md` to the rules and the per-step skeleton. Every `references/`, `scripts/` or `templates/` path cited must exist (also gated).
+[`SKILL.md`](skills/vitae/SKILL.md) is a slim entry point and `tests/integration` fails above 13000 bytes. Add or change step detail in `references/steps/N-<slug>.md` (academic mode in [`references/academic-mode.md`](skills/vitae/references/academic-mode.md), traps in [`references/known-traps.md`](skills/vitae/references/known-traps.md)); keep `SKILL.md` to the rules and the per-step skeleton. Every `references/`, `scripts/` or `templates/` path cited must exist (also gated).
 
 - Markdown prose is not hard-wrapped: one paragraph or list item per line.
 
 ## Version bump
 
-A user-visible change bumps all three together: `version:` in [`SKILL.md`](SKILL.md), the README badges (`assets/badges/status-beta.svg` and `statut-beta.svg`, regenerated from shields.io), and a [`CHANGELOG.md`](CHANGELOG.md) entry.
+A user-visible change bumps all three together: `version:` in [`SKILL.md`](skills/vitae/SKILL.md), the README badges (`docs/assets/badges/status-beta.svg` and `statut-beta.svg`, regenerated from shields.io), and a [`CHANGELOG.md`](CHANGELOG.md) entry.

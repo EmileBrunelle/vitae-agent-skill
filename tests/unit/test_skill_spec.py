@@ -1,20 +1,26 @@
-"""SKILL.md and its directory must pass the official Agent Skills validator (`skills-ref`, unpinned).
+"""The shipped skill folder must pass the official Agent Skills validator (`skills-ref`, unpinned), and carry the repo's LICENSE.
 
-The validator requires the directory name to equal the skill name, and a checkout is named after the repo, so the check runs
-on a symlink named `vitae` in a temp dir (the repo itself stays symlink-free). It covers the spec's field rules: required
-`name` and `description`, name format and length, description and compatibility limits, and no unknown top-level key.
+The validator requires the directory name to equal the skill name, which `skills/vitae/` does, so it is validated in place. It
+covers the spec's field rules: required `name` and `description`, name format and length, description and compatibility
+limits, and no unknown top-level key.
 """
-from pathlib import Path
-
 import pytest
-from _paths import ROOT
+from _paths import REPO_ROOT, SKILL_ROOT
 from skills_ref import validate
 
 pytestmark = [pytest.mark.lint, pytest.mark.markdown]
 
 
-def test_skill_dir_passes_the_agent_skills_validator(tmp_path: Path) -> None:
-    link = tmp_path / "vitae"
-    link.symlink_to(ROOT, target_is_directory=True)
-    errors = validate(link)
+def test_skill_dir_passes_the_agent_skills_validator() -> None:
+    errors = validate(SKILL_ROOT)
     assert errors == [], "\n".join(errors)
+
+
+def test_shipped_license_is_the_root_license() -> None:
+    """Installers copy only skills/vitae/, so the licence travels as a copy; the root one stays for GitHub."""
+    assert (SKILL_ROOT / "LICENSE").read_bytes() == (REPO_ROOT / "LICENSE").read_bytes()
+
+
+def test_no_root_skill_md() -> None:
+    """A root SKILL.md would shadow the real skill in the skills CLI."""
+    assert not (REPO_ROOT / "SKILL.md").exists()

@@ -95,7 +95,7 @@ jobs:
         run: pyrefly check
 
       - name: Lint (pyproject.toml)
-        run: ruff check scripts tests evals
+        run: ruff check skills tests evals
 
       - name: Unit tests (tests/unit)
         run: python -m pytest -q -rs -n auto tests/unit
@@ -147,7 +147,7 @@ jobs:
 
       - name: Lint (pyproject.toml)
         run: |
-          ruff check scripts tests evals
+          ruff check skills tests evals
           python -m pytest -q -rs -n auto tests/unit
 
       - name: Check every font the templates name is visible to typst-py
