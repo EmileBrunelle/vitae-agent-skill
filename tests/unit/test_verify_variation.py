@@ -9,7 +9,7 @@ from _paths import ROOT
 from vitae.core.level import Level
 from vitae.verify.gates import LAYOUT_GATES, make_context
 from vitae.verify.groups import typst_values
-from vitae.verify.variation import check_variation, declares_boundary_none
+from vitae.verify.variation import check_variation, declares_boundary_none, pages_hint
 
 V2 = ("// VARIATION: v=2 seed=0123456789ab header=centred heading=tick bullet=circle hue=teal display=Lora body=Carlito "
       "date-style=bold-ink contact-style=text\n")
@@ -35,7 +35,7 @@ def test_no_banner_is_info_and_never_reads_the_metadata() -> None:
 
 def test_a_v1_banner_is_info_asking_for_a_rerun_even_when_the_values_differ() -> None:
     (lvl, msg), = check_variation(V1, _meta(("contact-style", "icons"), ("bullet", "dot")))
-    assert lvl is Level.INFO and msg == "VARIATION banner is v1: re-run vary.py (v4)"
+    assert lvl is Level.INFO and msg == "VARIATION banner is v1: re-run vary.py (v5)"
 
 
 def test_the_banner_is_found_anywhere_in_the_file() -> None:
@@ -329,3 +329,15 @@ def test_a_date_style_mismatch_warns_with_set_date_style_and_a_matching_one_is_s
     warns = _warns(check_variation(banner, _meta(("date-place", "right"), ("date-style", "bold-muted"))))
     assert len(warns) == 1 and '#set-date-style(weight: "regular", style: "normal", ink: "muted")' in warns[0]
     assert not _warns(check_variation(banner, _meta(("date-style", "regular-muted"))))
+
+
+@pytest.mark.parametrize("place, hinted", [("above", True), ("inline", False), ("meta", False)])
+def test_pages_hint_only_for_date_place_above(place: str, hinted: bool) -> None:
+    hint = pages_hint(f"// vitae\n// VARIATION: v=5 seed=abc date-place={place}\n")
+    assert (hint is not None) == hinted
+    if hint:
+        assert "one line per entry" in hint and "--salt" in hint
+
+
+def test_pages_hint_absent_without_banner() -> None:
+    assert pages_hint("// vitae\n") is None

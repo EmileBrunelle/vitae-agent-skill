@@ -91,8 +91,8 @@ def check_variation(src: str, axis_values: list[object] | None = None) -> list[F
     picks = parse_banner(src)
     if picks is None:
         return [(Level.INFO, "no VARIATION banner (run `vary` so different candidates do not share defaults)")]
-    if picks.get("v") not in ("2", "3", "4"):
-        return [(Level.INFO, "VARIATION banner is v1: re-run vary.py (v4)")]
+    if picks.get("v") not in ("2", "3", "4", "5"):
+        return [(Level.INFO, "VARIATION banner is v1: re-run vary.py (v5)")]
     family = banner_from_text(src)
     out: list[Finding] = [(Level.INFO, "VARIATION: " + " ".join(f"{k}={v}" for k, v in picks.items()))]
     if picks.get("layout", "single").startswith("sidebar"):
@@ -119,3 +119,15 @@ def check_variation(src: str, axis_values: list[object] | None = None) -> list[F
             out.append((Level.WARN, f"variation: banner says {axis}={want}, document applied {shown}; "
                         f"apply: {fix}; likely cause: {cause}"))
     return out
+
+
+PAGES_HINT_ENTRIES = 5
+
+
+def pages_hint(src: str) -> str | None:
+    """The NEXT hint for a page-count FAIL when the banner declares date-place=above (one extra line per entry), else None."""
+    picks = parse_banner(src)
+    if picks is None or picks.get("date-place") != "above":
+        return None
+    return (f"date-place=above costs one line per entry: past ~{PAGES_HINT_ENTRIES} entries on a 1-page target, redraw "
+            "(vary.py --salt) or set another date-place instead of hand-tuning")

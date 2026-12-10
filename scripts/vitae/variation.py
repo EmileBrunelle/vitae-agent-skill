@@ -33,7 +33,7 @@ from vitae.variation_snippets import BODY_FACES as BODY_FACES  # re-exported: th
 from vitae.variation_snippets import DISPLAY_FACES as DISPLAY_FACES
 from vitae.variation_snippets import snippets as snippets  # re-exported: the snippets of the picks
 
-VERSION = 4
+VERSION = 5
 T = TypeVar("T")
 
 # Axis order is fixed: the byte index of each axis in the digest depends on it.
@@ -126,6 +126,13 @@ HEADING_NEVER: frozenset[FontClass] = frozenset({"mono"})
 # gallery family whatever the base (measured: bar + Caladea headings drew editorial-serif 3/3 on a keyline-corporate base,
 # conv10 p1, and on a clause-index base, conv11 p4). When the boundary is drawn, that family's display class is shut.
 SIGNATURE_BOUNDARY: dict[str, str] = {"bar": "editorial-serif"}
+# A boundary that is ONE family's signature on any base: drawn on another family the gallery judge reads it as that family
+# (measured: band on other bases read as color-band, 3/3 FAIL, conv12). Only the owner draws it. (Not "bar": it is
+# restricted through the heading class above, and stays drawable elsewhere.)
+SIGNATURE_BOUNDARY_OWNER: dict[str, str] = {"band": "color-band"}
+# languages-form values prominent enough for a CV where languages are an asset (`--languages-asset`): table and in-skills
+# are the quietest forms.
+PROMINENT_LANGUAGES_FORMS = ("inline", "lines")
 # A class is a candidate (body or heading) only with this many installed faces in its pool: a one-face class would take a
 # whole class share for that single face.
 MIN_CLASS_FACES = 2
@@ -263,11 +270,12 @@ def _hand_written(d: _Digest, family: str | None, picks: dict[str, str]) -> dict
     return out
 
 
-def draw(seed: str, salt: str = "", family: str | None = None, conservative: bool = False,
-         have: set[str] | None = None) -> dict[str, str]:
+def draw(seed: str, salt: str = "", family: str | None = None, conservative: bool = False,  # noqa: PLR0913 - one flag per CLI option of vary
+         have: set[str] | None = None, languages_asset: bool = False) -> dict[str, str]:
     """{"v", "seed" (12 hex), then one pick per drawn axis} (axes at lib's silent default are absent). `have` = family
     names installed locally (None: none known). The body and heading faces are drawn by class, then among the installed
-    faces of it, so never one that is not installed; with none installed the axis is absent."""
+    faces of it, so never one that is not installed; with none installed the axis is absent. A boundary owned by another
+    family (SIGNATURE_BOUNDARY_OWNER) is never drawn; `languages_asset` limits languages-form to PROMINENT_LANGUAGES_FORMS."""
     if family is not None and family not in FAMILIES:
         raise ValueError(f"unknown family: {family}")
     d = _Digest(seed, salt, family, conservative)
@@ -275,9 +283,10 @@ def draw(seed: str, salt: str = "", family: str | None = None, conservative: boo
     picks: dict[str, str] = {}
     picks["accent-role"] = take("accent-role", options("accent-role"))
     if family not in NO_HEADING_AXES:
-        picks["boundary"] = take("boundary", options("boundary"))
+        picks["boundary"] = take("boundary", [o for o in options("boundary") if SIGNATURE_BOUNDARY_OWNER.get(o, family) == family])
     picks["meta-style"] = take("meta-style", options("meta-style"))
-    picks["languages-form"] = take("languages-form", options("languages-form"))
+    forms = [o for o in options("languages-form") if not languages_asset or o in PROMINENT_LANGUAGES_FORMS]
+    picks["languages-form"] = take("languages-form", forms)
     picks["skills-form"] = take("skills-form", options("skills-form"))
     picks |= _faces(d, family, have, picks.get("boundary")) | _style(d)
     picks["contact-style"] = take("contact-style", options("contact-style"))
@@ -320,7 +329,7 @@ def banner(picks: dict[str, str]) -> str:
 
 def parse_banner(src: str) -> dict[str, str] | None:
     """The picks of the `// VARIATION:` banner (anywhere in `src`, conventionally line 2 under the `// vitae` header),
-    or None when there is none. v2 to v4 banners carry `v=`; a banner without `v` is v1 and reports `v` = "1"."""
+    or None when there is none. v2 to v5 banners carry `v=`; a banner without `v` is v1 and reports `v` = "1"."""
     m = BANNER_RE.search(src)
     if m is None:
         return None
@@ -343,6 +352,9 @@ def build_parser() -> Parser:
                          "(absent: a 12-character longest word is assumed)")
     ap.add_argument("--no-languages", action="store_true",
                     help="the CV has no Languages section (monolingual home-market CV): omit languages-form from the draw")
+    ap.add_argument("--languages-asset", action="store_true",
+                    help="languages are an asset of this CV (the posting asks for them, or hospitality, translation, tourism, "
+                         "international roles): languages-form is drawn among the prominent forms only (inline, lines)")
     ap.add_argument("--json", action="store_true", help="print JSON (picks and snippets) instead of text")
     return ap
 
@@ -351,7 +363,7 @@ def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_intermixed_args(argv)
     try:
         have = fonts_available()
-        picks = draw(args.seed, args.salt, args.family, args.conservative, have)
+        picks = draw(args.seed, args.salt, args.family, args.conservative, have, args.languages_asset)
         if args.no_languages:
             picks.pop("languages-form", None)
     except ValueError as e:
