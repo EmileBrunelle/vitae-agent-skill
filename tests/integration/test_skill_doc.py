@@ -13,7 +13,7 @@ pytestmark = [pytest.mark.markdown, pytest.mark.skipif(not SKILL.is_file(), reas
 
 STEPS_DIR = ROOT / "references" / "steps"
 CLEAN_END = re.compile(r"[.!?:;)\]`|*\"”»>]$")
-CITATION = re.compile(r"(?:references|scripts|templates)/[A-Za-z0-9_./<>-]+")
+CITATION = re.compile(r"(?:references|scripts|templates)/[A-Za-z0-9_./<>*-]+")
 
 
 def _steps() -> list[Path]:
@@ -44,7 +44,7 @@ def test_skill_steps() -> None:
 
 def test_skill_links() -> None:
     """Every references|scripts|templates path cited in SKILL.md, the steps files, academic-mode and known-traps exists
-    (paths with "<" or ">" are placeholders)."""
+    (paths with "<" or ">" are placeholders; a path with "*" must match at least one file)."""
     srcs = [SKILL, *_steps(), *(ROOT / "references" / f for f in ("academic-mode.md", "known-traps.md"))]
     bad: set[str] = set()
     for f in srcs:
@@ -53,6 +53,10 @@ def test_skill_links() -> None:
         for m in CITATION.finditer(f.read_text(encoding="utf-8")):
             p = m.group(0).rstrip(".,;:`')")
             if "<" in p or ">" in p:
+                continue
+            if "*" in p:  # allowed-tools patterns such as scripts/verify*.py: at least one file must match
+                if not any(ROOT.glob(p)):
+                    bad.add(f"no file matches {p} (cited in {f.relative_to(ROOT)})")
                 continue
             full = ROOT / p
             if not (full.is_dir() if p.endswith("/") else full.exists()):
