@@ -60,6 +60,7 @@ Europe
 - [`regional/europe/austria.md`](regional/europe/austria.md) — Austria; read with `dach-common.md`
 - [`regional/europe/switzerland.md`](regional/europe/switzerland.md) — Switzerland; read with `dach-common.md`
 - [`regional/europe/spain.md`](regional/europe/spain.md) — Spain only, never Latin America (a4; no consent clause, títulos oficiales vs propios, convocatorias)
+- [`regional/europe/portugal.md`](regional/europe/portugal.md) — Portugal only, never Brazil (`--lang pt --region pt`; pt-PT spelling; marital status and children off the CV; photo optional)
 
 Asia
 
@@ -157,15 +158,17 @@ Oceania, Latin America, Africa
 
 ## Section names per language
 
-| | FR | EN |
-|---|---|---|
-| Profile | Profil | Profile / Summary |
-| Experience (target field) | Expérience en (domaine) | (Field) Experience |
-| Other experience | Autre expérience professionnelle | Other Professional Experience |
-| Education | Formation | Education |
-| Skills | Compétences techniques | Technical Skills / Skills |
-| Soft skills (only with evidence) | Compétences générales | Core Strengths |
-| Languages | Langues | Languages |
+| | FR | EN | PT (pt-PT) |
+|---|---|---|---|
+| Profile | Profil | Profile / Summary | Perfil / Sobre mim |
+| Experience (target field) | Expérience en (domaine) | (Field) Experience | Experiência profissional em (área) |
+| Other experience | Autre expérience professionnelle | Other Professional Experience | Outra experiência profissional |
+| Education | Formation | Education | Formação académica |
+| Skills | Compétences techniques | Technical Skills / Skills | Competências técnicas |
+| Soft skills (only with evidence) | Compétences générales | Core Strengths | Competências pessoais |
+| Languages | Langues | Languages | Línguas |
+
+PT column: European Portuguese (pt-PT). Brazilian Portuguese spells « Formação acadêmica » (circumflex) and says « Idiomas » for Languages; use those only for a Brazil target ([`regional/latin-america/brazil.md`](regional/latin-america/brazil.md)). The accent split is the 1990 orthographic agreement's own « acadêmico/académico » pair; the other labels are standard wording, not drawn from a source.
 
 Derive the target-field section name with the same pattern for any field ("Expérience en soins infirmiers", "Nursing Experience"). Keep names close to conventional stems — a qualifier after a conventional stem is safe; fully exotic names risk ATS misclassification.
 
