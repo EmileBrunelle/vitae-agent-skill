@@ -115,3 +115,24 @@ def test_raster_key_sees_a_same_size_same_mtime_rebuild_and_a_backend_switch(tmp
     os.utime(pdf, ns=(st.st_atime_ns, st.st_mtime_ns))     # same size, mtime and bytes, but ctime moved
     ink.render_page(pdf, 1)
     assert len(calls) == before + 1
+
+
+def _tie_zone(top, bottom, inside):
+    """A page where the marker zone's border is half `top` (first row), half `bottom` (last row): a dead tie."""
+    from PIL import Image
+    from vitae.verify.marker_ink import _K, _X_AFTER, _X_BEFORE, _Y_ABOVE, _Y_BELOW
+    x, y = 20.0, 30.0
+    box = (int((x - _X_BEFORE) * _K), int((y - _Y_ABOVE) * _K), int((x + _X_AFTER) * _K) + 1, int((y + _Y_BELOW) * _K) + 1)
+    im = Image.new("L", (box[2] + 5, box[3] + 5), inside)
+    for px in range(box[0], box[2]):
+        im.putpixel((px, box[1]), top)
+        im.putpixel((px, box[3] - 1), bottom)
+    return im, x, y
+
+
+def test_border_tie_takes_the_first_tone_met_so_the_verdict_is_deterministic():
+    """A zone whose border is half one tone, half another has no dominant background: the first tone met (the top row)
+    is it. Tones 100 / 160 sit exactly INK_DELTA apart, the inside 40 is ink against 160 only."""
+    from vitae.verify.marker_ink import _has_ink
+    assert _has_ink(*_tie_zone(100, 160, 40)) is False   # background 100: 40 is within INK_DELTA of it
+    assert _has_ink(*_tie_zone(160, 100, 40)) is True    # background 160: 40 is ink

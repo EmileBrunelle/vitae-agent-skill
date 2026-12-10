@@ -359,7 +359,7 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(2) from e
     snips = snippets(picks, args.family, args.date, have=have)
     if args.json:
-        print(json.dumps({**picks, "snippets": snips, "guidance": GUIDANCE}, ensure_ascii=False))
+        print(json.dumps(picks | {"snippets": snips, "guidance": GUIDANCE}, ensure_ascii=False))
         return
     print(banner(picks))
     for axis, code in snips.items():

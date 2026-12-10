@@ -7,6 +7,7 @@ decide only where the words give no gutter (a page too sparse to show one).
 """
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
 
 from vitae.core.base import Box
@@ -45,10 +46,10 @@ def gutters(boxes: Sequence[Box]) -> list[tuple[float, float]]:
     """The (start, end) x of each gutter of a page, in points, from its word boxes alone; none for a sparse page."""
     if len(boxes) < MIN_BOXES:
         return []
-    delta: dict[float, int] = {}
+    delta: Counter[float] = Counter()
     for b in boxes:
-        delta[b[0]] = delta.get(b[0], 0) + 1
-        delta[b[2]] = delta.get(b[2], 0) - 1
+        delta[b[0]] += 1
+        delta[b[2]] -= 1
     left = min(delta)
     found = sorted(_strips(delta, GUTTER_CROSS * len(boxes), WIDE_GUTTER_PT)
                    + _strips(delta, NARROW_CROSS_BOXES, GUTTER_MIN_PT))

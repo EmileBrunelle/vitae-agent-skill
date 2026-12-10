@@ -9,6 +9,7 @@ text starts a body-indent further right). The page is rasterised once; ink is a 
 own border tone by more than INK_DELTA, so a marker on a filled band is judged against the band."""
 from __future__ import annotations
 
+import statistics
 from collections.abc import Callable
 from itertools import groupby
 
@@ -34,7 +35,7 @@ def _has_ink(im: Image.Image, x: float, y: float) -> bool:
     w, h = zone.size
     data = zone.tobytes()
     border = list(data[:w]) + list(data[(h - 1) * w:])
-    bg = max(set(border), key=border.count)
+    bg = statistics.mode(border)
     return any(abs(v - bg) > INK_DELTA for v in data)
 
 

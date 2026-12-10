@@ -192,7 +192,7 @@ def lib_code(picks: dict[str, str], family: str | None = None, dates: Sequence[s
                              if place == "gutter" else f'#set-date-place("{place}")')
     if "date-style" in picks:
         out["date-style"] = _date_style_code(picks["date-style"], family)
-    return {**out, **_hand_code(picks, family), **_blocks(picks), **_page(picks)}
+    return out | _hand_code(picks, family) | _blocks(picks) | _page(picks)
 
 
 _WHERE = {
