@@ -792,3 +792,11 @@ Snapshot of the URLs behind the citations in `references/`, verified around 2026
 - S888 — Gouvernement du Québec, ministère de l'Enseignement supérieur — « Régime budgétaire et financier des établissements privés d'ordre collégial », 2025-2026 (September 2025, consulted 2026-12-01) — https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/education/publications-adm/cegeps/services-administratifs/Regle-budgetaire-cegeps/Regime-budgetaire-cegeps-prives_2025-2026-sept2025.pdf
 - S889 — ABET — « Mutual Recognition Agreements » (undated, consulted 2026-12-01) — https://www.abet.org/global-presence/mutual-recognition-agreements/
 - S890 — ABET — Engineers Canada mutual recognition agreement, eligibility (undated, consulted 2026-12-01) — https://abet.org/?p=443
+
+## Added 2026-12-10 (Portugal)
+
+- S891 — CITE (Comissão para a Igualdade no Trabalho e no Emprego) — Parecer n.º 19/CITE/2012, « Igualdade e não discriminação… Acesso ao emprego » (approved 2012-02-22, consulted 2026-12-10) — https://cite.gov.pt/documents/14333/17932/P19_12.pdf/cc0a630f-fa5c-4c47-bcdf-a8b16a325b14
+- S892 — Europass (UE) — « Criar o seu CV Europass » (undated, consulted 2026-12-10) — https://europass.europa.eu/pt/create-europass-cv
+- S893 — Comissão Europeia, EURES — « Encontrar um emprego na Europa. Guia para candidatos a emprego » (3rd revised edition, manuscript December 2019, consulted 2026-12-10) — https://www.ela.europa.eu/sites/default/files/2023-12/eures_finding_a_job_in_europe_PT.pdf
+- S894 — IEFP, I.P. — « Como Procurar Emprego » (undated, consulted 2026-12-10) — https://www.iefp.pt/en_GB/procurar-emprego
+- S895 — Acordo Ortográfico da Língua Portuguesa (1990), Base XI 3.º and Nota Explicativa 5.2.1; text as promulgated by Presidência da República (Brasil), Decreto n.º 6.583 (2008-09-29, consulted 2026-12-10) — https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2008/decreto/D6583.htm (Portuguese ratification: Diário da República, Resolução da Assembleia da República n.º 26/1991, https://diariodarepublica.pt/dr/detalhe/resolucao-assembleia-republica/26-1991-403301)

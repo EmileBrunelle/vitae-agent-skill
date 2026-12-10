@@ -13,6 +13,7 @@
 | UK / Ireland | `europe/uk-ireland-common.md` + `europe/uk.md` or `europe/ireland.md` |
 | Germany / Austria / Switzerland | `europe/dach-common.md` + the country file |
 | Spain | `europe/spain.md` |
+| Portugal (never Brazil) | `europe/portugal.md` |
 | Australia / New Zealand | `oceania/australia.md` or `oceania/new-zealand.md` (never one for the other) |
 | India | `asia/india/market.md` |
 | Japan / Korea | `asia/east-asia/japan.md` or `korea.md` |
