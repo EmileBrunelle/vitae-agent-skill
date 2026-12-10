@@ -154,7 +154,9 @@ def test_a_language_given_as_a_bare_string_is_a_name_without_level(tmp_path: Pat
 
 def test_skills_run_separates_groups_and_items_without_dangling_middots(tmp_path: Path) -> None:
     lines, _ = render(tmp_path, f'#skills({GROUPS}, form: "run")')
-    assert lines == ["Python, SQL, Rust; Git, Docker, Typst, Linux; AWS, GCP"]
+    # every group's label runs in before its items (French colon rule), groups separated by semicolons
+    assert re.fullmatch(
+        r"Langages\s: Python, SQL, Rust; Outils\s: Git, Docker, Typst, Linux; Cloud\s: AWS, GCP", " ".join(lines)), lines
 
 
 def test_skills_inline_label_uses_the_french_colon_rule(tmp_path: Path) -> None:
@@ -166,7 +168,10 @@ def test_skills_inline_label_uses_the_french_colon_rule(tmp_path: Path) -> None:
 
 def test_skills_list_is_one_item_per_line_without_markers(tmp_path: Path) -> None:
     lines, _ = render(tmp_path, f'#skills({GROUPS}, form: "list")')
-    assert lines == ["Python", "SQL", "Rust", "Git", "Docker", "Typst", "Linux", "AWS", "GCP"]
+    labels = [i for i, ln in enumerate(lines) if re.fullmatch(r"(Langages|Outils|Cloud)\s:", ln)]
+    assert [lines[i][:-1].strip() for i in labels] == ["Langages", "Outils", "Cloud"]
+    assert [ln for ln in lines if ln not in {lines[i] for i in labels}] == [
+        "Python", "SQL", "Rust", "Git", "Docker", "Typst", "Linux", "AWS", "GCP"]
 
 
 def test_skills_marked_grid_has_a_marker_per_group_in_row_order(tmp_path: Path) -> None:

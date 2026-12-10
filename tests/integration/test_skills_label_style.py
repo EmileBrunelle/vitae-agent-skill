@@ -115,3 +115,20 @@ def test_label_gap_moves_items_down(tmp_path: Path) -> None:
     a = _text(tmp_path, ', form: "inline-label"')
     b = _text(tmp_path, ', form: "inline-label", label-gap: 2em')
     assert a == b
+
+
+@pytest.mark.parametrize("form", ["run", "list"])
+def test_run_and_list_keep_every_group_label(tmp_path: Path, form: str) -> None:
+    t = _text(tmp_path, f', form: "{form}"')
+    assert "Languages" in t and "Tools" in t
+    assert "Python" in t and "Docker" in t
+    caps = _text(tmp_path, f', form: "{form}", label-style: "caps"')
+    assert "LANGUAGES" in caps and "TOOLS" in caps
+
+
+@pytest.mark.parametrize("form", ["run", "list"])
+def test_run_and_list_unlabelled_group_has_no_label(tmp_path: Path, form: str) -> None:
+    r = _build(tmp_path, f'#skills(((none, ("Solo",)), ("Tools", ("Git",))), form: "{form}")')
+    assert r.returncode == 0, r.stderr
+    t = subprocess.run(["pdftotext", str(tmp_path / "cv.pdf"), "-"], check=True, capture_output=True, text=True).stdout
+    assert "Solo" in t and "Tools" in t and "none" not in t

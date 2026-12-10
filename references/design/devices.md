@@ -24,7 +24,7 @@ A value that is lib's default (`boundary` family, `meta-style` family, `contact-
 
 ## skills-form
 
-`#skills(groups, form: "<value>")`, `groups` = (label, items). `grid` (stacked two-line groups), `run` (items only, comma/semicolon-separated), `table` (ruled linear rows, small bold label), `inline-label` (`Label: items`), `list` (one item per line), `marked-grid` (marked linear rows with the list marker).
+`#skills(groups, form: "<value>")`, `groups` = (label, items). `grid` (stacked two-line groups), `run` (one flowing paragraph: each group's `Label:` run in before its comma-separated items, groups separated by semicolons), `table` (ruled linear rows, small bold label), `inline-label` (`Label: items`), `list` (one item per line, each labelled group's `Label:` on a line above its items), `marked-grid` (marked linear rows with the list marker).
 `label-style:` `"bold"` (default) | `"caps"` (regular weight, upper-case, tracked, small) | `"accent"` (bold in `accent:`, else the accent role's accent; error when neither exists) | `"muted"` (regular weight, grey), on every form with a label; unknown values panic.
 `label-gap:` (default `0.18em`) the `grid` form's label-to-items gap; other forms ignore it.
 
@@ -116,7 +116,7 @@ The keyword line under the name, `specline(items, st: specline-st)`: `none` (omi
 
 ## skills-label
 
-`label-style:` of `skills` (`accent` also passes `accent: accent`), carried by the skills-form line: `bold`, `caps`, `accent`, `muted`. Drawn for the `grid`, `inline-label`, `table` and `marked-grid` forms.
+`label-style:` of `skills` (`accent` also passes `accent: accent`), carried by the skills-form line: `bold`, `caps`, `accent`, `muted`. Drawn for every form that shows a label: `grid`, `run`, `inline-label`, `table`, `list` and `marked-grid` (every form shows each group's label; only an unlabelled group, label `none`, has none).
 
 ## skills-gap
 

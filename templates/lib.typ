@@ -1510,13 +1510,18 @@
     }
   } else if form == "run" {
     // comma within a group, semicolon between groups: never leaves dangling trailing middots at wrapped line ends
-    par(groups.map(g => _join-items(g.at(1), [, ])).join([; ]))
+    // each group's label runs in before its items (a labelled group is never reduced to bare items)
+    par(groups.map(g => [#if g.at(0) != none [#_skills-label(label-style, [#g.at(0)#label-colon], accent: accent) ]#_join-items(g.at(1), [, ])]).join([; ]))
   } else if form == "inline-label" {
     for g in groups {
       par[#if g.at(0) != none [#_skills-label(label-style, [#g.at(0)#label-colon], accent: accent) ]#_join-items(g.at(1), [, ])]
     }
   } else if form == "list" {
-    for g in groups { for i in g.at(1) { par(i) } }
+    // one item per line; a labelled group gets its label on a line of its own above its items
+    for g in groups {
+      if g.at(0) != none { par[#_skills-label(label-style, [#g.at(0)#label-colon], accent: accent)] }
+      for i in g.at(1) { par(i) }
+    }
   } else if form == "table" {
     // ruled linear rows (small bold label + comma-separated items, hairline between rows): strictly single-flow
     // so unequal label widths never split columns in pdftotext and `languages(form: "in-skills")` keeps punctuation.
