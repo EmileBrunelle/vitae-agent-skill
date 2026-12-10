@@ -7,8 +7,12 @@ read the one registration and nothing is kept in a second table. Pure stdlib.
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable
+import sys
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from typing import TypeVar, overload
+
+_N = TypeVar("_N")
 
 
 @dataclass(frozen=True)
@@ -71,6 +75,21 @@ def _validator(action: argparse.Action) -> Callable[[str], bool]:
 
 class Parser(argparse.ArgumentParser):
     """An ArgumentParser that can list its own arguments."""
+
+    @overload
+    def parse_intermixed_args(self, args: Iterable[str] | None = None, namespace: None = None) -> argparse.Namespace: ...
+    @overload
+    def parse_intermixed_args(self, args: Iterable[str] | None, namespace: _N) -> _N: ...
+    @overload
+    def parse_intermixed_args(self, *, namespace: _N) -> _N: ...
+    def parse_intermixed_args(self, args: Iterable[str] | None = None, namespace: object = None) -> object:
+        """argparse's, except that on Python 3.11 a command line holding "--" goes through `parse_args`: 3.11's
+        intermixed parsing reads the options after "--" as options (`harvest_icons.py -- -h` printed the help instead of
+        taking "-h" as the folder; fixed in 3.12). The one thing lost there is options interleaved between positionals."""
+        argv = sys.argv[1:] if args is None else list(args)
+        if sys.version_info < (3, 12) and "--" in argv:
+            return self.parse_args(argv, namespace)
+        return super().parse_intermixed_args(argv, namespace)
 
     def specs(self) -> tuple[ArgSpec, ...]:
         """Every argument but -h/--help (argparse's own), in registration order."""

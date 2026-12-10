@@ -143,8 +143,8 @@ def _mask(text: str) -> str:
     text = FONT_FAMILIES.sub(r"\1{N} families)", text)
     text = TYPST_BACKEND.sub(r"\1", DEPENDENCY_VERSION.sub(r"\1 {VERSION}", text))
     # argparse wraps the `usage:` line at different places on 3.11 and 3.15 (same words, same order): runs of whitespace
-    # compare as one space.
-    return re.sub(r"\s+", " ", text)
+    # compare as one space (a wrap inside a JSON string is the two characters `\n`).
+    return re.sub(r"(?:\s|\\n)+", " ", text)
 
 
 def _deps(out: dict[str, object]) -> dict[str, object]:
