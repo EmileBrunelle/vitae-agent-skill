@@ -4,8 +4,17 @@
 [dependency-groups]
 pdf = ["pikepdf>=10.8.0"]
 # Test-only: the property tests (tests/unit/test_*_complexity.py) compare the rewritten scanners with the code they replaced, on
-# generated inputs and worst cases. CI installs the same pin on its `pip install` lines; `pip install --group test` (pip 25.1+) for dev venvs.
+# generated inputs and worst cases. The `ci` group below carries the same pin; `pip install --group test` (pip 25.1+) for dev venvs.
 test = ["hypothesis==6.170.34"]
+# CI toolchain, the single place its versions are pinned. .github/workflows/ci.yml installs requirements-ci.txt (hashes), generated from this group:
+# see the first lines of that file for the command. Bump a pin here, regenerate, commit both. pikepdf only on Python >= 3.12 (the 3.11 leg has none on purpose;
+# the pure-python job removes it again).
+ci = [
+    "Pillow", "pypdf", "pypdfium2", "pyyaml==6.0.4", "typst==0.15.2",
+    "mypy==2.4.1", "ruff==0.17.6", "pyrefly==1.5.3", "typing_extensions",
+    "pytest==9.2.0", "pytest-xdist==3.8.0", "hypothesis==6.170.34",
+    "pikepdf>=10.8.0; python_version >= '3.12'",
+]
 
 [tool.ruff]
 target-version = "py311"
