@@ -97,6 +97,10 @@ CONSERVATIVE_DROP: dict[str, frozenset[str]] = {
 CONSERVATIVE_HEADING_DROP: frozenset[FontClass] = frozenset({"condensed-display"})
 # Never a heading class: mono is the register of mono-technical / hard-edge, and reads as costume elsewhere.
 HEADING_NEVER: frozenset[FontClass] = frozenset({"mono"})
+# A boundary that, with a family's own display class, IS that family's signature: drawn together they read as that
+# gallery family whatever the base (measured: bar + Caladea headings drew editorial-serif 3/3 on a keyline-corporate base,
+# conv10 p1, and on a clause-index base, conv11 p4). When the boundary is drawn, that family's display class is shut.
+SIGNATURE_BOUNDARY: dict[str, str] = {"bar": "editorial-serif"}
 # A class is a candidate (body or heading) only with this many installed faces in its pool: a one-face class would take a
 # whole class share for that single face.
 MIN_CLASS_FACES = 2
@@ -171,10 +175,11 @@ class _Digest:
         return left
 
 
-def _faces(d: _Digest, family: str | None, have: set[str] | None) -> dict[str, str]:
+def _faces(d: _Digest, family: str | None, have: set[str] | None, boundary: str | None = None) -> dict[str, str]:
     """body-face, then heading-class and heading-face: each a class first, then a face of it among the installed ones.
     The body is drawn BEFORE the heading, whose class must differ from the body's and from the family's own display
-    class (builders keep the family's heading class otherwise)."""
+    class (builders keep the family's heading class otherwise), and from the display class of the family whose
+    signature the drawn `boundary` completes (SIGNATURE_BOUNDARY)."""
     picks: dict[str, str] = {}
     own_body = body_class_of(family)
     body_classes = [c for c in BODY_CLASSES if c != own_body and len(class_faces(BODY_FACES, c, have)) >= MIN_CLASS_FACES]
@@ -185,6 +190,8 @@ def _faces(d: _Digest, family: str | None, have: set[str] | None) -> dict[str, s
         picks["body-face"] = d.take("body-face", class_faces(BODY_FACES, drawn_body, have))
     shut = {c for c in (body, display_class(family) if family is not None else None) if c is not None}
     shut |= HEADING_NEVER | (CONSERVATIVE_HEADING_DROP if d.conservative else frozenset())
+    if boundary in SIGNATURE_BOUNDARY:
+        shut.add(display_class(SIGNATURE_BOUNDARY[boundary]))
     head_classes = [c for c in FONT_CLASSES if c not in shut and len(class_faces(DISPLAY_FACES, c, have)) >= MIN_CLASS_FACES]
     if head_classes:
         head = d.take("heading-class", head_classes)
@@ -223,7 +230,7 @@ def draw(seed: str, salt: str = "", family: str | None = None, conservative: boo
     picks["meta-style"] = take("meta-style", options("meta-style"))
     picks["languages-form"] = take("languages-form", options("languages-form"))
     picks["skills-form"] = take("skills-form", options("skills-form"))
-    picks |= _faces(d, family, have) | _style(d)
+    picks |= _faces(d, family, have, picks.get("boundary")) | _style(d)
     picks["contact-style"] = take("contact-style", options("contact-style"))
     if family in TWO_ROW_FAMILIES:
         picks["contact-layout"] = take("contact-layout", options("contact-layout"))

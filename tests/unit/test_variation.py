@@ -30,6 +30,7 @@ from vitae.variation import (
     MARGIN_DROP,
     NO_HEADING_AXES,
     OPTIONS,
+    SIGNATURE_BOUNDARY,
     SILENT,
     TWO_ROW_FAMILIES,
     banner,
@@ -183,6 +184,21 @@ def test_the_heading_class_is_never_the_family_display_class_nor_the_body_class(
             assert head != own_head and head != body, (family, n, head, body)
             assert FACE_CLASS[p["heading-face"]] == head
             assert body != own_body and body in BODY_CLASSES, (family, n, body)
+
+
+def test_a_signature_boundary_never_comes_with_that_familys_heading_class() -> None:
+    """conv10 p1 / conv11 p4: bar + a text-serif (Caladea) heading drew editorial-serif 3/3 on two other bases."""
+    seen_bar = 0
+    for family in (None, *FAMILIES):
+        for n in NAMES[:150]:
+            p = draw(n, family=family, have=FULL)
+            sig = SIGNATURE_BOUNDARY.get(p.get("boundary", ""))
+            if sig is not None:
+                seen_bar += 1
+                assert p.get("heading-class") != display_class(sig), (family, n, p)
+    assert seen_bar > 50   # the rule was exercised, not vacuous
+    # the heading class is still drawn from the other classes: text-serif stays reachable without a bar
+    assert any(draw(n, have=FULL).get("heading-class") == "text-serif" for n in NAMES)
 
 
 def test_faces_are_installed_faces_of_the_drawn_class_only() -> None:
