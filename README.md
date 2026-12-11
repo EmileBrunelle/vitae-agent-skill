@@ -16,6 +16,13 @@
 
 An agent skill for building résumés and CVs in [Typst](https://typst.app) that pass **both** filters: automated screening (ATS — Applicant Tracking Systems — and AI screeners) and the human 30-second scan.
 
+```
+/plugin marketplace add EmileBrunelle/vitae-agent-skill
+/plugin install vitae@vitae-agent-skill
+```
+
+Other agents (Codex, Cursor, opencode, Copilot CLI, Antigravity): see [Install](#install).
+
 **Status: beta (0.18.2)** — the method is battle-tested, but the skill's file layout and script interfaces may still change before 1.0.
 
 Battle-tested method distilled from a real end-to-end résumé project that went through six simulated adversarial hiring reviews (recruiter, hiring manager, ATS expert, bank, startup, consulting firm) and a native-speaker language review — then hardened by adversarial reviews of the skill itself (execution, open-source, recruiting-expert) and cross-field integration simulations (a French nurse's CV, a UK analyst's CV) run by agents using only these files.
@@ -23,6 +30,25 @@ Battle-tested method distilled from a real end-to-end résumé project that went
 **Built like software, not like a template.** Your facts file is the single source of truth; every build runs a test gate (page count, fill, split sections, contrast, invented facts) and an adversarial review before anything is delivered. Same discipline as shipping code — applied to a résumé.
 
 ![Example render](docs/assets/example-1page.webp)
+
+## What you can ask
+
+- "Turn my old CV into a one-page résumé for a software developer role."
+- "Tailor my résumé to this job posting" (paste the posting; nothing is invented, only your facts are reordered and worded to match).
+- "Translate my résumé from English to French (or French to English) with the conventions of the target market."
+- "Build my academic CV: publications, funding, teaching, supervision, service."
+- "Evaluate my CV against this posting and tell me what is missing."
+- "Give me both a one-page and a two-page version."
+
+## ATS proof
+
+51 PDFs built with vitae (résumés, an academic CV, test fixtures) were run through seven PDF text extractors, plus Tesseract OCR; four more extractors ran on an earlier 45-PDF probe.
+- Extractors that read in content order (`pdftotext`, Tika, PDFBox and MuPDF defaults) lost no contact and showed no material glued tokens.
+- Y-sort and raw-text modes failed: MuPDF `sort=True` lost an email in 5 and glued the URL to the name in 10 of 51 PDFs; PdfPig `page.Text` glued 873 tokens.
+- Several engines reverse Arabic (right-to-left) text; Tesseract OCR missed 15 of 52 emails at 300 dpi.
+- Caveat: every PDF comes from Typst; Word, LibreOffice and LaTeX output was not measured.
+
+Method, per-engine results and advice for ATS developers: [docs/extractors.md](docs/extractors.md).
 
 ## What it does
 

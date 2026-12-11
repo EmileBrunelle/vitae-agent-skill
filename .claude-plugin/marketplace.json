@@ -6,7 +6,7 @@
     {
       "name": "vitae",
       "source": "./skills/vitae",
-      "description": "Build ATS- and human-optimized résumés and CVs in Typst: exact page control, measured fill, regional and multilingual conventions, adversarial review.",
+      "description": "Build ATS- and human-optimized resumes and CVs (curriculum vitae) in Typst: exact page control, measured fill, regional and multilingual conventions, adversarial review.",
       "skills": ["."]
     }
   ]

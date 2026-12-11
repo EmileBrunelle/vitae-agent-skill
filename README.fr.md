@@ -16,6 +16,13 @@
 
 Un skill d'agent (« agent skill ») pour construire des CV en [Typst](https://typst.app) qui passent les **deux** filtres : le tri automatisé (ATS — Applicant Tracking Systems, systèmes de suivi des candidatures — et les cribleurs IA) et le survol humain de 30 secondes.
 
+```
+/plugin marketplace add EmileBrunelle/vitae-agent-skill
+/plugin install vitae@vitae-agent-skill
+```
+
+Autres agents (Codex, Cursor, opencode, Copilot CLI, Antigravity) : voir [Installation](#installation).
+
 **Statut : bêta (0.18.2)** — la méthode est éprouvée sur le terrain, mais l'organisation des fichiers du skill et les interfaces des scripts peuvent encore changer avant la version 1.0.
 
 Méthode éprouvée, distillée d'un vrai projet de CV de bout en bout ayant traversé six revues d'embauche adversariales simulées (recruteur, gestionnaire d'embauche, expert ATS, banque, start-up, firme de conseil) et une révision linguistique par une personne de langue maternelle — puis durcie par des revues adversariales du skill lui-même (exécution, open source, expert en recrutement) et des simulations d'intégration multi-domaines (un CV d'infirmière française, un CV d'analyste britannique) menées par des agents n'utilisant que ces fichiers.
@@ -23,6 +30,25 @@ Méthode éprouvée, distillée d'un vrai projet de CV de bout en bout ayant tra
 **Conçu comme un logiciel, pas comme un gabarit.** Le fichier de faits est la seule source de vérité; chaque version passe une batterie de tests (pages, remplissage, sections coupées, contraste, faits inventés) et une revue adversariale avant d'être livrée. La rigueur d'une mise en production, appliquée à un CV.
 
 ![Exemple de rendu](docs/assets/example-1page-fr.webp)
+
+## Ce que vous pouvez demander
+
+- « Transforme mon vieux CV en CV d'une page pour un poste de développeur logiciel. »
+- « Adapte mon CV à cette offre d'emploi » (collez l'offre; rien n'est inventé, seuls vos faits sont réordonnés et reformulés pour y répondre).
+- « Traduis mon CV de l'anglais au français (ou du français à l'anglais) avec les conventions du marché visé. »
+- « Construis mon CV académique : publications, financement, enseignement, supervision, service. »
+- « Évalue mon CV par rapport à cette offre et dis-moi ce qui manque. »
+- « Donne-moi une version d'une page et une version de deux pages. »
+
+## Preuve ATS
+
+51 PDF produits avec vitae (CV, un CV académique, fichiers de test) ont été passés dans sept extracteurs de texte PDF, plus l'OCR Tesseract; quatre autres extracteurs ont été essayés sur un sondage antérieur de 45 PDF.
+- Les extracteurs qui lisent dans l'ordre du contenu (`pdftotext`, Tika, PDFBox et MuPDF par défaut) n'ont perdu aucune coordonnée et n'ont montré aucun collage de mots significatif.
+- Les modes à tri vertical ou à texte brut ont échoué : MuPDF `sort=True` a perdu un courriel dans 5 PDF et collé l'URL au nom dans 10 des 51; PdfPig `page.Text` a collé 873 mots.
+- Plusieurs moteurs inversent le texte arabe (de droite à gauche); l'OCR Tesseract a manqué 15 courriels sur 52 à 300 ppp.
+- Limite : tous les PDF viennent de Typst; la sortie de Word, LibreOffice et LaTeX n'a pas été mesurée.
+
+Méthode, résultats par moteur et conseils aux développeurs d'ATS : [docs/extractors.md](docs/extractors.md).
 
 ## Ce qu'il fait
 
