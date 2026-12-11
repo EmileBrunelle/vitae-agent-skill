@@ -13,6 +13,7 @@ from vitae.verify.academic.checks import analyze
 from vitae.verify.academic.parse import extract_layout_text
 from vitae.verify.academic.spec import build_sections_spec, check_headings_table, declared_statuses, printed_headings
 from vitae.verify.pdf import compile_or_messages, count_pages, render_pngs, run_memo
+from vitae.verify.softhyphen import check_soft_hyphens
 from vitae.verify.text import check_hidden_text
 
 
@@ -56,6 +57,12 @@ def _run_gate(typ: str, toml_path: str) -> tuple[bool, list[tuple[bool | None, s
         extra, declared = printed_headings(data)
         results, total_pages = analyze(text, sections, surname, extra, statuses, declared)
         results = check_headings_table(data) + results
+        try:
+            with open(typ, encoding="utf-8-sig", errors="replace") as fh:
+                src = fh.read()
+        except OSError:
+            src = ""
+        results += [("soft-hyphens", lvl == Level.OK, msg) for lvl, msg in check_soft_hyphens(text, src)]
 
         # ---- reported-only metrics (never failed): page count, last-page
         # fill, and a rough prose/list share. academic-mode.md "Correctness properties" and "What does not apply here".

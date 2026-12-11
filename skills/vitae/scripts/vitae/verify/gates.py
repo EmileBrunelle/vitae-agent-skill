@@ -178,9 +178,10 @@ def _reading_order(ctx: VerifyContext) -> list[Finding]:
 
 def _soft_hyphens(ctx: VerifyContext) -> list[Finding]:
     """U+00AD in the extraction as a non-dehyphenating parser reads it (poppler `-layout`; the run's own extraction on
-    the other backends). A FAIL is a WARN on the pypdf fallback, like the other extraction gates."""
+    the other backends; pdfium marks a line-end soft hyphen U+FFFE, pypdf keeps U+00AD). A FAIL is a WARN on the pypdf
+    fallback, like the other extraction gates."""
     text = layout_text(ctx.pdf) if ctx.backend == "poppler" else ctx.txt
-    return [_bad(ctx, msg) if lvl == Level.FAIL else (lvl, msg) for lvl, msg in check_soft_hyphens(text)]
+    return [_bad(ctx, msg) if lvl == Level.FAIL else (lvl, msg) for lvl, msg in check_soft_hyphens(text, ctx.src)]
 
 
 def _native_headings(ctx: VerifyContext) -> list[Finding]:

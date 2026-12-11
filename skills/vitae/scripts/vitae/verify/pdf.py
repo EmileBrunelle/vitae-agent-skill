@@ -87,7 +87,8 @@ def pdfinfo_output(pdf: str) -> str:
         memo.pdfinfo[key] = out
     return out
 
-def poppler_text(pdf: str, mode: str) -> str:
+
+def poppler_text(pdf: str, mode: Literal["-raw", "-layout"]) -> str:
     """The stdout of `pdftotext <mode> pdf -` (mode: "-raw" or "-layout"), run once per PDF state and mode inside `run_memo`."""
     memo, key = _memo.get(), file_key(pdf)
     if memo is not None and key is not None and (key, mode) in memo.texts:

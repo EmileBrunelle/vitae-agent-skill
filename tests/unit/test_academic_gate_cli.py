@@ -12,6 +12,7 @@ from vitae.core.level import Level
 
 TOML = '[meta]\nname = "Ada Marie Doe"\n'
 
+SOFT_OK = "soft hyphens: none in the PDF text layer"
 GateResult = tuple[bool, list[tuple[bool | None, str]], list[str]]
 
 
@@ -125,7 +126,7 @@ def test_gate_headings_table_results_come_before_the_checks_and_fail_flags_are_i
     cfg.results = [("A", True, "count ok"), ("C", False, "orphan")]
     ok, msgs, _ = gate._run_gate("cv.typ", toml)
     assert ok is False
-    assert msgs == [(True, "heading table bad"), (False, "count ok"), (True, "orphan")]
+    assert msgs == [(True, "heading table bad"), (False, "count ok"), (True, "orphan"), (False, SOFT_OK)]
 
 
 def test_gate_passes_when_every_check_holds_and_hidden_text_only_warns(stages):
@@ -133,7 +134,7 @@ def test_gate_passes_when_every_check_holds_and_hidden_text_only_warns(stages):
     cfg.results = [("A", True, "count ok")]
     cfg.hidden = [(None, "warn text")]
     ok, msgs, _ = gate._run_gate("cv.typ", toml)
-    assert ok is True and msgs == [(False, "count ok"), (None, "warn text")]
+    assert ok is True and msgs == [(False, "count ok"), (False, SOFT_OK), (None, "warn text")]
 
 
 def test_gate_fails_on_a_hidden_text_failure_alone(stages):
@@ -385,3 +386,21 @@ def test_run_wraps_main_in_the_timeout_guard_and_the_profiler(monkeypatch):
     monkeypatch.setattr(cli.proc, "guarded", lambda fn: fn())
     cli.run()
     assert seen == [(cli.main, True)]
+
+
+# ---------------------------------------------------------------- gate: soft hyphens in the layout text
+def test_gate_fails_on_soft_hyphens_in_the_layout_text_and_names_the_source_cause(stages, tmp_path, monkeypatch):
+    toml, _, _ = stages
+    typ = tmp_path / "a.typ"
+    typ.write_text("conversa-?tions\n", encoding="utf-8")
+    monkeypatch.setattr(gate, "extract_layout_text", lambda o: "conversa\u00ad\ntions")
+    ok, msgs, _ = gate._run_gate(str(typ), toml)
+    assert ok is False
+    (flag, msg), = [m for m in msgs if m[1].startswith("soft hyphens:")]
+    assert flag is True and "the source writes soft hyphens itself" in msg
+
+
+def test_gate_reports_ok_when_the_layout_text_has_no_soft_hyphen(stages):
+    toml, _, _ = stages
+    ok, msgs, _ = gate._run_gate("cv.typ", toml)
+    assert ok is True and (False, SOFT_OK) in msgs
