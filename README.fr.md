@@ -22,7 +22,7 @@ Méthode éprouvée, distillée d'un vrai projet de CV de bout en bout ayant tra
 
 **Conçu comme un logiciel, pas comme un gabarit.** Le fichier de faits est la seule source de vérité; chaque version passe une batterie de tests (pages, remplissage, sections coupées, contraste, faits inventés) et une revue adversariale avant d'être livrée. La rigueur d'une mise en production, appliquée à un CV.
 
-![Exemple de rendu](docs/assets/example-1page.webp)
+![Exemple de rendu](docs/assets/example-1page-fr.webp)
 
 ## Ce qu'il fait
 
