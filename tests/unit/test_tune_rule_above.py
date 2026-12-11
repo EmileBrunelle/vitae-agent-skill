@@ -110,3 +110,21 @@ def test_with_rule_above_unit() -> None:
     assert T.with_rule_above(DEVICE) is None
     assert T.with_rule_above('#set-boundary("rule-above")\n') is None
     assert T.with_rule_above('#set-boundary( "rule-inline" )\n') == '#set-boundary( "rule-above" )\n'
+
+
+@pytest.mark.parametrize("boundary", ["bar", "none", "band"])
+def test_an_overriding_set_boundary_blocks_the_rule_inline_rewrite(boundary: str) -> None:
+    text = f'#set-boundary("{boundary}")\n' + OWN_RULE
+    assert T.with_rule_above(text) is None
+    assert T.with_rule_above(OWN_RULE) is not None
+
+
+def test_the_phase_is_not_applied_when_set_boundary_overrides_the_rule(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    log: list[tuple[str, float]] = []
+    install(monkeypatch, base=60.0, log=log)
+    text = '#set-boundary("bar")\n' + OWN_RULE
+    p = tmp_path / "cv.typ"
+    p.write_text(text, encoding="utf-8")
+    _, report = T.tune(str(p), T.FillTarget(1, 94, 96))
+    assert all(k == "inline" for k, _ in log)
+    assert "rule above" not in str(report)

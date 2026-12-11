@@ -162,12 +162,13 @@ _BANNER_BOUNDARY_INLINE = re.compile(r"^(\s*//\s*VARIATION:.*?\bboundary=)rule-i
 def with_rule_above(text: str) -> str | None:
     """`text` with its section rule moved from the title's line to above the title, None when it cannot be (no inline rule
     to move, or a family device of its own, which this never changes). A drawn `#set-boundary("rule-inline")` becomes
-    "rule-above" (and the VARIATION banner with it, so the variation gate still agrees); a file without a `device:` that
-    passes `rule: "inline"` to its section call gets `rule: "above"`."""
+    "rule-above" (and the VARIATION banner with it, so the variation gate still agrees); a file without a `device:` and
+    without any `#set-boundary(...)` call (which would override `rule:`, so the move would change nothing) that passes
+    `rule: "inline"` to its section call gets `rule: "above"`."""
     if _SET_BOUNDARY_INLINE.search(text):
         out = _SET_BOUNDARY_INLINE.sub(r"\g<1>rule-above\g<2>", text)
         return _BANNER_BOUNDARY_INLINE.sub(r"\g<1>rule-above", out)
-    if "device:" not in text and _RULE_INLINE_ARG.search(text):
+    if "device:" not in text and "#set-boundary(" not in text and _RULE_INLINE_ARG.search(text):
         return _RULE_INLINE_ARG.sub(r"\g<1>above\g<2>", text)
     return None
 

@@ -139,8 +139,8 @@
 // passed to `section` (a family wrapper's default is `auto`) stays a per-section override.
 // "rule-inline" (the rule on the title's own line) is the normal rule; "rule-above" is the fill lever; "rule-below" (under
 // the title, which separates it from its own section) is kept only for an explicit user request: it is ACCEPTED, but
-// verify WARNs unless the call says `requested: true` (`set-boundary("rule-below", requested: true)` or
-// `section(.., boundary: "rule-below", requested: true)`).
+// verify WARNs unless the call says `requested: true` (`set-boundary("rule-below", requested: true)`; the family wrappers
+// do not forward a `requested:` of their own to `section`).
 #let section-boundaries = ("family", "rule-inline", "rule-above", "rule-below", "bar", "band", "tick", "none")
 #let boundary-state = state("boundary", "family")
 #let boundary-requested-state = state("boundary-requested", false)
@@ -624,7 +624,7 @@
   // the verification mark (see `sec-marked`): emitted here unless `wd-section` already did
   context if not sec-marked.get() { sec-mark(t, summary: summary) }
   context {
-    let requested = requested or (boundary == auto and boundary-requested-state.get())
+    let requested = requested or (boundary in (auto, "rule-below") and boundary-requested-state.get())
     let boundary = if boundary == auto { boundary-state.get() } else { boundary }
     // stroke / title-st auto: the lib default, or the colour the accent role gives the rule / heading (`set-accent-role`);
     // the device and the bar / band / tick take the role's rule colour once `set-accent-role` was called
