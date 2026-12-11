@@ -32,7 +32,7 @@
 #let dark = pal.dark
 
 #let ic-col = muted        // the family decides this colour (core.md)
-#let mk = marks(ic-col)    // email · LinkedIn · GitHub · site, in every family
+#let mk = marks(ic-col)    // email · LinkedIn · GitHub · site; any listed mark may replace the site's (core.md)
 
 // Paper: "us-letter" (Canada/USA) or "a4" (most of the rest) — see regional.md
 #set page(paper: "us-letter", margin: (x: 1.5cm, top: 1.2cm, bottom: 1.2cm))

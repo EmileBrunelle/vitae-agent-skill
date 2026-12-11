@@ -4,6 +4,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 
 ## Unreleased
 
+### Added
+
+- Icons: 28 more platform brand marks for contact lines (design: Behance, Dribbble, ArtStation, Instagram; music: Bandcamp, Spotify, Apple Music, SoundCloud; photography, research, writing, code, journalism and streaming platforms), from Bootstrap Icons (MIT) and Simple Icons (CC0), each pinned by SHA-256; an empty harvest falls back to the globe.
+- README: install through openskills (`npx openskills install`, then `npx openskills sync`).
+
 ### Security
 
 - Icons: Iconify icon content (body and viewBox) is pinned by SHA-256; a mismatch marks the icon omitted, and `harvest_icons.py --print-pins` regenerates the table.

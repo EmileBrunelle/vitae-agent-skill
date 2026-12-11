@@ -9,8 +9,8 @@ Run this at CV-BUILD time, in the folder that holds the `.typ` and its
     python3 scripts/harvest_icons.py --print-pins  # regenerate the PINNED table (SHA-256 pins); writes nothing
 
 Why fetch instead of vendoring: the path data is third-party artwork (Bootstrap
-Icons, Tabler, Phosphor — MIT; Simple Icons — CC0). This
-repo ships none of it; it ships the address. `lib.typ` does `#import "icons.typ": *`, so the generated file must
+Icons, Tabler, Phosphor — MIT; Simple Icons — CC0). This repo ships none of it;
+it ships the address. `lib.typ` does `#import "icons.typ": *`, so the generated file must
 sit beside the `lib.typ` that imports it — Typst resolves an import relative to
 the importing file, symlinks included. Never point this at `templates/`: the
 `icons.typ` committed there is the EMPTY fallback that makes that import
