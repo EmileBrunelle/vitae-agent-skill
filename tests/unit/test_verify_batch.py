@@ -56,15 +56,15 @@ def test_exit_status_is_the_highest_and_every_file_runs(capsys: pytest.CaptureFi
     assert vb.run_files(["a", "b"], runner({"a": 0, "b": 0})) == 0
     assert vb.run_files([], runner({})) == 0
     text = capsys.readouterr().out
-    assert vb.split_sections(text, ["a", "b", "c"])["c"] == "OK  c"
+    assert vb.split_sections(text, ["a", "b", "c"])["c"] == "OK  c\n" + vb.verdict("c", 0)
 
 
 def test_a_crash_is_reported_in_its_own_section_and_the_next_file_still_runs(capsys: pytest.CaptureFixture[str]) -> None:
     rc = vb.run_files(["a", "b", "c"], runner({"a": 0, "b": ValueError("boom"), "c": 0}))
     sections = vb.split_sections(capsys.readouterr().out, ["a", "b", "c"])
     assert rc == 1
-    assert sections["a"] == "OK  a" and sections["c"] == "OK  c"
-    assert sections["b"] == "FAIL  batch: ValueError: boom"
+    assert sections["a"] == "OK  a\n" + vb.verdict("a", 0) and sections["c"] == "OK  c\n" + vb.verdict("c", 0)
+    assert sections["b"] == "FAIL  batch: ValueError: boom\n" + vb.verdict("b", 1)
 
 
 def test_a_crash_in_the_last_file_still_fails_the_run(capsys: pytest.CaptureFixture[str]) -> None:
@@ -74,7 +74,22 @@ def test_a_crash_in_the_last_file_still_fails_the_run(capsys: pytest.CaptureFixt
 
 def test_a_system_exit_is_the_files_status_not_the_runs(capsys: pytest.CaptureFixture[str]) -> None:
     assert vb.run_files(["a", "b"], runner({"a": SystemExit(2), "b": 0})) == 2
-    assert vb.split_sections(capsys.readouterr().out, ["b"])["b"] == "OK  b"
+    s = vb.split_sections(capsys.readouterr().out, ["a", "b"])
+    assert s["b"] == "OK  b\n" + vb.verdict("b", 0)
+    assert "FAIL  batch: exit 2" in s["a"]
     assert vb.run_files(["a"], runner({"a": SystemExit("refused")})) == 1
     assert "FAIL  batch: refused" in capsys.readouterr().out
+
+
+def test_system_exit_none_is_success_like_the_interpreter(capsys: pytest.CaptureFixture[str]) -> None:
+    assert vb.run_files(["a"], runner({"a": SystemExit(None)})) == 0
+    out = vb.split_sections(capsys.readouterr().out, ["a"])["a"]
+    assert "FAIL" not in out.replace("CASE FAIL", "") and out.endswith(vb.verdict("a", 0))
+
+
+def test_every_section_ends_with_its_verdict_line(capsys: pytest.CaptureFixture[str]) -> None:
+    vb.run_files(["a", "b"], runner({"a": 0, "b": 1}))
+    s = vb.split_sections(capsys.readouterr().out, ["a", "b"])
+    assert s["a"].endswith(vb.verdict("a", 0)) and s["b"].endswith(vb.verdict("b", 1))
+    assert vb.verdict("b", 1).startswith(vb.VERDICT_FAIL)
 

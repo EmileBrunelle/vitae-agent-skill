@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from verify_batch import split_sections
+from verify_batch import VERDICT_FAIL, VERDICT_OK, banner, split_sections
 from vitae.design.tables import FAMILIES as FAMILY_TABLE
 from vitae.variation import BOUNDARIES, FAMILIES, INDEX_MARGIN_FAMILIES, MARGIN_DROP, MARGINS, NO_HEADING_AXES, draw
 from vitae.variation_snippets import lib_code
@@ -138,8 +138,17 @@ def test_drawn_lines_after_the_lib_import_pass_the_mechanical_gates(scratch: Pat
             src.write_text(text, encoding="utf-8")
             cases[str(src.relative_to(scratch))] = (f"{axis}={value}", line)
     lo, hi = FAMILY_TABLE[family]["page"]["fill"].split("-")
-    v = subprocess.run([sys.executable, "-I", str(BATCH), "scripts", "1", lo, hi, *cases], cwd=scratch,
-                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False, timeout=1800)
+    try:
+        v = subprocess.run([sys.executable, "-I", str(BATCH), "scripts", "1", lo, hi, *cases], cwd=scratch,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False, timeout=1800)
+    except subprocess.TimeoutExpired as e:
+        partial = e.stdout.decode("utf-8", "replace") if isinstance(e.stdout, bytes) else e.stdout or ""
+        last = [ln for ln in partial.splitlines() if ln.startswith(banner(""))]
+        pytest.fail(f"{family}: batch timed out after {e.timeout}s; last case started: {last[-1] if last else 'none'}")
+    if v.returncode not in (0, 1):
+        last = [ln for ln in v.stdout.splitlines() if ln.startswith(banner(""))]
+        pytest.fail(f"{family}: batch died with status {v.returncode} (negative = signal); last case started: "
+                    f"{last[-1] if last else 'none'}\n--- tail ---\n{v.stdout[-2000:]}")
     sections = split_sections(v.stdout, list(cases))
     problems: list[str] = []
     for rel, (case, line) in cases.items():
@@ -147,9 +156,13 @@ def test_drawn_lines_after_the_lib_import_pass_the_mechanical_gates(scratch: Pat
         if rel not in sections:
             problems.append(f"{label}: no section in the batch output")
             continue
+        body = sections[rel].splitlines()
+        if not body or body[-1] not in (VERDICT_OK + rel, VERDICT_FAIL + rel):
+            problems.append(f"{label}: section cut short (no verdict line)")
+            continue
         # page count, fill and canyon depend on the content length and are tuned after the pick (step 5); what a pick must
         # never cause is a broken separation / proximity / overlap / extraction
-        fails = [ln for ln in sections[rel].splitlines() if ln.startswith("FAIL") and not ln.startswith(RESIZED)]
+        fails = [ln for ln in body if ln.startswith("FAIL") and not ln.startswith(RESIZED)]
         if (family, case) in KNOWN:
             if not fails:
                 problems.append(f"{label}: listed in KNOWN but passes")

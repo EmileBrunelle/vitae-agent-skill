@@ -11,10 +11,17 @@ import sys
 from collections.abc import Callable, Iterable
 
 BANNER = "=== BATCH "
+VERDICT_OK = "CASE OK "
+VERDICT_FAIL = "CASE FAIL "
 
 
 def banner(name: str) -> str:
     return BANNER + name
+
+
+def verdict(name: str, rc: int) -> str:
+    """The closing line of a file's section; a section that does not end with it was cut short (the process died)."""
+    return f"{VERDICT_OK if rc == 0 else VERDICT_FAIL}{name}"
 
 
 def split_sections(out: str, names: Iterable[str]) -> dict[str, str]:
@@ -43,13 +50,13 @@ def run_files(files: Iterable[str], check: Callable[[str], int]) -> int:
         try:
             r = check(f)
         except SystemExit as e:
-            r = e.code if isinstance(e.code, int) else 1
-            if not isinstance(e.code, int) and e.code is not None:
-                print(f"FAIL  batch: {e.code}")
+            r = 0 if e.code is None else e.code if isinstance(e.code, int) else 1     # the interpreter's exit status
+            if r != 0:
+                print(f"FAIL  batch: {e.code if isinstance(e.code, str) else f'exit {e.code}'}")
         except Exception as e:  # noqa: BLE001 - the point is to keep going and name the file's crash
             print(f"FAIL  batch: {type(e).__name__}: {e}")
             r = 1
-        sys.stdout.flush()
+        print(verdict(f, r), flush=True)       # last line of the section: a section without it was cut short
         rc = max(rc, r)
     return rc
 
