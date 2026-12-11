@@ -39,6 +39,13 @@ from vitae.verify.groups.query import cluster
 # the second keeps a wide, large-type bullet from being judged by the type alone.
 RUNT_EM = 2.5
 RUNT_FRAC = 0.15
+# A recommendation, not a failure: a last line under SHORT_FRAC of the bullet's widest line (a short overflow
+# that is not yet a runt: "routines in Manhattan WMS.") is a WARN. SHORT_MIN_EM is the narrow-column guard: a
+# column whose widest line is under that many line heights would make one word a third of the line, so only
+# the FAIL rule judges it. Measured on 627 bullets of 5 CV sets (conv10-12, fixtures, gallery), the widest lines
+# run 27 to 50 line heights, so the guard changes none of those counts and only spares sidebars.
+SHORT_FRAC = 1 / 3
+SHORT_MIN_EM = 20.0
 _EDGE_SLACK = 1.5      # pt: continuation lines share the first line's edge within this
 _MARKER_BAND = 8.0     # pt: how far from the marker's y a text line may sit and still be its first line
 _CHANNEL = 0.4         # line heights: a gap this wide, free of words on every line below the marker, ends the column
@@ -335,6 +342,18 @@ def is_runt(lines: list[BulletLine], runt_em: float = RUNT_EM, runt_frac: float 
     return width <= runt_em * last.height and width <= runt_frac * widest
 
 
+def is_short_overflow(lines: list[BulletLine], short_frac: float = SHORT_FRAC,
+                      short_min_em: float = SHORT_MIN_EM) -> bool:
+    """A wrapped bullet whose last line is under `short_frac` of its widest line, in a column wide enough
+    (`short_min_em` line heights) for that to mean something."""
+    if len(lines) < 2:
+        return False
+    last = lines[-1]
+    width = last.extent.x1 - last.extent.x0
+    widest = max(ln.extent.x1 - ln.extent.x0 for ln in lines)
+    return widest >= short_min_em * last.height and width < short_frac * widest
+
+
 def check_runts(marks: list[Mark] | None, layout: BulletLayout | None, *, fail: Callable[[str], Finding],
                 runt_em: float = RUNT_EM, runt_frac: float = RUNT_FRAC) -> list[Finding]:
     """FAIL per wrapped bullet whose last line is a runt; a WARN when the bullets could not be measured
@@ -356,4 +375,8 @@ def check_runts(marks: list[Mark] | None, layout: BulletLayout | None, *, fail: 
                             f'"{lines[-1].text}" (a few glyphs alone) — a bullet is one line or its lines are '
                             "full: tighten it to one line, or develop it so the last line is substantial; "
                             "re-run --tune and the gate"))
+        elif is_short_overflow(lines):
+            out.append((Level.WARN, f'bullet short overflow on page {pg}: last line of a {len(lines)}-line bullet is '
+                                    f'"{lines[-1].text}" (under a third of the line) — recommended: tighten it to one '
+                                    "line, or develop it so the second line is full; re-run --tune and the gate"))
     return out

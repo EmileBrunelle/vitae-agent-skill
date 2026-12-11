@@ -13,7 +13,7 @@ from vitae.core.level import Level
 from vitae.verify import pdf, runts
 from vitae.verify.bounds import MAX_PAGE_WORK
 from vitae.verify.gates import LAYOUT_GATES, _bullet_runts, make_context
-from vitae.verify.runts import BulletLine, Extent, check_runts, is_runt
+from vitae.verify.runts import BulletLine, Extent, check_runts, is_runt, is_short_overflow
 
 PAGE_330 = "width: 330pt, height: 200pt, margin: 20pt"
 
@@ -344,3 +344,34 @@ def test_a_page_denser_than_the_work_limit_is_not_located(monkeypatch: pytest.Mo
 
     assert layout.located == []
     assert layout.pages == [words]
+
+
+# ---- the recommendation: a short overflow (under a third of the widest line) that is not a runt is a WARN
+@pytest.mark.parametrize(("width", "expected"), [(100, True), (132, True), (133.4, False), (134, False), (200, False)])
+def test_short_overflow_boundary_is_a_third_of_the_widest_line(width, expected):
+    assert is_short_overflow(_lines(width)) is expected
+
+
+def test_short_overflow_is_not_judged_in_a_narrow_column():
+    """Widest line under 20 line heights: one word would be a third of the line, only the FAIL rule applies."""
+    narrow = [BulletLine(1, Extent(0, 150), 10, "x"), BulletLine(1, Extent(0, 40), 10, "y")]
+    assert is_short_overflow(narrow) is False
+
+
+def test_single_line_is_never_a_short_overflow():
+    assert is_short_overflow([BulletLine(1, Extent(0, 5), 10, "ms.")]) is False
+
+
+def _marks_layout(last_w):
+    from vitae.core.base import BulletLayout, Pos
+    marks: list[Mark] = [{"text": "", "kind": "bullet", "page": 1, "x": 0.0, "y": 0.0}]
+    return marks, BulletLayout([[]], [100.0], [(Pos(1, 0.0, 0.0), _lines(last_w))])
+
+
+@pytest.mark.parametrize(("width", "level"), [(15, Level.FAIL), (25, Level.FAIL), (60, Level.WARN), (132, Level.WARN),
+                                              (134, None), (300, None)])
+def test_check_runts_levels(width, level):
+    """FAIL keeps the old rule (a few glyphs alone); WARN is the recommendation; a full second line is clean."""
+    marks, layout = _marks_layout(width)
+    got = check_runts(marks, layout, fail=lambda m: (Level.FAIL, m))
+    assert [lvl for lvl, _ in got] == ([] if level is None else [level])
