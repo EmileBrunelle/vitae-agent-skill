@@ -43,6 +43,7 @@ class RunMemo:
 
     def __init__(self) -> None:
         self.pdfinfo: dict[_FileKey, str] = {}
+        self.texts: dict[tuple[_FileKey, str], str] = {}
         self.bbox: dict[tuple[_FileKey, str], BboxPages | None] = {}
         self.values: dict[tuple[_FileKey, str, str | None], list[object] | None] = {}
 
@@ -85,6 +86,17 @@ def pdfinfo_output(pdf: str) -> str:
     if memo is not None and key is not None:
         memo.pdfinfo[key] = out
     return out
+
+def poppler_text(pdf: str, mode: str) -> str:
+    """The stdout of `pdftotext <mode> pdf -` (mode: "-raw" or "-layout"), run once per PDF state and mode inside `run_memo`."""
+    memo, key = _memo.get(), file_key(pdf)
+    if memo is not None and key is not None and (key, mode) in memo.texts:
+        return memo.texts[key, mode]
+    out = proc.run(["pdftotext", mode, pdf, "-"], proc.POPPLER_S).stdout
+    if memo is not None and key is not None:
+        memo.texts[key, mode] = out
+    return out
+
 
 def auto_root(typ: str) -> str | None:
     """Typst project root a file needs, or None for the default (its own folder).

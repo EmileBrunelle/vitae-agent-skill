@@ -16,7 +16,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from vitae.core import proc
+from vitae.verify.pdf import poppler_text
 
 MIN_MISPLACED = 2   # one stray line can be an extractor quirk of a wrapped line; two is a re-sorted column
 MIN_LAYOUT_LINE = 8   # shorter lines are found by chance inside a -layout row
@@ -35,12 +35,12 @@ class ReadingOrder:
 
 def raw_text(pdf: str) -> str:
     """The content-stream-order extraction of `pdf` (poppler)."""
-    return proc.run(["pdftotext", "-raw", pdf, "-"], proc.POPPLER_S).stdout
+    return poppler_text(pdf, "-raw")
 
 
 def layout_text(pdf: str) -> str:
     """The physical-layout extraction of `pdf` (poppler `-layout`: columns side by side on one row)."""
-    return proc.run(["pdftotext", "-layout", pdf, "-"], proc.POPPLER_S).stdout
+    return poppler_text(pdf, "-layout")
 
 
 def _squash(text: str) -> str:

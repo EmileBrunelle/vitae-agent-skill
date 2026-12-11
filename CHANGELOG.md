@@ -2,6 +2,12 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## Unreleased
+
+### Added
+
+- New `verify` gate `soft-hyphens` (extraction gates): FAIL when the PDF text layer holds soft hyphens (U+00AD), which `hyphenate: true` writes at each hyphenated line end and which `pdftotext -layout` and other parsers that do not dehyphenate return as split words; the line gives the count, up to 3 fragments, the cause and the fix (`hyphenate: false`). OK otherwise.
+
 ## 0.19.0 - 2026-12-11
 
 Brand marks for 28 platforms across careers, two new section-rule styles inspired by RenderCV, a degree label column for Education, and pinned icon and font downloads.

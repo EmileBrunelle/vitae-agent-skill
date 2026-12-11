@@ -46,6 +46,7 @@ from vitae.verify.registry import FnGate
 from vitae.verify.review_record import read_asked
 from vitae.verify.rhythm import check_rhythm
 from vitae.verify.runts import bullet_layout, check_runts
+from vitae.verify.softhyphen import check_soft_hyphens
 from vitae.verify.source import (
     NO_BOUNDARY_MSG,
     check_forced_linebreak,
@@ -173,6 +174,13 @@ def _reading_order(ctx: VerifyContext) -> list[Finding]:
         if (msg := reading_order_defect(got, mode)) is not None:
             out.append((Level.FAIL, msg))
     return out
+
+
+def _soft_hyphens(ctx: VerifyContext) -> list[Finding]:
+    """U+00AD in the extraction as a non-dehyphenating parser reads it (poppler `-layout`; the run's own extraction on
+    the other backends). A FAIL is a WARN on the pypdf fallback, like the other extraction gates."""
+    text = layout_text(ctx.pdf) if ctx.backend == "poppler" else ctx.txt
+    return [_bad(ctx, msg) if lvl == Level.FAIL else (lvl, msg) for lvl, msg in check_soft_hyphens(text)]
 
 
 def _native_headings(ctx: VerifyContext) -> list[Finding]:
@@ -350,6 +358,7 @@ EXTRACTION_GATES: tuple[FnGate, ...] = (
     FnGate("summary-figures", _summary_figures, _has_summary),
     FnGate("expected-past", _expected_past, _has_expected),
     FnGate("bullet-chars", _bullet_chars),
+    FnGate("soft-hyphens", _soft_hyphens),
     FnGate("placeholders", placeholder_gate),
 )
 
