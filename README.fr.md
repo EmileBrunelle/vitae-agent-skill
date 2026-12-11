@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="docs/assets/badges/licence-mit.svg" alt="Licence : MIT"></a>
-  <img src="docs/assets/badges/statut-beta.svg" alt="Statut : bêta 0.18.2">
+  <a href="https://github.com/EmileBrunelle/vitae-agent-skill/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EmileBrunelle/vitae-agent-skill/ci.yml?branch=main&amp;style=for-the-badge&amp;labelColor=1E2A38&amp;label=CI" alt="CI : tests sur main"></a>
   <a href="https://typst.app"><img src="docs/assets/badges/typst.svg" alt="Typst 0.15+"></a>
   <a href="https://www.python.org/downloads/"><img src="docs/assets/badges/python.svg" alt="Python 3.11+"></a>
   <a href="https://agentskills.io/specification"><img src="docs/assets/badges/agent-skills-fr.svg" alt="Standard ouvert Agent Skills"></a>

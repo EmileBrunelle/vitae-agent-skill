@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Regenerates the README badges from shields.io in the logo palette (docs/assets/logo.typ):
-# label navy #1E2A38, value navy #2E4057, white text. Run from the repo root after a version bump:
-#   bash docs/assets/badges/regen.sh 0.18.2
+# Regenerates the static README badges from shields.io in the logo palette (docs/assets/logo.typ); the CI badge is live, loaded by the READMEs:
+# label navy #1E2A38, value navy #2E4057, white text. None carries the version, so rerun only to restyle:
+#   bash docs/assets/badges/regen.sh
 set -euo pipefail
-version="${1:?usage: regen.sh <version>}"
+
 dir="docs/assets/badges"
 style="style=for-the-badge&labelColor=1E2A38"
 value="2E4057"
@@ -14,8 +14,6 @@ get() { # get <file> <label> <message> [extra query]
 
 get license-mit.svg License MIT
 get licence-mit.svg Licence MIT
-get status-beta.svg Status "beta%20$version"
-get statut-beta.svg Statut "b%C3%AAta%20$version"
 get typst.svg Typst "0.15%2B" "logo=typst&logoColor=white"
 get python.svg Python "3.11%2B" "logo=python&logoColor=white"
 get agent-skills.svg "Agent%20Skills" "open%20standard"
