@@ -52,6 +52,10 @@ A value that is lib's default (`boundary` family, `meta-style` family, `contact-
 
 `#set-date-place("<value>")`: `meta` (line 2 with org/location: ATS-safe, never collapses to `Role — Date`), `inline` (after the role), `above` (own small line above the entry: one extra line per entry, so past ~5 entries on a 1-page target redraw with `--salt` or set another date-place), `gutter` (dates in a left column; right-aligned, long dates wrap between words). `right` stays valid in `lib.typ` as the family default, no longer drawn by `vary`. `gutter` also emits `#set-gutter-width(<n>cm)`, sized from the longest word of the `--date "<text>"` strings given (repeatable; none: a 12-character word is assumed), within 2.6 to 5.0 cm.
 
+## degree-column (manual, not drawn by `vary`)
+
+`entry(label: "PhD", ...)` on an Education entry: the degree abbreviation in a narrow left column (`label-width`, else `#set-label-width(<len>)`, default 1.6 cm, 0.8 to 3 cm; one width for every labelled entry so the columns align), the lines and `body:` in the right column. Put the bullets in `body:`: they indent under the institution; bullets set after the call stay at the left margin. Pair it with `entry-order: "org-first"` (school first, then the degree line). The label is emitted before the institution, so extraction reads `PhD Princeton University, ...` on one line. The full degree name ("Doctor of Philosophy, Physics") stays in the role line: the label is an addition for the eye, never a replacement of the words an ATS matches. Not combinable with `date-place` `gutter` (two left columns): `entry` asserts. A long institution wraps inside its column. `label-st` restyles the label (default 9 pt bold).
+
 ## body-face
 
 `#let bodyf = ("<face>", "<same-class face>", ..bodyf)` extends the family's own `bodyf` tuple (its coverage faces stay behind), before its `#set text(font: bodyf, ..)`. Drawn like the heading face: a body class among `text-serif`, `classic-serif`, `humanist`, `grotesque`, `geometric`, never the class of the family's own first body face, then an installed body-pool face of it; absent when none is installed. Drawn before the heading class. No metadata.

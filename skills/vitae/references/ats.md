@@ -60,6 +60,7 @@ A list marker set as a character (–, •, ▪, ◆) lands in the extracted tex
 Measured on 4 profile extractions (extractions 3-6, 2026-10-28, FR and EN CVs). None of this is checkable statically, so `verify.py` has no gate for it; treat it as a post-upload checklist.
 
 - **Education: school FIRST** (`School — Title · dates`). Eightfold cuts an education line at the school name; a title placed before it got glued to the previous entry (present in extraction 3, gone in extraction 4 after the switch to school-first).
+- **Degree label column**: an abbreviation in a left column (`entry(label:)`, [`design/devices.md`](design/devices.md) § degree-column) is only additional: the full degree name stays in the entry text, since keyword matching reads the words, and the label comes before the school in reading order.
 - **Raw entry line copied** at the top of every description: delete it by hand in the profile.
 - **Location stays empty** even when the city is on the entry's meta line. Don't restructure the CV for it: fill the field by hand.
 - **Summary (About) is rewritten**, sometimes translated to English, with no final period: paste the Profile text in by hand.

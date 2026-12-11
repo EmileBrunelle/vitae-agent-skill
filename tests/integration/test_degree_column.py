@@ -1,0 +1,94 @@
+"""Degree label column of lib.typ: entry(label: ...). Placement measured on word boxes, metadata through `typst query`."""
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+
+import pytest
+from harness import ROOT
+from vitae.core.base import WordBox
+from vitae.verify.groups import ENTRY_MARKS, check_date_adjacency, typst_query
+from vitae.verify.pdf import typst_compile, word_boxes
+
+HEAD = ('#import "lib.typ": *\n#set page(width: 14cm, height: 9cm, margin: 1.5cm)\n#set text(size: 10pt)\n')
+PHD = ('entry("Doctor of Philosophy, Physics", "Princeton University with a Very Long Institution Name for Wrapping Tests",'
+       ' "2015 – 2019", "Princeton, NJ", sep: [ · ], entry-order: "org-first", label: "PhD",'
+       ' body: list[Thesis on spin glasses][Teaching award])')
+BS = 'entry("Bachelor of Science, Computer Engineering", "McGill University", "2011 – 2015", "Montreal", sep: [ · ], label: "BS")'
+MSC = 'entry("Master of Science, Robotics", "ETH Zurich", "2019 – 2021", none, label: "MSc", body: list[Deans honour list])'
+PLAIN = 'entry("Bachelor of Science, Computer Engineering", "McGill University", "2011 – 2015", "Montreal", sep: [ · ])'
+
+
+def build(tmp: Path, body: str) -> tuple[Path, bool, str]:
+    for f in ("lib.typ", "icons.typ"):
+        shutil.copy(ROOT / "templates" / f, tmp)
+    src = tmp / "t.typ"
+    src.write_text(HEAD + body, encoding="utf-8")
+    ok, err = typst_compile(str(src), str(tmp / "t.pdf"))
+    return src, ok, err
+
+
+def left(ws: list[WordBox], text: str) -> float:
+    return next(w for w in ws if w[1].startswith(text))[0][0]
+
+
+def top(ws: list[WordBox], text: str) -> float:
+    return next(w for w in ws if w[1].startswith(text))[0][1]
+
+
+@pytest.fixture(scope="module")
+def doc(toolchain: str, tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, list[WordBox]]:
+    tmp = tmp_path_factory.mktemp("degcol")
+    src, ok, err = build(tmp, f"#{{ {PHD}; {MSC}; {BS}; set-label-width(2cm); {BS} }}")
+    assert ok and "converge" not in err, err
+    words = word_boxes(str(tmp / "t.pdf"), with_text=True)
+    assert words is not None
+    return src, words[0]
+
+
+def test_label_precedes_the_institution_on_its_line(doc: tuple[Path, list[WordBox]]) -> None:
+    _src, ws = doc
+    assert left(ws, "PhD") < left(ws, "Princeton")
+    assert abs(top(ws, "PhD") - top(ws, "Princeton")) < 3   # same line: the extractor reads "PhD Princeton ..."
+
+
+def test_lines_and_bullets_share_the_institution_column(doc: tuple[Path, list[WordBox]]) -> None:
+    _src, ws = doc
+    x = left(ws, "Princeton")
+    assert abs(left(ws, "Doctor") - x) < 0.5
+    bullet = min(w[0][0] for w in ws if abs(w[0][1] - top(ws, "Thesis")) < 3)
+    assert abs(bullet - x) < 0.5
+    assert max(w[0][2] for w in ws if abs(w[0][1] - top(ws, "Wrapping")) < 3) <= 14 * 28.3465 - 1.5 * 28.3465 + 0.5   # wraps inside the page column
+
+
+def test_bullets_of_a_role_first_entry_line_up_under_its_lines(doc: tuple[Path, list[WordBox]]) -> None:
+    _src, ws = doc
+    bullet = min(w[0][0] for w in ws if abs(w[0][1] - top(ws, "Deans")) < 3)
+    assert abs(bullet - left(ws, "Master")) < 0.5
+
+
+def test_entries_without_a_label_are_unchanged(toolchain: str, tmp_path: Path) -> None:
+    _src, ok, err = build(tmp_path, f"#{{ {PLAIN} }}")
+    assert ok, err
+    ws = word_boxes(str(tmp_path / "t.pdf"), with_text=True)
+    assert ws is not None and abs(left(ws[0], "Bachelor") - 1.5 * 28.3465) < 0.5
+
+
+def test_entry_metadata_is_still_emitted_and_dates_pass(doc: tuple[Path, list[WordBox]]) -> None:
+    src, _ws = doc
+    marks = typst_query(str(src), ENTRY_MARKS)
+    assert marks is not None
+    kinds = [m.get("kind") for m in marks]
+    assert kinds.count("entry") == 4 and kinds.count("date") == 4
+    warns: list[str] = []
+    words = word_boxes(str(src.parent / "t.pdf"), with_text=True)
+    assert words is not None
+    assert check_date_adjacency("", "", marks=marks, warns=warns, words=words, stats={}) == []
+
+
+@pytest.mark.parametrize("place", ["date-place: \"gutter\"", ""])
+def test_label_with_date_gutter_is_refused(toolchain: str, tmp_path: Path, place: str) -> None:
+    pre = "set-date-place(\"gutter\"); " if not place else ""
+    body = f'#{{ {pre}entry("R", "O", "2015 – 2019", none, label: "BS"{", " + place if place else ""}) }}'
+    _src, ok, err = build(tmp_path, body)
+    assert not ok and "two left columns" in err
