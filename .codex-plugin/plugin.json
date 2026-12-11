@@ -1,0 +1,19 @@
+{
+  "name": "vitae",
+  "version": "0.18.1",
+  "description": "Build ATS- and human-optimized résumés and CVs in Typst with exact page control and an adversarial review loop.",
+  "author": { "name": "EmileBrunelle" },
+  "homepage": "https://github.com/EmileBrunelle/vitae-agent-skill",
+  "repository": "https://github.com/EmileBrunelle/vitae-agent-skill",
+  "license": "MIT",
+  "keywords": ["resume", "cv", "typst", "ats"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "vitae",
+    "shortDescription": "Résumés and CVs in Typst",
+    "longDescription": "An agent skill for building résumés and CVs in Typst that pass both filters: automated screening (ATS — Applicant Tracking Systems — and AI screeners) and the human 30-second scan.",
+    "developerName": "EmileBrunelle",
+    "category": "Productivity",
+    "capabilities": []
+  }
+}

@@ -39,3 +39,44 @@ def test_marketplace_entry_has_no_version() -> None:
     entries = [p for p in marketplace["plugins"] if p["name"] == _plugin()["name"]]
     assert len(entries) == 1
     assert "version" not in entries[0]
+
+
+CODEX_JSON = REPO_ROOT / ".codex-plugin" / "plugin.json"
+
+
+def _codex() -> dict[str, object]:
+    return json.loads(CODEX_JSON.read_text(encoding="utf-8"))
+
+
+def test_codex_manifest_has_required_fields() -> None:
+    codex = _codex()
+    for field in ("name", "version", "description"):
+        assert isinstance(codex[field], str) and codex[field]
+    assert "email" not in json.dumps(codex)
+
+
+def test_codex_version_is_the_claude_plugin_version() -> None:
+    assert _codex()["version"] == _plugin()["version"]
+
+
+def test_codex_metadata_matches_claude_plugin() -> None:
+    codex, claude = _codex(), _plugin()
+    for field in ("name", "description", "license", "repository", "homepage", "keywords", "author"):
+        assert codex[field] == claude[field], field
+
+
+def test_codex_skills_path_holds_the_skill() -> None:
+    skills = _codex()["skills"]
+    assert isinstance(skills, str)
+    assert SKILL_MD.is_file() and SKILL_MD.parent.parent == (REPO_ROOT / skills).resolve()
+
+
+def test_codex_interface_respects_openai_limits() -> None:
+    interface = _codex()["interface"]
+    assert isinstance(interface, dict)
+    limits = {"displayName": 30, "shortDescription": 30, "longDescription": 4000, "developerName": 80}
+    for field, limit in limits.items():
+        value = interface[field]
+        assert isinstance(value, str) and 0 < len(value) <= limit, field
+    assert interface["category"]
+    assert isinstance(interface["capabilities"], list)
