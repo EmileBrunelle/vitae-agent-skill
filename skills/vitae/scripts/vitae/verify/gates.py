@@ -35,6 +35,7 @@ from vitae.verify.groups import (
     check_group_proximity,
     typst_marks_and_contact,
 )
+from vitae.verify.groups.degree_label import check_label_bullets
 from vitae.verify.layout import check_font_fallback
 from vitae.verify.marker_ink import check_marker_ink
 from vitae.verify.name_line import check_name_line
@@ -270,6 +271,10 @@ def _date_line(ctx: VerifyContext) -> list[Finding]:
     return out
 
 
+def _degree_label(ctx: VerifyContext) -> list[Finding]:
+    return [(Level.FAIL, "degree label: " + msg) for msg in check_label_bullets(ctx.marks)]
+
+
 def _bullet_runts(ctx: VerifyContext) -> list[Finding]:
     return check_runts(ctx.marks, ctx.bullets, fail=lambda msg: _bad(ctx, msg))
 
@@ -357,6 +362,7 @@ LAYOUT_GATES: tuple[FnGate, ...] = (
     FnGate("group-proximity", _group_proximity, _can_query),
     FnGate("date-adjacency", _date_adjacency, _can_query),
     FnGate("date-line", _date_line, _can_query),
+    FnGate("degree-label", _degree_label, _can_query),
     FnGate("bullet-runts", _bullet_runts, _can_query),
     FnGate("marker-ink", _marker_ink, _can_query),
     FnGate("spacing-rhythm", _spacing_rhythm, _can_query),

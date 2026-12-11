@@ -209,9 +209,10 @@
     }
   }
 }
-#let label-width-state = state("label-width", 1.6cm)
+#let label-width-state = state("label-width", auto)
 #let set-label-width(value) = {
-  assert(type(value) == length and value >= 0.8cm and value <= 3cm, message: "set-label-width: a length between 0.8cm and 3cm")
+  assert(value == auto or type(value) == length and value >= 0.8cm and value <= 3cm,
+    message: "set-label-width: auto or a length between 0.8cm and 3cm")
   label-width-state.update(value)
 }
 #let gutter-width-state = state("gutter-width", 2.6cm)
@@ -821,7 +822,8 @@
            // meta-style: how the org/note line looks when the caller passes no org-st / note-st: "family" (DEFAULT: the
            // lib's own), "muted" (grey), "italic" (body colour, italic) or "plain" (body colour, roman).
            // body: content set after the lines (in the right column with "gutter"); none = the caller sets it after.
-           // label: a short degree label (BS, MSc, PhD, DEC...) in a left column of `label-width` (auto: `set-label-width`, 1.6cm),
+           // label: a short degree label (BS, MSc, PhD, DEC...) in a left column of `label-width` (auto: `set-label-width`, else the
+           // widest label of the document + 0.6em, 0.8 to 3 cm),
            // the lines and `body` in the right column, so the second row and the bullets line up under the institution. The
            // label is emitted BEFORE the lines (an extractor reads "PhD Princeton University"); the full degree name stays in
            // the role / org text. Put the bullets in `body:` to indent them. Not combinable with date-place "gutter" (two
@@ -1020,14 +1022,24 @@
     }
   }
   let labelled(inner) = {
-    let lw = if label-width == auto { label-width-state.get() } else { label-width }
     let lst = if label-st == auto { it => text(size: 9pt, weight: "bold", it) } else { label-st }
+    let ltxt = head-plain(label)
+    // auto width: the widest label of the whole document (each labelled entry emits its text as <vitae-degree-label>, read
+    // back here) plus 0.6em, within 0.8 to 3 cm; the column holds the gap, so every labelled entry aligns
+    let lw = {
+      let w = label-width-state.get()
+      let w = if label-width != auto { label-width } else { w }
+      if w != auto { w } else {
+        let all = query(<vitae-degree-label>).map(m => m.value) + (ltxt,)
+        calc.min(3cm, calc.max(0.8cm, calc.max(..all.map(t => measure(lst(t)).width)) + 0.6em.to-absolute()))
+      }
+    }
     let cap(st) = measure(st(text(bottom-edge: "baseline")[H])).height
     let first-cap = if entry-order == "org-first" and has-line { measure(text(size: meta-size, bottom-edge: "baseline")[H]).height } else { cap(role-st) }
     let dy = first-cap - cap(lst)
     block(above: ab, below: below, sticky: true,
-      grid(columns: (lw, 1fr), column-gutter: 10pt, align: (left + top, left + top),
-        move(dy: if dy > 0pt { dy } else { 0pt }, box(width: lw, lst(label))),
+      grid(columns: (lw, 1fr), column-gutter: 0pt, align: (left + top, left + top),
+        [#metadata(ltxt) <vitae-degree-label>#part-mark("label", box(width: lw), extra: (colw: lw.pt()))#move(dy: if dy > 0pt { dy } else { 0pt }, lst(label))],
         { inner; if body != none and not alt { body } }))
   }
   if not workday { if label != none { labelled(if alt { alt-block } else { plain }) } else if alt { alt-block } else if body != none { plain; body } else { plain } } else {

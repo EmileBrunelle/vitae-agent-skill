@@ -92,3 +92,33 @@ def test_label_with_date_gutter_is_refused(toolchain: str, tmp_path: Path, place
     body = f'#{{ {pre}entry("R", "O", "2015 – 2019", none, label: "BS"{", " + place if place else ""}) }}'
     _src, ok, err = build(tmp_path, body)
     assert not ok and "two left columns" in err
+
+
+def test_auto_width_is_the_widest_label_of_the_document(toolchain: str, tmp_path: Path) -> None:
+    short = 'entry("R", "O", "2015 – 2019", none, label: "BS")'
+    longer = 'entry("R", "O", "2015 – 2019", none, label: "Doctorate")'
+    _src, ok, err = build(tmp_path, f"#{{ {short}; {longer} }}")
+    assert ok and "converge" not in err, err
+    ws = word_boxes(str(tmp_path / "t.pdf"), with_text=True)
+    assert ws is not None
+    xs = [w[0][0] for w in ws[0] if w[1] == "O"]
+    assert len(xs) == 2 and abs(xs[0] - xs[1]) < 0.5            # both institutions on one column
+    gap = xs[0] - max(w[0][2] for w in ws[0] if w[1].startswith("Doctorate"))
+    assert 4 < gap < 9                                          # 0.6em of 10pt text, not a fixed 1.6cm
+
+
+def test_bullets_outside_body_fail_verify(doc: tuple[Path, list[WordBox]], tmp_path: Path, toolchain: str) -> None:
+    from vitae.verify.groups.degree_label import check_label_bullets
+    src, _ws = doc
+    marks = typst_query(str(src), ENTRY_MARKS)
+    assert marks is not None
+    assert check_label_bullets(marks) == []
+    wrong = f'#{{ {PHD.replace("body: list[Thesis on spin glasses][Teaching award]", "")}; list[Stray bullet] }}'
+    wsrc, ok, err = build(tmp_path, "#set list(marker: bullet-marked[•])\n" + wrong)
+    assert ok, err
+    bad = check_label_bullets(typst_query(str(wsrc), ENTRY_MARKS))
+    assert len(bad) == 1 and "body:" in bad[0]
+    good = f'#{{ {PHD} }}'
+    gsrc, ok, err = build(tmp_path, "#set list(marker: bullet-marked[•])\n" + good)
+    assert ok, err
+    assert check_label_bullets(typst_query(str(gsrc), ENTRY_MARKS)) == []
