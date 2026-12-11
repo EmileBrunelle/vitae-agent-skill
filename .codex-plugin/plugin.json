@@ -1,6 +1,6 @@
 {
   "name": "vitae",
-  "version": "0.18.1",
+  "version": "0.18.2",
   "description": "Build ATS- and human-optimized résumés and CVs in Typst with exact page control and an adversarial review loop.",
   "author": { "name": "EmileBrunelle" },
   "homepage": "https://github.com/EmileBrunelle/vitae-agent-skill",

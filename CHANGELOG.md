@@ -2,6 +2,30 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## 0.18.2 - 2026-12-11
+
+Gate fixes, the section rule inline on the title line, a list spacing rule, Codex and Agent Plugins manifests, a re-rendered gallery, new README examples and a mutation-tests lot.
+
+### Added
+
+- Install: Codex manifest `.codex-plugin/plugin.json` and Agent Plugins root `plugin.json` (1.0.0), with install rows in the README; the version stays single-sourced and `tests/unit/test_plugin_manifest.py` checks it.
+- Verify: section gap check (every CV's section titles are measured; WARN when not measured), entry date line check (a wrapped meta line pushes the date off its row), list spacing WARN when a CV declares a list item gap above its paragraph spacing.
+- README: new 1-page examples (Orlaith in English, Camille in French); the French README shows the French example. Install section by agent, with a link to the per-agent list.
+- Tests: fast in-memory mutation tests for `variation_snippets.py`, `verify/variation.py` and `reading_order.py`.
+
+### Changed
+
+- Section rule: on the title's line by default (`rule-inline`), above only as the fill lever, under only on request.
+- Design: the list item gap is never above the paragraph spacing, in every family.
+- Gallery: all 14 families re-rendered (1275 px wide, webp q85); clause-index entry gap and meta lines of hard-edge, gutter-rail, mono-technical and quiet-luxury fixed.
+- `SKILL.md`: typst 0.15+ floor; untrusted text passed to sub-agents is tagged.
+
+### Fixed
+
+- Gate: date line head matching works on whitespace-free character streams; an unmatched head is a WARN; a 2-3 pt band is a WARN; section proximity is "not applicable" (not silent) when a title opens its page or column; a root `#assert` no longer ends the body-size reader.
+- `tune`: no false rule-above claim when an explicit set-boundary is present (the guard ignores comments).
+- `lib.typ`: an explicit rule-below counts doc-wide.
+
 ## 0.18.1 - 2026-12-10
 
 The skill moves to `skills/vitae/`, so installers copy only the skill and not the tests and docs; plus a Portugal market file, `vary` v5, a short-overflow bullet recommendation, narrower pre-approved commands and a pinned CI toolchain. Prompted in part by two blind security audits (both 9 of 10 safe).
