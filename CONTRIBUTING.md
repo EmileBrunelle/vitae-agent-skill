@@ -96,4 +96,4 @@ Applies to `references/regional/**`, `references/certifications/**` and `referen
 
 ## Version bump
 
-A user-visible change bumps all three together: `version:` in [`SKILL.md`](skills/vitae/SKILL.md), the README badges (`docs/assets/badges/status-beta.svg` and `statut-beta.svg`, regenerated from shields.io), and a [`CHANGELOG.md`](CHANGELOG.md) entry.
+A user-visible change bumps all four together: `version:` in [`SKILL.md`](skills/vitae/SKILL.md), `version` in [`skills/vitae/.claude-plugin/plugin.json`](skills/vitae/.claude-plugin/plugin.json) (the only copy in the plugin files: never in `marketplace.json`; `tests/unit/test_plugin_manifest.py` checks it), the README badges (`docs/assets/badges/status-beta.svg` and `statut-beta.svg`, regenerated from shields.io), and a [`CHANGELOG.md`](CHANGELOG.md) entry.
