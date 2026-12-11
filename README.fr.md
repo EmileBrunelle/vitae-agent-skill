@@ -23,7 +23,7 @@ npx skills add EmileBrunelle/vitae-agent-skill
 
 Fonctionne avec Claude Code, Codex, Cursor, opencode et d'autres agents. Plugin Claude Code (recommandé), Copilot CLI, Kiro et les autres : voir [Installation](#installation).
 
-**Statut : bêta (0.19.0)** — la méthode est éprouvée sur le terrain, mais l'organisation des fichiers du skill et les interfaces des scripts peuvent encore changer avant la version 1.0.
+**Statut : bêta (0.19.1)** — la méthode est éprouvée sur le terrain, mais l'organisation des fichiers du skill et les interfaces des scripts peuvent encore changer avant la version 1.0.
 
 Méthode éprouvée, distillée d'un vrai projet de CV de bout en bout ayant traversé six revues d'embauche adversariales simulées (recruteur, gestionnaire d'embauche, expert ATS, banque, start-up, firme de conseil) et une révision linguistique par une personne de langue maternelle — puis durcie par des revues adversariales du skill lui-même (exécution, open source, expert en recrutement) et des simulations d'intégration multi-domaines (un CV d'infirmière française, un CV d'analyste britannique) menées par des agents n'utilisant que ces fichiers.
 
