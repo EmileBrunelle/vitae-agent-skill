@@ -58,7 +58,9 @@ Needs [Typst and Python 3.11+](#requirements). Once installed, `python3 skills/v
 |---|---|
 | Claude Code (plugin, recommended) | `/plugin marketplace add EmileBrunelle/vitae-agent-skill`, then `/plugin install vitae@vitae-agent-skill` |
 | Claude Code, Codex, Cursor, opencode and other agents ([skills CLI](https://skills.sh)) | `npx skills add EmileBrunelle/vitae-agent-skill` |
-| Antigravity CLI (`agy`) | Copy `skills/vitae` to `~/.gemini/config/skills/vitae/` (user-wide) or `.agents/skills/vitae/` (workspace) |
+| Antigravity CLI (`agy`) | `agy plugin install https://github.com/EmileBrunelle/vitae-agent-skill`, or copy `skills/vitae` to `~/.gemini/config/skills/vitae/` (user-wide) or `.agents/skills/vitae/` (workspace) |
+| GitHub Copilot CLI | `copilot plugin install EmileBrunelle/vitae-agent-skill` |
+| Kiro | Add Custom Power, then "Import power from GitHub" with `https://github.com/EmileBrunelle/vitae-agent-skill` |
 | claude.ai (upload) | Zip the `vitae/` folder itself, so that `vitae/SKILL.md` is at the top of the archive |
 | Any other agent | Copy or symlink `skills/vitae/` to `.agents/skills/vitae/` in your project (the shared directory read by Codex, Cursor, GitHub Copilot, OpenCode and most others), or to the agent's own directory ([per-agent list](https://github.com/vercel-labs/skills/blob/main/docs/agents.md)); or point it at [`skills/vitae/SKILL.md`](skills/vitae/SKILL.md) |
 

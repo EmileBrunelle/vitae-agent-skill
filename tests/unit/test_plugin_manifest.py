@@ -80,3 +80,47 @@ def test_codex_interface_respects_openai_limits() -> None:
         assert isinstance(value, str) and 0 < len(value) <= limit, field
     assert interface["category"]
     assert isinstance(interface["capabilities"], list)
+
+
+AGENT_PLUGIN_JSON = REPO_ROOT / "plugin.json"
+AGENT_PLUGIN_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+# Agent Plugins 1.0.0 (spec/1.0.0.md, schemas/1.0.0/plugin.schema.json): a closed schema.
+AGENT_PLUGIN_FIELDS = {"$schema", "name", "version", "description", "author", "homepage",
+                       "repository", "license", "keywords", "extensions"}
+
+
+def _agent() -> dict[str, object]:
+    return json.loads(AGENT_PLUGIN_JSON.read_text(encoding="utf-8"))
+
+
+def test_agent_plugin_schema_and_name() -> None:
+    import re
+
+    agent = _agent()
+    assert agent["$schema"] == AGENT_PLUGIN_SCHEMA
+    name = agent["name"]
+    assert isinstance(name, str) and 1 <= len(name) <= 64
+    assert re.fullmatch(r"[a-z0-9]+([.-][a-z0-9]+)*", name)
+
+
+def test_agent_plugin_has_only_spec_fields() -> None:
+    agent = _agent()
+    assert set(agent) <= AGENT_PLUGIN_FIELDS
+    author = agent["author"]
+    assert isinstance(author, dict) and set(author) <= {"name", "email", "url"}
+    assert "email" not in json.dumps(agent)
+
+
+def test_agent_plugin_version_is_the_claude_plugin_version() -> None:
+    assert _agent()["version"] == _plugin()["version"]
+
+
+def test_agent_plugin_metadata_matches_claude_and_codex() -> None:
+    agent, claude, codex = _agent(), _plugin(), _codex()
+    for field in ("name", "version", "description", "license", "repository", "homepage", "keywords", "author"):
+        assert agent[field] == claude[field] == codex[field], field
+
+
+def test_agent_plugin_skill_is_where_the_spec_looks() -> None:
+    # Spec: each immediate child of <root>/skills/ holding SKILL.md is a skill; no deeper search.
+    assert SKILL_MD.is_file() and SKILL_MD.parent == REPO_ROOT / "skills" / _agent()["name"]
