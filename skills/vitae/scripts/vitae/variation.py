@@ -54,9 +54,10 @@ ACCENT_ROLES = ("decor", "text", "name-dates")
 # rule sits ON the title's line (rule-inline, the most probable draw: it keeps the most room for useful text); rule-above is the
 # fill lever (references/steps/ tune), never drawn at random; rule-below (under the title, which separates it from its own
 # section) only on the user's explicit request, never drawn.
-BOUNDARIES = ("family", "rule-inline", "rule-above", "rule-below", "bar", "band", "tick", "none")
-# Draw weight of each drawn boundary (a value is repeated that many times in the pool): rule-inline 4 of 9 (~44%).
-BOUNDARY_WEIGHT: dict[str, int] = {"family": 1, "rule-inline": 4, "bar": 1, "band": 1, "tick": 1, "none": 1}
+BOUNDARIES = ("family", "rule-inline", "rule-baseline", "rule-centered", "rule-above", "rule-below", "bar", "band", "tick", "none")
+# Draw weight of each drawn boundary (a value is repeated that many times in the pool): rule-inline 4 of 11 (~36%);
+# rule-baseline (the inline rule ON the baseline) and rule-centered (title centred, a rule each side) 1 each.
+BOUNDARY_WEIGHT: dict[str, int] = {"family": 1, "rule-inline": 4, "rule-baseline": 1, "rule-centered": 1, "bar": 1, "band": 1, "tick": 1, "none": 1}
 META_STYLES = ("family", "muted", "italic", "plain")
 LANGUAGES_FORMS = ("inline", "lines", "table", "in-skills")
 SKILLS_FORMS = ("grid", "run", "table", "inline-label", "list", "marked-grid")
@@ -85,7 +86,7 @@ DATE_STYLES = ("bold-muted", "regular-muted", "regular-body", "bold-accent", "it
 HEADING_WEIGHTS = ("bold", "semibold", "regular")
 RULE_WEIGHTS = ("hairline", "medium", "heavy")
 # rule-weight is drawn only when the drawn boundary draws a line (family-own rules are not touched).
-RULE_BOUNDARIES = frozenset({"rule-inline", "rule-above"})
+RULE_BOUNDARIES = frozenset({"rule-inline", "rule-baseline", "rule-centered", "rule-above"})
 NAME_WEIGHTS = ("bold", "regular", "light")
 NAME_CASES = ("as-is", "caps")
 SPECLINES = ("none", "accent", "muted", "plain")

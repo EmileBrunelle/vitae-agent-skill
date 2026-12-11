@@ -220,7 +220,7 @@ _WHERE = {
                   "stay) and over an accent role's date colour; with accent-role name-dates only bold-accent is drawn",
     "heading-weight": "after the lib import; set `weight: heading-weight` in the family's own title-st (face and size stay)",
     "rule-weight": "after the lib import; the thickness of the section rule: `stroke: rule-weight + <the rule colour>` "
-                   "(only drawn with a rule-inline / rule-above boundary)",
+                   "(only drawn with a rule-inline / rule-baseline / rule-centered / rule-above boundary)",
     "name-weight": "after the lib import; `weight: name-weight` on the name in the header (replaces its weight)",
     "name-case": "after the lib import; set the name in the header as `name-case(name)`",
     "specline": "the keyword line under the name: `specline(items, st: specline-st)` (lib.typ specline; none: omit the line)",

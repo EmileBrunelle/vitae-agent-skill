@@ -228,15 +228,19 @@ def inline_rule_bands(png: str, boxes: Sequence[Box] | None, bands: tuple[list[B
         runs = [m.span() for m in re.finditer(rb"\xff+", row)]
         if not runs:
             continue
-        rs, re_ = max(runs, key=lambda r: r[1] - r[0])
-        rs, re_ = rs + x0, re_ + x0
-        if re_ - rs < (INLINE_COLUMN_MIN if column else INLINE_RULE_MIN) * w:
-            continue
         line = [bx for bx in boxes if bx[1] * sc <= ym <= bx[3] * sc]
         pad = FURNITURE_PAD * sc
-        left = [bx for bx in line if bx[2] * sc <= rs + pad]
-        clear = not any(bx[0] * sc < re_ and bx[2] * sc > rs + pad for bx in line)
-        if not left or not clear:
+        min_run = (INLINE_COLUMN_MIN if column else INLINE_RULE_MIN) * w
+        left: list[Box] = []
+        # longest run first; a centred heading (rule, title, rule) has the title only to the left of its RIGHT rule
+        for rs, re_ in sorted(((r0 + x0, r1 + x0) for r0, r1 in runs), key=lambda r: r[0] - r[1]):
+            if re_ - rs < min_run:
+                break
+            left = [bx for bx in line if bx[2] * sc <= rs + pad]
+            if left and not any(bx[0] * sc < re_ and bx[2] * sc > rs + pad for bx in line):
+                break
+            left = []
+        if not left:
             continue
         top = int(min(bx[1] for bx in left) * sc) - off
         if near_boundary((top, top), white, med):

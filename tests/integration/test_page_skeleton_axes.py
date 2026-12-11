@@ -164,7 +164,7 @@ def test_hang_width_limit_case_and_default_above(tmp_path: Path) -> None:
     assert w["Experience"][3] < w["content-line"][1]
 
 
-@pytest.mark.parametrize("boundary", ["rule-inline", "rule-above", "rule-below", "bar", "band", "tick", "none"])
+@pytest.mark.parametrize("boundary", ["rule-inline", "rule-baseline", "rule-centered", "rule-above", "rule-below", "bar", "band", "tick", "none"])
 def test_boundary_values_are_recorded(tmp_path: Path, boundary: str) -> None:
     assert axes(build(tmp_path, sec(f'boundary: "{boundary}"'))) == [("boundary", boundary)]
 
@@ -273,7 +273,7 @@ FROZEN_SECTION = '''#let ref-section(t, body, rule: "above", stroke: 0.6pt + lum
 '''
 DEFAULT_CASES = """
 #S("Alpha", lorem(12))
-#S("Beta", lorem(12), rule: "inline")
+#S("Beta", lorem(12), rule: "inline", lift: 0.30em)   // lift auto (half the x-height) is new: an explicit lift stays
 #S("Gamma", lorem(12), rule: none)
 #S("Delta", lorem(12), airy: true, rhythm: 1.2)
 #S("Eps", lorem(12), mark: box(width: 5pt, height: 5pt, fill: red), mark-gap: 4pt)
@@ -331,3 +331,51 @@ def test_rule_below_records_the_users_request_only_when_declared(tmp_path: Path)
     assert axes(build(tmp_path, sec('boundary: "rule-below", requested: true'))) == [
         ("boundary", "rule-below"), ("boundary-requested", "true")]
     assert axes(build(tmp_path, sec('boundary: "rule-inline", requested: true'))) == [("boundary", "rule-inline")]
+
+
+def _rule_row(tmp: Path, x_pt: float) -> float | None:
+    """The y (pt) of the ink in the pixel column at `x_pt`, within the title row; None when blank (288 ppi render)."""
+    subprocess.run(["pdftoppm", "-r", "288", "-png", "-singlefile", str(tmp / "t.pdf"), str(tmp / "r")], check=True)
+    im = Image.open(tmp / "r.png").convert("L")
+    x = int(x_pt * 4)
+    t = words(tmp)["Experience"]   # only the title's own row: the body line below is not the rule
+    ys = [y for y in range(int(4 * t[1]), int(4 * t[3]) + 1) if gp(im, (x, y)) < 255 - 20]
+    return sum(ys) / len(ys) / 4 if ys else None
+
+
+def test_rule_baseline_sits_below_the_inline_rule_on_the_baseline_and_centered_has_a_rule_each_side(tmp_path: Path) -> None:
+    opts = 'stroke: 1pt + black, '
+    build(tmp_path, sec(opts + 'boundary: "rule-inline"'))
+    w = words(tmp_path)["Experience"]
+    right_x = 15 * 72 / 2.54 - 28 - 5
+    inline_y = _rule_row(tmp_path, right_x)
+    assert inline_y is not None
+    build(tmp_path, sec(opts + 'boundary: "rule-baseline"'))
+    base_y = _rule_row(tmp_path, right_x)
+    assert base_y is not None and 1.0 < base_y - inline_y < 4.0, (inline_y, base_y)      # on the baseline, not at mid x-height
+    assert base_y < w[3]                                                                  # still inside the title's row
+    build(tmp_path, sec(opts + 'boundary: "rule-centered"'))
+    left = _rule_row(tmp_path, 1 * 72 / 2.54 + 8)
+    assert left == pytest.approx(inline_y, abs=0.3) and _rule_row(tmp_path, right_x) == pytest.approx(inline_y, abs=0.3)
+    cw = words(tmp_path)["Experience"]
+    assert cw[0] > 1 * 72 / 2.54 + 40 and (cw[0] + cw[2]) / 2 == pytest.approx(7.5 * 72 / 2.54, abs=1.0)   # title centred
+
+
+def test_rule_baseline_and_centered_draw_no_rule_with_hang_and_keep_the_reading_order(tmp_path: Path) -> None:
+    for value in ("rule-baseline", "rule-centered"):
+        build(tmp_path, sec(f'boundary: "{value}", heading-place: "hang"'))
+        assert min_luma(tmp_path, (0.0, 0.12)) > 255 - 60 or _rule_row(tmp_path, 15 * 72 / 2.54 - 33) is None
+    texts = []
+    for value in ("rule-inline", "rule-baseline", "rule-centered"):
+        build(tmp_path, sec(f'boundary: "{value}"'))
+        texts.append(reading_order(tmp_path))
+    assert texts[0] == texts[1] == texts[2] == ["Experience", "content-line", "one", "two", "three"]
+
+
+def test_default_lift_is_half_the_x_height_of_the_title_face(tmp_path: Path) -> None:
+    opts = 'stroke: 1pt + black, title-st: it => text(size: 24pt, weight: "bold", it), '
+    build(tmp_path, sec(opts + 'boundary: "rule-inline"', title="Experience"))
+    auto_y = _rule_row(tmp_path, 15 * 72 / 2.54 - 33)
+    build(tmp_path, sec(opts + 'boundary: "rule-inline", lift: 0.30em', title="Experience"))
+    fixed_y = _rule_row(tmp_path, 15 * 72 / 2.54 - 33)
+    assert auto_y is not None and fixed_y is not None and auto_y != pytest.approx(fixed_y, abs=1.0)   # a 24pt title: not 0.30em of 10pt

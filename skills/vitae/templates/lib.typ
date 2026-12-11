@@ -137,11 +137,13 @@
 // set-boundary — document-level default of `section(boundary:)` (state, default "family"). Every setter above and this one
 // can sit anywhere BEFORE the first section / entry: state only affects content laid out after the update. A `boundary:`
 // passed to `section` (a family wrapper's default is `auto`) stays a per-section override.
-// "rule-inline" (the rule on the title's own line) is the normal rule; "rule-above" is the fill lever; "rule-below" (under
+// "rule-inline" (the rule on the title's own line) is the normal rule; "rule-baseline" is the same rule sitting ON the
+// title's baseline (rule-inline's variant, RenderCV-like); "rule-centered" centres the title with a rule on each side;
+// "rule-above" is the fill lever; "rule-below" (under
 // the title, which separates it from its own section) is kept only for an explicit user request: it is ACCEPTED, but
 // verify WARNs unless the call says `requested: true` (`set-boundary("rule-below", requested: true)`; the family wrappers
 // do not forward a `requested:` of their own to `section`).
-#let section-boundaries = ("family", "rule-inline", "rule-above", "rule-below", "bar", "band", "tick", "none")
+#let section-boundaries = ("family", "rule-inline", "rule-baseline", "rule-centered", "rule-above", "rule-below", "bar", "band", "tick", "none")
 #let boundary-state = state("boundary", "family")
 #let boundary-requested-state = state("boundary-requested", false)
 #let set-boundary(value, requested: false) = {
@@ -571,14 +573,16 @@
 //   rule: "above"  a full-width rule ABOVE the heading (the boundary device of most families); `above-gap` sits between
 //                  rule and heading. The default.
 //         "inline" NO rule above: heading, then a thin rule filling the REST of the heading's own line, centred on the
-//                  text's x-height middle (`lift`, in em above the baseline). Saves the rule line's height; verify counts
+//                  text's x-height middle (`lift`: a length above the baseline; DEFAULT auto = half the x-height of `title-st`). Saves the rule line's height; verify counts
 //                  a rule that starts on the heading line to the right of the text as the boundary device.
 //         none     no rule (whitespace only; verify FAILs a page with no device at all).
 //
 // Opt-in page-skeleton axes of `section` (each DEFAULT keeps the rendering above exactly; a non-default value is recorded
 // with `note-axis`):
 //   boundary:      auto (DEFAULT: the document state, `set-boundary`, itself "family") | "family" (whatever `rule` says) |
-//                  "rule-inline" (the rule on the title's own line, as `rule: "inline"`) | "rule-above" |
+//                  "rule-inline" (the rule on the title's own line, as `rule: "inline"`) |
+//                  "rule-baseline" (that rule, its bottom edge ON the title's baseline, no lift) |
+//                  "rule-centered" (title centred, a rule each side, both centred on the x-height; not with `hang`) | "rule-above" |
 //                  "rule-below" (hairline under the title: only on the user's explicit request, `requested: true`) |
 //                  "bar" (short thick accent bar above the title) | "band" (full-width tinted rectangle behind the title) |
 //                  "tick" (vertical accent bar, ~2pt, at the left of the title, as tall as it) | "none" (whitespace only).
@@ -614,7 +618,7 @@
   color.mix((white, (1 - share) * 100%), (rgb(accent), share * 100%), space: rgb)
 }
 #let section(t, body, rule: "above", stroke: auto, title-st: auto,
-             mark: none, mark-gap: 7pt, lift: 0.30em, inline-gap: 8pt, above: 16.5pt, above-gap: 4pt, below: 8pt,
+             mark: none, mark-gap: 7pt, lift: auto, inline-gap: 8pt, above: 16.5pt, above-gap: 4pt, below: 8pt,
              rhythm: 1.0, airy: false, boundary: auto, heading-case: "normal", heading-place: "above",
              hang-width: 2.8cm, hang-gap: 0.4cm, accent: auto, device: none, hang-default: false, summary: false, requested: false) = {
   assert(rule in ("above", "inline", none), message: "section: rule is \"above\", \"inline\" or none")
@@ -640,8 +644,9 @@
     let hang = heading-place == "hang"
     // the rule that is really drawn: `boundary` overrides `rule` unless it is "family"; "inline" cannot hang
     let dev = device != none and boundary == "family"
-    let r = if dev { none } else if boundary == "family" { rule } else if boundary == "rule-above" { "above" } else if boundary == "rule-inline" { "inline" } else { none }
-    if hang and r == "inline" { r = none }
+    let r = if dev { none } else if boundary == "family" { rule } else if boundary == "rule-above" { "above" } else if boundary == "rule-inline" { "inline" }
+      else if boundary == "rule-baseline" { "baseline" } else if boundary == "rule-centered" { "centered" } else { none }
+    if hang and r in ("inline", "baseline", "centered") { r = none }
     // the role wins over `accent:` (families always pass their own as a default, so `accent:` is only the pre-role
     // fallback); with neither, the stroke's paint (none stroke: black, nothing is drawn with it unless a bar / band asks)
     let acc = if role { accent-on("rule") } else if accent != auto { accent } else {
@@ -650,6 +655,11 @@
     }
     // a none stroke draws no rule (`line` itself rejects none)
     let hr = if stroke == none { none } else { line(length: 100%, stroke: stroke) }
+    // lift auto: the rule is centred on the x-height middle of the title face (half its x-height), whatever the face
+    let lift = if lift != auto { lift } else {
+      measure(title-st(text(top-edge: "x-height", bottom-edge: "baseline")[x])).height / 2 }
+    // rule-baseline: the rule's bottom edge on the baseline (the line is centred on its own axis, so raise it by half its weight)
+    let th = if stroke == none { 0pt } else { let t = std.stroke(stroke).thickness; if t == auto { 1pt } else { t } }
     let ttl = { if mark != none { mark; h(mark-gap) }; title-st(case-heading(t, heading-case)) }
     let boxed = if dev {
         device(case-heading(t, heading-case), acc, measure(title-st(case-heading(t, heading-case))).height)
@@ -676,8 +686,12 @@
         #note
         #if r == "above" { hr; v(above-gap * rhythm) }
         #if boundary == "bar" { rect(width: 1.2cm, height: 3pt, fill: acc, stroke: none); v(above-gap * rhythm) }
-        #boxed#if r == "inline" {
-          h(inline-gap); box(width: 1fr, height: 0pt, baseline: -lift, hr)
+        #if r == "centered" {
+          box(width: 1fr, height: 0pt, baseline: -lift, hr); h(inline-gap); boxed; h(inline-gap); box(width: 1fr, height: 0pt, baseline: -lift, hr)
+        } else {
+          boxed
+          if r == "inline" { h(inline-gap); box(width: 1fr, height: 0pt, baseline: -lift, hr) }
+          if r == "baseline" { h(inline-gap); box(width: 1fr, height: 0pt, baseline: -th / 2, hr) }
         }
         #if boundary == "rule-below" { v(2pt * rhythm); hr }
         #v(below * rhythm)

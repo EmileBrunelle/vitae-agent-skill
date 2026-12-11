@@ -12,7 +12,7 @@ A value that is lib's default (`boundary` family, `meta-style` family, `contact-
 
 ## boundary
 
-`#set-boundary("<value>")`. `family` (the family's own), `rule-inline` (the rule on the title's line: the normal rule, most probable draw), `rule-above` (fill lever, never drawn), `rule-below` (only on the user's explicit request: `requested: true`, never drawn), `bar` (short bar above the title), `band` (tinted block behind the title), `tick` (left tick), `none`.
+`#set-boundary("<value>")`. `family` (the family's own), `rule-inline` (the rule on the title's line: the normal rule, most probable draw; centred on the title face's x-height), `rule-baseline` (the same rule, bottom edge on the title's baseline), `rule-centered` (title centred, a rule each side; not with `heading-place: "hang"`, which then draws no rule), `rule-above` (fill lever, never drawn), `rule-below` (only on the user's explicit request: `requested: true`, never drawn), `bar` (short bar above the title), `band` (tinted block behind the title), `tick` (left tick), `none`.
 
 ## meta-style
 

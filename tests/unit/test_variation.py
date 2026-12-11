@@ -36,6 +36,7 @@ from vitae.variation import (
     NO_HEADER_AXES,
     NO_HEADING_AXES,
     OPTIONS,
+    RULE_BOUNDARIES,
     RULE_WEIGHTS,
     SIGNATURE_BOUNDARY,
     SIGNATURE_BOUNDARY_OWNER,
@@ -581,13 +582,21 @@ def test_hand_written_axes_are_drawn_within_their_sets_and_deterministic() -> No
             assert "date-style" in p
 
 
+@pytest.mark.parametrize("value", ["rule-baseline", "rule-centered"])
+def test_new_rule_boundaries_are_drawn_and_emitted(value: str) -> None:
+    assert value in BOUNDARIES and BOUNDARY_WEIGHT[value] == 1 and value in OPTIONS["boundary"] and value in RULE_BOUNDARIES
+    assert any(draw(n, family=None, have=HAVE).get("boundary") == value for n in WIDE[:600])
+    assert lib_code({"v": "4", "seed": "x", "boundary": value}, None)["boundary"] == f'#set-boundary("{value}")'
+
+
 def test_rule_weight_only_with_a_rule_drawing_boundary() -> None:
     seen: set[str] = set()
     for n in WIDE[:600]:
         p = draw(n, family=None, have=HAVE)
-        assert ("rule-weight" in p) == (p.get("boundary") in ("rule-inline", "rule-above")), p
+        assert ("rule-weight" in p) == (p.get("boundary") in RULE_BOUNDARIES), p
         seen |= {p["boundary"]} if "rule-weight" in p else set()
-    assert seen == {"rule-inline"}                 # rule-above is the fill lever and rule-below a user request: never drawn
+    # rule-above is the fill lever and rule-below a user request: never drawn
+    assert seen == {"rule-inline", "rule-baseline", "rule-centered"}
     assert all("rule-weight" not in draw(n, family="gutter-rail", have=HAVE) for n in WIDE[:200])
 
 

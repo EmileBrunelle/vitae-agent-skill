@@ -110,6 +110,8 @@ def test_with_rule_above_unit() -> None:
     assert T.with_rule_above(DEVICE) is None
     assert T.with_rule_above('#set-boundary("rule-above")\n') is None
     assert T.with_rule_above('#set-boundary( "rule-inline" )\n') == '#set-boundary( "rule-above" )\n'
+    for value in ("rule-baseline", "rule-centered"):
+        assert T.with_rule_above(f'#set-boundary("{value}")\n') == '#set-boundary("rule-above")\n'
 
 
 @pytest.mark.parametrize("boundary", ["bar", "none", "band"])

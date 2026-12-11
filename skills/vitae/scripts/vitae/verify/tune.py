@@ -165,10 +165,10 @@ def _hold_par_over_list(text: str) -> str:
     return write_par(text, par[0], lsp)
 
 
-_SET_BOUNDARY_INLINE = re.compile(r'(#set-boundary\(\s*")rule-inline(")')
+_SET_BOUNDARY_INLINE = re.compile(r'(#set-boundary\(\s*")rule-(?:inline|baseline|centered)(")')
 _SET_BOUNDARY_CALL = re.compile(r"^\s*#set-boundary\(", re.MULTILINE)
 _RULE_INLINE_ARG = re.compile(r'(\brule:\s*")inline(")')
-_BANNER_BOUNDARY_INLINE = re.compile(r"^(\s*//\s*VARIATION:.*?\bboundary=)rule-inline\b", re.MULTILINE)
+_BANNER_BOUNDARY_INLINE = re.compile(r"^(\s*//\s*VARIATION:.*?\bboundary=)rule-(?:inline|baseline|centered)\b", re.MULTILINE)
 
 
 def with_rule_above(text: str) -> str | None:
