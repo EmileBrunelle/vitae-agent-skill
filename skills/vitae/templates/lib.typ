@@ -211,6 +211,12 @@
     }
   }
 }
+#let label-width-state = state("label-width", auto)
+#let set-label-width(value) = {
+  assert(value == auto or type(value) == length and value >= 0.8cm and value <= 3cm,
+    message: "set-label-width: auto or a length between 0.8cm and 3cm")
+  label-width-state.update(value)
+}
 #let gutter-width-state = state("gutter-width", 2.6cm)
 #let set-gutter-width(value) = {
   assert(type(value) in (length, relative, ratio), message: "set-gutter-width: the width is a length, a relative or a ratio (2.6cm, 18 %)")
@@ -835,7 +841,19 @@
            // meta-style: how the org/note line looks when the caller passes no org-st / note-st: "family" (DEFAULT: the
            // lib's own), "muted" (grey), "italic" (body colour, italic) or "plain" (body colour, roman).
            // body: content set after the lines (in the right column with "gutter"); none = the caller sets it after.
-           entry-order: auto, meta-style: auto, gutter-width: auto, body: none) = context {
+           // label: a short degree label (BS, MSc, PhD, DEC...) in a left column of `label-width` (auto: `set-label-width`, else the
+           // widest label of the document + 0.6em, 0.8 to 3 cm),
+           // the lines and `body` in the right column, so the second row and the bullets line up under the institution. The
+           // label is emitted BEFORE the lines (an extractor reads "PhD Princeton University"); the full degree name stays in
+           // the role / org text. Put the bullets in `body:` to indent them. Not combinable with date-place "gutter" (two
+           // left columns): asserted. `label-st`: `it => ...`, default 9pt bold.
+           entry-order: auto, meta-style: auto, gutter-width: auto, body: none,
+           label: none, label-width: auto, label-st: auto) = context {
+  assert(label == none or date-place != "gutter" and (date-place != auto or date-place-state.get() != "gutter"),
+    message: "entry: label (degree column) cannot be combined with date-place \"gutter\": two left columns")
+  assert(label == none or type(label) in (str, content), message: "entry: label is a short string or content")
+  assert(label-width == auto or type(label-width) == length and label-width >= 0.8cm and label-width <= 3cm,
+    message: "entry: label-width is auto or a length between 0.8cm and 3cm")
   assert(date-place == auto or date-place in ("right", "inline", "meta", "above", "gutter"),
     message: "entry: date-place must be auto, \"right\", \"inline\", \"meta\", \"above\" or \"gutter\"")
   assert(entry-order == auto or entry-order in entry-orders, message: "entry: entry-order must be auto, \"role-first\" or \"org-first\"")
@@ -890,6 +908,8 @@
   // (the gate wants the entry gap >= 1.2x the largest gap inside an entry) when a family opens its
   // item gap above its leading.
   let ab = entry-above(above, clr, gap, lift)
+  // with a label the whole entry sits in the right cell: the outer block carries the gaps, the inner blocks none
+  let (ab-in, below-in) = if label != none { (0pt, 0pt) } else { (ab, below) }
   let dated = has-text(dates)
   let note = if type(note) in (str, content) or note == none { note } else [#note]   // an int / length note is content, as before
   let date-inline = date-inline or date-place == "inline"
@@ -921,7 +941,7 @@
       bottom-edge: "baseline")[#if paren-date [ #box[#date-mark(true)#date-disp]] else [#if sc != none [~#sc] #box[#date-mark(true)#date-st(dates)]]]]
     else [#head-mark("entry", role, org: org, dated: dated, expected: expected, dates: dates)#role-st(role)],
     if inline { [] } else if dated [#date-mark(false)#date-st(dates)] else { date-st(dates) })
-  let plain = block(above: ab, below: below, sticky: true)[
+  let plain = block(above: ab-in, below: below-in, sticky: true)[
     #block(spacing: 0pt, if not anchored { head(false) } else { layout(size => context {
       // right-flushed only when, measured: the role fits its cell on ONE line
       // (a wrapped role sets the date beside its LAST line), and the org line
@@ -973,19 +993,19 @@
       // baseline of the date on the first line's baseline (the first line is the role, or the org line when org-first)
       let cap(st) = measure(st(text(bottom-edge: "baseline")[H])).height
       let dy = if org-first { measure(text(size: meta-size, bottom-edge: "baseline")[H]).height } else { cap(role-st) } - cap(date-st)
-      block(above: ab, below: below, sticky: true,
+      block(above: ab-in, below: below-in, sticky: true,
         grid(columns: (gutter-width, 1fr), column-gutter: 10pt, align: (right + top, left + top),
           [#hm#place(top + left, dm-gutter)#move(dy: if dy > 0pt { dy } else { 0pt }, date-c)],
           { lines; if body != none { body } }))
     } else if date-place == "above" {
-      block(above: ab, below: below, sticky: true)[
+      block(above: ab-in, below: below-in, sticky: true)[
         #{ set par(spacing: 0pt); hm; if dated [#dm#text(size: meta-size, date-c)#between]; lines }
         #if body != none { body }
       ]
     } else if date-place == "meta" {
       // meta: line 1 is role (or org when org-first), line 2 is org/location + date (or role + date when org-first).
       // Strictly linear, ATS-safe, never collapses to `Role — Date`.
-      block(above: ab, below: below, sticky: true)[
+      block(above: ab-in, below: below-in, sticky: true)[
         #{
           set par(spacing: 0pt)
           if org-first {
@@ -1006,7 +1026,7 @@
       // role line below runs under it; anything else sets the date inline after the org line.
       let inline-row = [#hm#org-line#if dated [#text(size: meta-size)[#inline-date-frag]]]
       let right-row = grid(columns: (1fr, auto), align: (left + bottom, right + bottom), [#hm#org-line], [#dm#date-c])
-      block(above: ab, below: below, sticky: true)[
+      block(above: ab-in, below: below-in, sticky: true)[
         #{
           set par(spacing: 0pt)
           if date-place == "inline" or not dated { inline-row } else { layout(size => context {
@@ -1022,14 +1042,35 @@
       ]
     }
   }
-  if not workday { if alt { alt-block } else if body != none { plain; body } else { plain } } else {
+  let labelled(inner) = {
+    let lst = if label-st == auto { it => text(size: 9pt, weight: "bold", it) } else { label-st }
+    let ltxt = head-plain(label)
+    // auto width: the widest label of the whole document (each labelled entry emits its text as <vitae-degree-label>, read
+    // back here) plus 0.6em, within 0.8 to 3 cm; the column holds the gap, so every labelled entry aligns
+    let lw = {
+      let w = label-width-state.get()
+      let w = if label-width != auto { label-width } else { w }
+      if w != auto { w } else {
+        let all = query(<vitae-degree-label>).map(m => m.value) + (ltxt,)
+        calc.min(3cm, calc.max(0.8cm, calc.max(..all.map(t => measure(lst(t)).width)) + 0.6em.to-absolute()))
+      }
+    }
+    let cap(st) = measure(st(text(bottom-edge: "baseline")[H])).height
+    let first-cap = if entry-order == "org-first" and has-line { measure(text(size: meta-size, bottom-edge: "baseline")[H]).height } else { cap(role-st) }
+    let dy = first-cap - cap(lst)
+    block(above: ab, below: below, sticky: true,
+      grid(columns: (lw, 1fr), column-gutter: 0pt, align: (left + top, left + top),
+        [#metadata(ltxt) <vitae-degree-label>#part-mark("label", box(width: lw), extra: (colw: lw.pt(), ltxt: ltxt))#move(dy: if dy > 0pt { dy } else { 0pt }, lst(label))],
+        { inner; if body != none and not alt { body } }))
+  }
+  if not workday { if label != none { labelled(if alt { alt-block } else { plain }) } else if alt { alt-block } else if body != none { plain; body } else { plain } } else {
     // Workday parse-only copy: one field per line, Employer / Title / Dates
     // (education: School / Degree / Dates), then the descriptor line.
     // Volunteer/involvement/projects sections keep the plain entry.
     let sec = wd-section-name.get()
     if wd-keeps(sec) { plain; body } else {
       let note = if note != none and wd-is-edu(sec) { wd-nocity(note) } else { note }
-      block(above: ab, below: below, sticky: true)[
+      block(above: ab-in, below: below-in, sticky: true)[
         #par[#org-st(org)#linebreak()#role-st(role)#linebreak()#date-st(wd-present(dates))]
         #if note != none [
           #v(gap)

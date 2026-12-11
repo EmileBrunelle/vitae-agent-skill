@@ -67,6 +67,8 @@ Measured on 4 profile extractions (extractions 3-6, 2026-10-28, FR and EN CVs). 
 - **French month abbreviations**: `juill.` is not recognised (the range collapsed to "aoû 2019") while `sept.`, `janv.`, `févr.`, `déc.` are. Do NOT change the abbreviation: `juill.` is the correct French abbreviation.
 - **Any manual profile edit is wiped by a re-upload**: edit last.
 
+Degree label column (not an extraction finding): `entry(label:)` with `entry-order: "org-first"` keeps "label, school" first in reading order ([`design/devices.md`](design/devices.md) § degree-column); the full degree name stays in the entry text, since keyword matching reads the words.
+
 ## Tagged PDF: PDF/UA-1 and PDF/A-2a
 
 Every compile asks Typst for `a-2a,ua-1` (the CLI flag is `--pdf-standard a-2a,ua-1`, typst-py takes `pdf_standards=["a-2a", "ua-1"]`). The PDF then carries a structure tree, `/MarkInfo`, `/Lang` and XMP declarations that screen readers, accessibility checkers and archives read, and a screen reader hears the same order the extraction shows. Typst refuses to write the file when the document breaks the standard:
