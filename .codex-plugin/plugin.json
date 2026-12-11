@@ -14,6 +14,6 @@
     "longDescription": "An agent skill for building résumés and CVs in Typst that pass both filters: automated screening (ATS — Applicant Tracking Systems — and AI screeners) and the human 30-second scan.",
     "developerName": "EmileBrunelle",
     "category": "Productivity",
-    "capabilities": []
+    "capabilities": ["Interactive", "Read", "Write"]
   }
 }
