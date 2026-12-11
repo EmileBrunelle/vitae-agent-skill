@@ -36,7 +36,7 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.492em, spacing: 0.652em)
+#set par(justify: false, leading: 0.48em, spacing: 0.63em)
 
 // device: short heavy accent bar 20 a large serif title (magazine kicker rule)
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
@@ -61,7 +61,7 @@
 // skills: serif bold label, thin accent tick (vector), sans items
 #let skill(cat, items) = srow([#text(font: dispf, size: 11pt, weight: "bold")[#cat] #box(width: 3pt, height: 3pt, fill: accent, baseline: -2pt)], items)
 
-#set list(marker: list-marker("dash", dark), indent: 10pt, spacing: 0.652em, body-indent: 6pt)
+#set list(marker: list-marker("dash", dark), indent: 10pt, spacing: 0.63em, body-indent: 6pt)
 
 // header: oversized serif name, then role line left / 2-line contact block right (column = natural width, max 55%); contact never shares a y-range with the name. No photo is wired: a photo would take the right end of the name row
 #block(above: 0pt, below: 12pt * rhythm)[
