@@ -33,6 +33,7 @@ from vitae.verify.groups.section_gap import SECTION_BELOW_MAX_EM
 from vitae.verify.pdf import compile_or_messages, compile_pdf, count_pages, family_from_path, render_pngs
 from vitae.verify.typst import (
     doc_body_size,
+    doc_par_list,
     heading_size,
     list_rules,
     par_scope,
@@ -83,7 +84,7 @@ def _with_rhythm(text: str, leading: float, spacing: float) -> str:
     out = write_par(text, leading, spacing)
     if not par or par[0] <= 0:
         return out
-    return _hold_list_gap(text, scale_list_spacing(out, leading / par[0], par_scope(text)))
+    return _hold_par_over_list(_hold_list_gap(text, scale_list_spacing(out, leading / par[0], par_scope(text))))
 
 
 def _with_gap_scale(text: str, rhythm: float) -> str:
@@ -96,7 +97,7 @@ def _with_gap_scale(text: str, rhythm: float) -> str:
     factor = rhythm / cur
     out = write_par(write_rhythm(text, rhythm), par[0], par[1] * factor)
     out = scale_list_spacing(out, factor, par_scope(text))
-    return _hold_section_below(text, _hold_list_gap(text, out), cur, rhythm)
+    return _hold_section_below(text, _hold_par_over_list(_hold_list_gap(text, out)), cur, rhythm)
 
 
 # the family's `lib-section(... below: Npt, rhythm: rhythm ...)`: `below` is scaled by the rhythm inside lib.typ
@@ -152,6 +153,16 @@ def _hold_list_gap(before: str, after: str) -> str:
         value = target_em * (a.size if a.unit == "pt" else 1.0)
         out = f"{out[:a.start]}{value:.3f}{out[a.end:]}"
     return out
+
+
+def _hold_par_over_list(text: str) -> str:
+    """`text` with the paragraph spacing raised to the list item spacing when the list gap floor (_hold_list_gap) pushed
+    the item gap above it: the bullets of one group must not sit farther apart than separate blocks (core.md, the
+    gate's list-gap WARN). Only an explicit numeric list spacing counts; the text is returned as is otherwise."""
+    par, lsp = read_par(text), doc_par_list(text)[1]
+    if par is None or not lsp or lsp <= par[1]:
+        return text
+    return write_par(text, par[0], lsp)
 
 
 _SET_BOUNDARY_INLINE = re.compile(r'(#set-boundary\(\s*")rule-inline(")')

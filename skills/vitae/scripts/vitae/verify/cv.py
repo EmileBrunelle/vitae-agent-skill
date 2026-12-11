@@ -59,7 +59,7 @@ from vitae.verify.review_record import (
     visual_report_line,
 )
 from vitae.verify.source import drawn_fill, fill_args_ok
-from vitae.verify.typst import doc_body_size, doc_par_list
+from vitae.verify.typst import doc_body_size, doc_par_list, read_par
 from vitae.verify.variation import declares_boundary_none, pages_hint
 
 # ---------- main gate ----------
@@ -428,6 +428,29 @@ _BODY_SIZE_WARN = ("WARN  body text {z:g}pt (shipped templates stay at 10.5-11pt
                    "instead; if the facts are exhausted, accept the lower fill and tell the user")
 
 
+_LIST_GAP_WARN = ("WARN  list item spacing {s:.3f}em is larger than the paragraph spacing {p:.3f}em: the bullets of one "
+                  "group sit farther apart than separate blocks (proximity inverted, the page reads airy). Keep "
+                  "`#set list(spacing:)` at or under `#set par(spacing:)` and close to the leading ({l:.3f}em): lower the "
+                  "list spacing, or raise the paragraph spacing")
+
+
+def _list_gap_warn(typ: str) -> str:
+    """The WARN line when cv.typ declares a list item spacing above its paragraph spacing, else ''. Reads the same
+    declarations as the tuner (`read_par`: the last top-level `#set par(leading:, spacing:)`; `doc_par_list`: the
+    last numeric `#set list(spacing:)`); a list with no numeric spacing follows Typst's own default and is silent."""
+    try:
+        text = Path(typ).read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    par = read_par(text)
+    lsp = doc_par_list(text)[1]
+    if par is None or not (lsp and lsp > 0):
+        return ""
+    if lsp > par[1] + 1e-9:
+        return _LIST_GAP_WARN.format(s=lsp, p=par[1], l=par[0])
+    return ""
+
+
 def _body_size_warn(typ: str) -> str:
     """The WARN line when cv.typ's top-level body text size is above BODY_SIZE_WARN, else ''."""
     try:
@@ -478,7 +501,8 @@ def _check_cv(typ: str, target: PageTarget, *, facts: str | None = None, allow_p
     drawn, drawn_warns = drawn_fill(typ)
     for w in drawn_warns:
         print(w)
-    lead_warn = _leading_warn(typ, int(expected) if expected.isdigit() else 1)
+    lead_warn = "\n".join(w for w in (_leading_warn(typ, int(expected) if expected.isdigit() else 1),
+                                      _list_gap_warn(typ)) if w)
     if lead_warn:
         print(lead_warn)
     size_warn = _body_size_warn(typ)

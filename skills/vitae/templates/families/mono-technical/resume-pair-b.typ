@@ -37,7 +37,7 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.531em, spacing: 0.602em)
+#set par(justify: false, leading: 0.531em, spacing: 0.701em)
 
 // device: a filled hue-A square, then the title in the MONO face. No rules.
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
@@ -69,7 +69,7 @@
 #let skill(cat, items) = srow([#text(font: dispf, size: 8.5pt, weight: "bold", fill: accent)[#upper(cat)] #text(font: dispf, size: 8.5pt, fill: accent2)[=]], items)
 
 #set list(marker: bullet-marked(box(width: 3pt, height: 3pt, fill: accent2, baseline: -0.5pt)),
-  indent: 10pt, spacing: 0.744em, body-indent: 7pt)
+  indent: 10pt, spacing: 0.701em, body-indent: 7pt)
 
 // header: name, role, then the contacts on ONE mono line (spec-sheet footer)
 #block(above: 0pt, below: 12pt * rhythm)[

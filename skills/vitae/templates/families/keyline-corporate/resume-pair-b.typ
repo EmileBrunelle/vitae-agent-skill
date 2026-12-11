@@ -35,7 +35,7 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.525em, spacing: 0.615em)
+#set par(justify: false, leading: 0.525em, spacing: 0.675em)
 
 // device: a `soft` rule ACROSS the boundary, plus the accent keyline down the
 // left of the title. The rule is what separates sections — the vertical

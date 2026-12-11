@@ -34,7 +34,7 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.518em, spacing: 0.618em)
+#set par(justify: false, leading: 0.518em, spacing: 0.688em)
 #show link: set text(fill: accent)
 
 // device: none — whitespace and a size/weight step do all the delimiting
@@ -53,7 +53,7 @@
 #let skill(cat, items) = srow([#drawn-marker("dash", accent, bold: true)#h(6pt)#text(weight: "semibold")[#cat] —], items, hang: 16pt)
 
 #set list(marker: list-marker("dash", accent, bold: true), indent: 10pt,
-  spacing: 0.706em, body-indent: 6pt)
+  spacing: 0.688em, body-indent: 6pt)
 
 // header: name + subtitle left, contacts on two left-aligned lines below
 #block(above: 0pt, below: 12pt * rhythm)[

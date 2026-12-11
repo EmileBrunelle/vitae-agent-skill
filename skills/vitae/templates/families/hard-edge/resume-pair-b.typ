@@ -8,7 +8,7 @@
 // unbreakable mark+value box, platform marks, generic icon sets, specialities).
 #import "../../lib.typ": *
 // vertical rhythm: 1.000 as designed; a tuner stretches every pt gap through it
-#let rhythm = 0.981
+#let rhythm = 0.978
 #let accent = rgb("#b3261e")    // hue A — the monogram block + the specialities line
 #let accent2 = rgb("#0f4c5c")   // hue B — the dates, the markers, the icons
 // DUOTONE family (core.md § Duotone): the pair is validated together —
@@ -40,7 +40,7 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.548em, spacing: 0.626em)
+#set par(justify: false, leading: 0.548em, spacing: 0.699em)
 
 // DEVICE: the title KNOCKED OUT of a hard black slab, the slab only as wide as
 // its own title — nothing full-width anywhere in the document. Square corners,

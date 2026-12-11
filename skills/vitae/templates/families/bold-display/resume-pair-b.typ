@@ -38,7 +38,7 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.590em, spacing: 0.670em)
+#set par(justify: false, leading: 0.590em, spacing: 0.760em)
 
 // device: oversized dark title, then a heavy accent rule on the title's own line out to the margin
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device

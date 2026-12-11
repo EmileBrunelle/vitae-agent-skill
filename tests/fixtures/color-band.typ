@@ -6,7 +6,7 @@
 // mark+value box, platform marks, generic icon sets).
 #import "../../skills/vitae/templates/lib.typ": *
 // vertical rhythm: 1.000 as designed; a tuner stretches every pt gap through it
-#let rhythm = 0.981
+#let rhythm = 0.966
 #let accent = rgb("#1f3a5f")    // hue A — the band + the heading bars
 #let accent2 = rgb("#502d66")   // hue B — the dates + the list markers
 // DUOTONE family (core.md § Duotone): the pair is validated together
@@ -36,7 +36,7 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.583em, spacing: 0.631em)
+#set par(justify: false, leading: 0.583em, spacing: 0.743em)
 
 // device: heading reversed out of a solid accent bar, no rules at all
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
@@ -62,7 +62,7 @@
   brk: true, brk-gap: 2pt * rhythm, above: auto, below: 0pt)
 
 #set list(marker: list-marker("dot", accent2, bold: true), indent: 10pt,
-  spacing: 0.753em, body-indent: 6pt)
+  spacing: 0.743em, body-indent: 6pt)
 
 // header: full-width accent band (page 1 only) — lib.typ `masthead` grows with the text
 #masthead(accent, rhythm: rhythm)[

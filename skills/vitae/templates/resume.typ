@@ -44,7 +44,7 @@
 #set text(font: ("Carlito", "Noto Sans", "Liberation Sans"), size: 10.5pt,
   lang: "en", fill: dark, hyphenate: false)
 // Primary fill-tuning knobs ↓ (±0.01-0.03em steps)
-#set par(justify: false, leading: 0.573em, spacing: 0.653em)
+#set par(justify: false, leading: 0.573em, spacing: 0.743em)
 
 // ---------- Primitives ----------
 // One unbreakable block per section: never split across pages (lib.typ's `section`).
@@ -76,7 +76,7 @@
 #let skill(cat, items) = srow(text(weight: "semibold")[#cat:], items)
 
 #set list(marker: list-marker("dash", accent, bold: true), indent: 10pt,
-  spacing: 0.785em, body-indent: 6pt)
+  spacing: 0.743em, body-indent: 6pt)
 
 // ---------- Header (centered; platform marks only, no generic icons) ----------
 // The marks are vector and emit no text; the readable URL beside each one is

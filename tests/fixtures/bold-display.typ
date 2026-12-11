@@ -39,13 +39,13 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.502em, spacing: 0.582em)
+#set par(justify: false, leading: 0.502em, spacing: 0.672em)
 
 // device: oversized dark title, then a heavy accent rule on the title's own line out to the margin
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
 #let section(t, body, airy: false, boundary: auto, heading-case: "normal", heading-place: "above") = {
   lib-section(t, body,
-    above: if airy { 21.5pt } else { 16.5pt }, below: 10.5pt, rhythm: rhythm, accent: accent2,
+    above: if airy { 21.5pt } else { 17.5pt }, below: 10.5pt, rhythm: rhythm, accent: accent2,
     title-st: it => text(font: dispf, size: 13pt, weight: "bold", fill: dark, upper(it)),
     boundary: boundary, heading-case: heading-case, heading-place: heading-place,
     device: (title, acc, h) => [
