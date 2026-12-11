@@ -7,5 +7,9 @@
   "homepage": "https://github.com/EmileBrunelle/vitae-agent-skill",
   "repository": "https://github.com/EmileBrunelle/vitae-agent-skill",
   "keywords": ["resume", "cv", "typst", "ats"],
-  "icon": "./assets/icon.png"
+  "icon": "./assets/icon.png",
+  "documentationUrl": "https://github.com/EmileBrunelle/vitae-agent-skill#readme",
+  "supportUrl": "https://github.com/EmileBrunelle/vitae-agent-skill/issues",
+  "privacyPolicyUrl": "https://github.com/EmileBrunelle/vitae-agent-skill/blob/main/PRIVACY.md",
+  "termsOfServiceUrl": "https://github.com/EmileBrunelle/vitae-agent-skill/blob/main/LICENSE"
 }

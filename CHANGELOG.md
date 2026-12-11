@@ -2,6 +2,12 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## Unreleased
+
+### Added
+
+- Directory listing links in the Claude Code manifest (`skills/vitae/.claude-plugin/plugin.json`): `documentationUrl`, `supportUrl` (GitHub issues), `privacyPolicyUrl` (`PRIVACY.md`) and `termsOfServiceUrl` (`LICENSE`), the fields Anthropic's plugin directory reads; Claude Code ignores them at load time. The root `plugin.json` (Agent Plugins schema, no extra keys allowed) and the marketplace entries stay as they are.
+
 ## 0.19.1 - 2026-12-11
 
 ### Added
