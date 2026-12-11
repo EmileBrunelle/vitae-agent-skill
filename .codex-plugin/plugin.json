@@ -20,7 +20,14 @@
     "termsOfServiceURL": "https://github.com/EmileBrunelle/vitae-agent-skill/blob/main/LICENSE",
     "composerIcon": "./skills/vitae/assets/icon.png",
     "logo": "./skills/vitae/assets/icon.png",
-    "screenshots": ["./docs/assets/example-1page.webp", "./docs/assets/example-1page-fr.webp"],
+    "screenshots": [
+      "./docs/assets/listing/01-cover.webp",
+      "./docs/assets/listing/02-cv-detail.webp",
+      "./docs/assets/listing/03-families.webp",
+      "./docs/assets/listing/04-one-and-two-page.webp",
+      "./docs/assets/listing/05-ats-proof.webp",
+      "./docs/assets/listing/06-families-overview.webp"
+    ],
     "defaultPrompt": ["Build a one-page resume from my notes", "Tailor my CV to this job posting"]
   }
 }
