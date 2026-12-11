@@ -7,8 +7,6 @@ index-margin family), `skills-form` table, `languages-form` table; the
 exclusions are the draw's own tables (`NO_HEADING_AXES`, `INDEX_MARGIN_FAMILIES`). The review-record FAIL (step 7) is not the subject."""
 from __future__ import annotations
 
-import fcntl
-import os
 import re
 import subprocess
 import sys
@@ -122,49 +120,39 @@ def build(text: str, family: str, axis: str, value: str) -> tuple[str, str]:
 
 
 BATCH = Path(__file__).with_name("verify_batch.py")
+DRAWN_FAMILIES = [f for f in FAMILIES if any(d[0] == f for d in DRAWABLE)]
 
 
-def batch_output(scratch: Path, log_dir: Path, run_id: str, family: str) -> str:
-    """The output of ONE `verify_batch.py` process over every drawable variant of `family` (the per-process start-up and
-    preflight are paid once per family, not once per case). Under xdist the workers share the result through a file in
-    the log dir, named after the run (`testrunuid`) so a reused `--vitae-out` never serves a stale one: the first worker
-    to ask runs the batch in its own scratch copy under a lock, the others read the file. That keeps the global
-    `worksteal` scheduling (no `xdist_group`, which only `loadgroup` honours)."""
-    done = log_dir / f"drawn-batch-{run_id}-{family}.log"
-    with (log_dir / f"drawn-batch-{run_id}-{family}.lock").open("w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        if done.is_file():
-            return done.read_text(encoding="utf-8")
-        fam = scratch / "templates" / "families" / family
-        base = (fam / "resume.typ").read_text(encoding="utf-8")
-        files: list[str] = []
-        for f, axis, value in DRAWABLE:
-            if f == family:
-                src = fam / f"drawn-{axis}-{value}.typ"      # beside the family file: the same ../../lib.typ, under templates/
-                src.write_text(build(base, family, axis, value)[0], encoding="utf-8")
-                files.append(str(src.relative_to(scratch)))
-        lo, hi = FAMILY_TABLE[family]["page"]["fill"].split("-")
-        v = subprocess.run([sys.executable, "-I", str(BATCH), "scripts", "1", lo, hi, *files], cwd=scratch,
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False, timeout=1800)
-        tmp = done.with_suffix(".tmp")
-        tmp.write_text(v.stdout, encoding="utf-8")
-        tmp.replace(done)
-        return v.stdout
-
-
-@pytest.mark.parametrize(("family", "axis", "value"), DRAWABLE, ids=[f"{a}={v}-{f}" for f, a, v in DRAWABLE])
-def test_drawn_line_after_the_lib_import_passes_the_mechanical_gates(scratch: Path, log_dir: Path, request: pytest.FixtureRequest, family: str, axis: str, value: str) -> None:
-    if (family, f"{axis}={value}") in KNOWN:
-        request.applymarker(pytest.mark.xfail(strict=True, reason="\n".join(KNOWN[family, f"{axis}={value}"])))
-    workerinput = getattr(request.config, "workerinput", {})
-    run_id = str(workerinput.get("testrunuid", f"main-{os.getpid()}"))
-    whole = batch_output(scratch, log_dir, run_id, family)
-    name = f"templates/families/{family}/drawn-{axis}-{value}.typ"
-    sections = split_sections(whole, [name])
-    assert name in sections, f"{family} {axis}={value}: no section in the batch output\n--- tail ---\n{whole[-2000:]}"
-    out = sections[name]
-    line = build((scratch / "templates" / "families" / family / "resume.typ").read_text(encoding="utf-8"), family, axis, value)[1]
-    # page count, fill and canyon depend on the content length and are tuned after the pick (step 5); what a pick must
-    # never cause is a broken separation / proximity / overlap / extraction
-    fails = [ln for ln in out.splitlines() if ln.startswith("FAIL") and not ln.startswith(RESIZED)]
-    assert not fails, f"{family} {axis}={value} ({line}):\n" + "\n".join(fails) + "\n--- tail ---\n" + out[-2000:]
+@pytest.mark.parametrize("family", DRAWN_FAMILIES)
+def test_drawn_lines_after_the_lib_import_pass_the_mechanical_gates(scratch: Path, family: str) -> None:
+    """ONE `verify_batch.py` process over every drawable variant of the family (the per-process start-up and preflight
+    are paid once per family, not once per case); the per-case verdicts are collected and every failing case is named
+    (axis=value and its drawn line) in the one assertion message. A KNOWN case must still fail (the strict xfail)."""
+    fam = scratch / "templates" / "families" / family
+    base = (fam / "resume.typ").read_text(encoding="utf-8")
+    cases: dict[str, tuple[str, str]] = {}               # file relative to scratch (= banner name) -> (axis=value, drawn line)
+    for f, axis, value in DRAWABLE:
+        if f == family:
+            src = fam / f"drawn-{axis}-{value}.typ"      # beside the family file: the same ../../lib.typ, under templates/
+            text, line = build(base, family, axis, value)
+            src.write_text(text, encoding="utf-8")
+            cases[str(src.relative_to(scratch))] = (f"{axis}={value}", line)
+    lo, hi = FAMILY_TABLE[family]["page"]["fill"].split("-")
+    v = subprocess.run([sys.executable, "-I", str(BATCH), "scripts", "1", lo, hi, *cases], cwd=scratch,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False, timeout=1800)
+    sections = split_sections(v.stdout, list(cases))
+    problems: list[str] = []
+    for rel, (case, line) in cases.items():
+        label = f"{family} {case} ({line})"
+        if rel not in sections:
+            problems.append(f"{label}: no section in the batch output")
+            continue
+        # page count, fill and canyon depend on the content length and are tuned after the pick (step 5); what a pick must
+        # never cause is a broken separation / proximity / overlap / extraction
+        fails = [ln for ln in sections[rel].splitlines() if ln.startswith("FAIL") and not ln.startswith(RESIZED)]
+        if (family, case) in KNOWN:
+            if not fails:
+                problems.append(f"{label}: listed in KNOWN but passes")
+        elif fails:
+            problems.append(f"{label}:\n  " + "\n  ".join(fails))
+    assert not problems, "\n".join(problems) + "\n--- tail ---\n" + v.stdout[-2000:]
