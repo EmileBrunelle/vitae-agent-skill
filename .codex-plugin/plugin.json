@@ -5,6 +5,7 @@
   "author": { "name": "Émile Brunelle" },
   "homepage": "https://github.com/EmileBrunelle/vitae-agent-skill",
   "repository": "https://github.com/EmileBrunelle/vitae-agent-skill",
+  "documentationUrl": "https://github.com/EmileBrunelle/vitae-agent-skill#readme",
   "license": "MIT",
   "keywords": ["resume", "cv", "typst", "ats"],
   "skills": "./skills/",

@@ -7,7 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 ### Added
 
 - `PRIVACY.md` at the repo root (no data collected; the one outbound request, to the Iconify API, and what it carries), linked from the Codex manifest as `privacyPolicyURL`, with `termsOfServiceURL` pointing at `LICENSE`.
-- `.agents/plugins/marketplace.json` (Codex marketplace entry: `AVAILABLE`, authentication `ON_INSTALL`, category Productivity) and `screenshots` / `defaultPrompt` in the Codex manifest `interface`, so registries stop reporting the install policy, sign-in and screenshots as missing.
+- `.agents/plugins/marketplace.json` (Codex marketplace entry: `AVAILABLE`, authentication `ON_INSTALL`, category Productivity) plus `documentationUrl` and `screenshots` / `defaultPrompt` in the Codex manifest, so registries stop reporting the install policy, sign-in and screenshots as missing.
 - New `soft-hyphens` check in `verify` (extraction gates, resumes) and in the academic CV gate: FAIL when the PDF text layer holds soft hyphens (U+00AD, or U+FFFE, pdfium's mark for the same thing), which `hyphenate: true` writes at each hyphenated line end and which `pdftotext -layout` and other parsers that do not dehyphenate return as split words; the line gives the count, up to 3 fragments, the cause and the fix: `hyphenate: false`, or removing the `-?`, `sym.hyph.soft` or literal U+00AD the source writes itself. OK otherwise.
 
 ## 0.19.0 - 2026-12-11
