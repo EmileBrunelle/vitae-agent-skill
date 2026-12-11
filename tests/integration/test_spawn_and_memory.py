@@ -118,6 +118,7 @@ def runs(tmp_path_factory: pytest.TempPathFactory) -> Generator[Callable[[str], 
     measure all three cases (and the warm-up) for each of the tests it was given. VITAE_TYPST=cli: the budget counts
     the typst processes spawned, which only the CLI route has (typst-py runs in-process)."""
     from vitae.core import env
+    mp = pytest.MonkeyPatch()   # module-scoped fixture: the function-scoped `monkeypatch` is not available; undone at teardown
 
     def copy(name: str) -> Path:
         d = tmp_path_factory.mktemp(name)
@@ -125,7 +126,7 @@ def runs(tmp_path_factory: pytest.TempPathFactory) -> Generator[Callable[[str], 
         return d
 
     def measure(name: str) -> Run:
-        os.environ["VITAE_TYPST"] = "cli"   # (the autouse fixture of conftest clears it around each test)
+        mp.setenv("VITAE_TYPST", "cli")   # (the autouse fixture of conftest clears it around each test)
         env.typst_route.cache_clear()
         if not _WARM[0]:
             rel, pages, fill = CASES["resume-1page"]
@@ -136,7 +137,7 @@ def runs(tmp_path_factory: pytest.TempPathFactory) -> Generator[Callable[[str], 
             _RUNS[name] = _gate_academic(copy(name), case[0]) if name == "academic" else _gate(copy(name), *case)
         return _RUNS[name]
     yield measure
-    os.environ.pop("VITAE_TYPST", None)
+    mp.undo()
     env.typst_route.cache_clear()
 
 
