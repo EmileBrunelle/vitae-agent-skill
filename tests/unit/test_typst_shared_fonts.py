@@ -1,8 +1,8 @@
 """The typst-py font store is built once per (module, TYPST_FONT_PATHS) and handed to every Compiler, so a Compiler
 does not rescan the system fonts (~40 ms each); a Fonts() that fails degrades to the plain `font_paths` list."""
 import types
-from pathlib import Path
 from collections.abc import Iterator
+from pathlib import Path
 from typing import ClassVar
 
 import pytest
