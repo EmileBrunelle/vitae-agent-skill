@@ -164,7 +164,7 @@ def test_hang_width_limit_case_and_default_above(tmp_path: Path) -> None:
     assert w["Experience"][3] < w["content-line"][1]
 
 
-@pytest.mark.parametrize("boundary", ["rule-above", "rule-below", "bar", "band", "tick", "none"])
+@pytest.mark.parametrize("boundary", ["rule-inline", "rule-above", "rule-below", "bar", "band", "tick", "none"])
 def test_boundary_values_are_recorded(tmp_path: Path, boundary: str) -> None:
     assert axes(build(tmp_path, sec(f'boundary: "{boundary}"'))) == [("boundary", boundary)]
 
@@ -305,3 +305,29 @@ def test_a_none_section_beside_a_default_one_does_not_declare_the_document(tmp_p
     both: list[object] = [{"axis": a, "value": v} for a, v in axes(build(tmp_path, sec('boundary: "none"') + "\n" + sec()))]
     only: list[object] = [{"axis": a, "value": v} for a, v in axes(build(tmp_path, sec('boundary: "none"') + "\n" + sec('boundary: "none"')))]
     assert not declares_boundary_none(both) and declares_boundary_none(only)
+
+
+def test_rule_inline_boundary_draws_the_rule_on_the_titles_line(tmp_path: Path) -> None:
+    """`boundary: "rule-inline"` = `rule: "inline"`: the title, then a rule to the margin on the title's own row, no room
+    reserved above or below; the body starts where the `below` gap puts it."""
+    build(tmp_path, sec('boundary: "none"'))
+    none_w = words(tmp_path)
+    build(tmp_path, sec('boundary: "rule-inline"'))
+    w = words(tmp_path)
+    assert axes(tmp_path / "t.typ") == [("boundary", "rule-inline")]
+    assert w["Experience"][1] == pytest.approx(none_w["Experience"][1], abs=0.5)        # nothing above the title
+    assert w["content-line"][1] == pytest.approx(none_w["content-line"][1], abs=0.5)    # and no height added: same line
+    subprocess.run(["pdftoppm", "-r", "72", "-png", "-singlefile", str(tmp_path / "t.pdf"), str(tmp_path / "p")], check=True)
+    im = Image.open(tmp_path / "p.png").convert("L")
+    y0, y1 = round(w["Experience"][1]), round(w["Experience"][3])            # the title's own row
+    right = [gp(im, (x, y)) for y in range(y0, y1 + 1) for x in range(int(w["Experience"][2]) + 12, im.width - 40)]
+    assert min(right) < 255 - 20, "no rule on the title's line, right of the title"
+    build(tmp_path, sec('boundary: "family", rule: "inline"'))
+    assert words(tmp_path)["content-line"][1] == pytest.approx(w["content-line"][1], abs=0.1)   # same geometry as rule: "inline"
+
+
+def test_rule_below_records_the_users_request_only_when_declared(tmp_path: Path) -> None:
+    assert axes(build(tmp_path, sec('boundary: "rule-below"'))) == [("boundary", "rule-below")]
+    assert axes(build(tmp_path, sec('boundary: "rule-below", requested: true'))) == [
+        ("boundary", "rule-below"), ("boundary-requested", "true")]
+    assert axes(build(tmp_path, sec('boundary: "rule-inline", requested: true'))) == [("boundary", "rule-inline")]

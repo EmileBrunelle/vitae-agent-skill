@@ -8,7 +8,7 @@
 // unbreakable mark+value box, platform marks, generic icon sets, specialities).
 #import "../../lib.typ": *
 // vertical rhythm: 1.000 as designed; a tuner stretches every pt gap through it
-#let rhythm = 0.990
+#let rhythm = 1.059
 #let accent = rgb("#b3261e")    // hue A — the monogram block + the specialities line
 #let accent2 = rgb("#0f4c5c")   // hue B — the dates, the markers, the icons
 // DUOTONE family (core.md § Duotone): the pair is validated together —
@@ -40,7 +40,7 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.529em, spacing: 0.613em)
+#set par(justify: false, leading: 0.529em, spacing: 0.748em)
 
 // DEVICE: the title KNOCKED OUT of a hard black slab, the slab only as wide as
 // its own title — nothing full-width anywhere in the document. Square corners,
@@ -115,7 +115,7 @@
 // List marker: a hard-bordered SQUARE OUTLINE, drawn (emits no text). Nobody
 // else uses an outlined marker — mono-technical's is filled.
 #set list(marker: bullet-marked(box(width: 4pt, height: 4pt, baseline: -0.5pt,
-    stroke: 1pt + accent2)), indent: 10pt, spacing: 0.725em, body-indent: 7pt)
+    stroke: 1pt + accent2)), indent: 10pt, spacing: 0.748em, body-indent: 7pt)
 
 // HEADER: MONOGRAM + TWO ZONES. A hard-bordered square holds the initials
 // reversed out of hue A, the name sits beside it, then the specialities line
@@ -182,7 +182,7 @@ with the field's key terms in *bold*.]
 #section("[Target-field] Experience")[
 
 #job("[Role]", "[Employer]", "[Mon YYYY or YYYY, as stated] – [Mon YYYY or YYYY, as stated, or present]",
-  "[City, Region] · [descriptor, only if the facts or employer's site say it] · [contract or mode, if stated]")
+  "[City, Region] · [descriptor, only if stated] · [contract or mode, if stated]")
 - [Action verb] [what, from the facts][, outcome, if stated].
 - [Action verb] [what, from the facts][, outcome, if stated].
 - [Action verb] [what, from the facts][, outcome, if stated].
@@ -213,7 +213,7 @@ with the field's key terms in *bold*.]
 // ---------- Education: the SAME entry shape as the jobs (dates right-flush) ----------
 #section("Education")[
 #job("[Credential, as printed]", "[Institution]", "[YYYY] – [YYYY]",
-  "[City, Region] · [one fact the facts give: course, mention or grade — or ask] · [second fact the facts give, if any]")
+  "[City, Region] · [course, mention or grade — or ask] · [second fact, if any]")
 ]
 
 // ---------- Languages: as the facts state them; "Bilingual" only if two are fluent/native ----------

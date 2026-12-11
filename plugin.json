@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "vitae",
+  "version": "0.18.1",
+  "description": "Build ATS- and human-optimized résumés and CVs in Typst with exact page control and an adversarial review loop.",
+  "author": { "name": "EmileBrunelle" },
+  "license": "MIT",
+  "homepage": "https://github.com/EmileBrunelle/vitae-agent-skill",
+  "repository": "https://github.com/EmileBrunelle/vitae-agent-skill",
+  "keywords": ["resume", "cv", "typst", "ats"]
+}

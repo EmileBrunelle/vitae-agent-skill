@@ -58,6 +58,7 @@ max-statements = 50     # ruff default
 "skills/vitae/scripts/vitae/verify/fonts.py" = ["C901"]
 "skills/vitae/scripts/vitae/verify/gates.py" = ["PLR0913"]
 "skills/vitae/scripts/vitae/verify/groups/dates.py" = ["PLR0913"]
+"skills/vitae/scripts/vitae/verify/groups/date_line.py" = ["PLR0913"]
 "skills/vitae/scripts/vitae/verify/groups/ink.py" = ["PLR0913"]
 "skills/vitae/scripts/vitae/verify/groups/proximity.py" = ["PLR0913"]
 "skills/vitae/scripts/vitae/verify/jsonout.py" = ["C901"]

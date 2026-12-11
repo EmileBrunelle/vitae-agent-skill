@@ -2,6 +2,7 @@
 
 No `import verify`. Each gate lives in its own module; this package re-exports the names its importers use.
 """
+from vitae.verify.groups.date_line import check_date_line
 from vitae.verify.groups.dates import ENTRY_MARKS, check_date_adjacency, entry_records, first_word, y_center
 from vitae.verify.groups.ink import page_ink_gap
 from vitae.verify.groups.names import check_duplicate_names
@@ -34,6 +35,7 @@ __all__ = [
     "ContactValues",
     "KMark",
     "check_date_adjacency",
+    "check_date_line",
     "check_duplicate_names",
     "check_group_proximity",
     "entry_records",

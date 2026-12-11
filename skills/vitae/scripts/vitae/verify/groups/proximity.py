@@ -1,6 +1,7 @@
 """Whole-group proximity: optical line gaps, group measurement and the group/section proximity gate."""
 from __future__ import annotations
 
+import re
 import statistics
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -29,7 +30,9 @@ from vitae.verify.bounds import density_guard, page_at
 from vitae.verify.columns import column_starts
 from vitae.verify.groups.ink import page_ink_gap
 from vitae.verify.groups.query import LineSet, PageIndex, gnorm, typst_query
+from vitae.verify.groups.section_gap import section_gap_finding
 from vitae.verify.pdf import boxes_unavailable, word_boxes
+from vitae.verify.typst import doc_body_size
 
 # a mark this far right of a title starts another column (the same 60pt the next-block search calls a column)
 _COLUMN_DX = 60.0
@@ -212,11 +215,14 @@ def _measure_head(h: HeadMark, page_marks: list[KMark], idx: PageIndex | None,
 
 
 def _section_rows(heads: list[HeadMark], secs: list[SecMark], pages: list[PageIndex],
-                  gap_fn: GapFn, page_starts: dict[int, list[float]]) -> tuple[list[SecMeasure], int]:
-    """(rows, skipped): previous block's last line -> title (bar) vs title -> first line; `skipped` counts the titles
-    whose page or text could not be located. `page_starts`: each page's column edges (the shared column model)."""
+                  gap_fn: GapFn, page_starts: dict[int, list[float]]) -> tuple[list[SecMeasure], int, int]:
+    """(rows, skipped, unmeasured): previous block's last line -> title (bar) vs title -> first line; `skipped` counts
+    the titles whose page or text could not be located, `unmeasured` those located but left without a line above or
+    below in their column (a rail title beside the body, or a title that opens its page or column, is by design,
+    not counted). `page_starts`: each page's column edges (the shared column model)."""
     rows: list[SecMeasure] = []
     skipped = 0
+    unmeasured = 0
     xs: dict[int, list[float]] = {}
     for h in heads:
         xs.setdefault(h["page"], []).append(h["x"])
@@ -225,6 +231,7 @@ def _section_rows(heads: list[HeadMark], secs: list[SecMark], pages: list[PageIn
         pg = sc["page"]
         idx = page_at(pages, pg)
         if pg not in xs:
+            unmeasured += 1                # a page of titles with no entry head: nothing to anchor the column to
             continue
         srun = None if idx is None else idx.find_run(sc["text"], sc["y"], below=True)
         if idx is None or srun is None:
@@ -252,13 +259,25 @@ def _section_rows(heads: list[HeadMark], secs: list[SecMark], pages: list[PageIn
         left = col - 2 if col is not None and col > bx + _COLUMN_DX else bx - 2
         lines = idx.lines(left, None if right is None else right - _EDGE)
         i = lines.line_index(srun)
-        if i is None or i < 1 or i + 1 >= len(lines.lines):
+        if i is not None and i < 1:
+            continue                       # first line of its page / column: nothing above to measure, by construction
+        if i is None or i + 1 >= len(lines.lines):
+            unmeasured += 1
             continue
         up, t, lo = _box(lines.lines[i - 1]), _box(lines.lines[i]), _box(lines.lines[i + 1])
         before, after = gap_fn(pg, up, t), gap_fn(pg, t, lo)
         rows.append(SecMeasure(text=sc["text"], page=pg, before=before, after=after,
                                ratio=(before / after) if after > 0 else float("inf")))
-    return rows, skipped
+    return rows, skipped, unmeasured
+
+
+@dataclass(frozen=True, slots=True)
+class Measured:
+    """What `measure` found: the rows, the heads and titles not located, and the titles located but not measurable."""
+    rows: list[Measure]
+    skipped: int
+    sec_unmeasured: int
+    sec_skipped: int = 0
 
 
 def measure_groups(heads: Sequence[Mark], secs: Sequence[Mark], pages_words: list[list[Word]],
@@ -274,6 +293,13 @@ def measure_groups(heads: Sequence[Mark], secs: Sequence[Mark], pages_words: lis
     title -> first line of its section. Returns (rows, skipped); rows are
     GroupMeasure / SecMeasure. Single-line groups, last blocks on a
     page, rail titles beside the body and unlocated text are skipped."""
+    m = measure(heads, secs, pages_words, gap_fn)
+    return m.rows, m.skipped + m.sec_skipped
+
+
+def measure(heads: Sequence[Mark], secs: Sequence[Mark], pages_words: list[list[Word]],
+            gap_fn: GapFn | None = None) -> Measured:
+    """`measure_groups` with the count of section titles it could not measure (see `Measured`)."""
     gap_fn = gap_fn or (lambda page, up, lo: lo[2] - up[3])
     # a partial mark has no position to measure from: skipped
     placed: list[HeadMark] = [h for h in heads if is_placed(h)]
@@ -297,9 +323,9 @@ def measure_groups(heads: Sequence[Mark], secs: Sequence[Mark], pages_words: lis
         skipped += skip
         if row is not None:
             rows.append(row)
-    sec_rows, sec_skipped = _section_rows(placed, placed_secs, pages, gap_fn, col_starts)
+    sec_rows, sec_skipped, sec_unmeasured = _section_rows(placed, placed_secs, pages, gap_fn, col_starts)
     rows.extend(sec_rows)
-    return rows, skipped + sec_skipped
+    return Measured(rows, skipped, sec_unmeasured, sec_skipped)
 
 
 def hier_advice(kind: str | None) -> str:
@@ -474,12 +500,13 @@ def check_group_proximity(typ: str, pdf: str, root: str | None = None,
     if (dense := density_guard("group proximity", pages, [*heads, *secs], lambda msg: (Level.FAIL, msg))) is not None:
         return dense
     # DETAIL lines are machine-readable and printed here, not returned: the tests and --gates read them
-    rows, skipped = measure_groups(heads, secs, pages, page_ink_gap(pdf) if pdf else None)
+    meas = measure(heads, secs, pages, page_ink_gap(pdf) if pdf else None)
+    rows, skipped = meas.rows, meas.skipped
     if detail is not None:
         detail.extend(detail_row(r) for r in rows)
     grp = [r for r in rows if isinstance(r, GroupMeasure)]
     if not grp:
-        return [(Level.WARN, f"group proximity: no checkable group ({skipped} head(s) not located) — unchecked")]
+        return [(Level.WARN, f"group proximity: no checkable group ({skipped + meas.sec_skipped} head(s) not located) — unchecked")]
     _print_detail(rows, grp)
     out: list[Finding] = []
     if skipped:
@@ -488,4 +515,40 @@ def check_group_proximity(typ: str, pdf: str, root: str | None = None,
     sec = [r for r in rows if isinstance(r, SecMeasure)]
     if sec:
         out.append(_section_finding(sec))
+        if (gap := section_gap_finding(rows, doc_body_size(_source(typ)))) is not None:
+            out.append(gap)
+    out.extend(_sections_not_measured(typ, secs, meas.sec_unmeasured, meas.sec_skipped, bool(sec)))
     return [*out, _group_finding(grp)]
+
+
+def _source(typ: str) -> str:
+    """The text of the CV file; empty when it cannot be read (the gates that need it then say nothing more)."""
+    try:
+        with open(typ, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def _sections_not_measured(typ: str, secs: Sequence[Mark], unmeasured: int, skipped: int,
+                           any_measured: bool) -> list[Finding]:
+    """The WARN for a CV whose section titles went unmeasured, with or without other titles measured: never a silent
+    pass. Titles with no <vitae-sec> mark are counted from the source's `#section("...")` calls (only when nothing was
+    measured); marked titles that no line could be measured around count through `unmeasured`, and titles whose text
+    was not found in the PDF through `skipped` (rail titles beside the body are by design and count in neither)."""
+    if secs:
+        out: list[Finding] = []
+        if unmeasured:
+            out.append((Level.WARN, f"section proximity not measured: {unmeasured} of {len(secs)} section title(s) "
+                        "have no body line above or below them in their column"))
+        if skipped:
+            out.append((Level.WARN, f"section proximity not measured: {skipped} of {len(secs)} section title(s) "
+                        "not found in the PDF text"))
+        return out
+    if any_measured:
+        return []
+    n = len(re.findall(r'#section\(\s*"', _source(typ)))
+    if n:
+        return [(Level.WARN, f"section proximity not measured: {n} section title(s) carry no <vitae-sec> mark "
+                 "(the document's `section` is not lib.typ's `section()` nor wrapped in `wd-section`)")]
+    return []

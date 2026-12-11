@@ -36,7 +36,7 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.528em, spacing: 0.601em)
+#set par(justify: false, leading: 0.528em, spacing: 0.688em)
 
 // device: short heavy accent bar 20 a large serif title (magazine kicker rule)
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device

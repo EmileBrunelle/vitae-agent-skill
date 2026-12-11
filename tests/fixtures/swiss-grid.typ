@@ -6,7 +6,7 @@
 // mark+value box, platform marks, generic icon sets).
 #import "../../skills/vitae/templates/lib.typ": *
 // vertical rhythm: 1.000 as designed; a tuner stretches every pt gap through it
-#let rhythm = 1.000
+#let rhythm = 0.984
 #let accent = rgb("#b3261e")
 // Coordinated palette (monochrome harmony): one accent + derived roles.
 // soft = same hue lightened, for decorative hairlines only (never text).
@@ -35,7 +35,7 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.490em, spacing: 0.550em)
+#set par(justify: false, leading: 0.490em, spacing: 0.650em)
 
 // device: heavy accent rule ABOVE the title, full width; nothing below
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
@@ -59,7 +59,7 @@
 #let skill(cat, items) = srow(text(size: 8.5pt, weight: "bold")[#upper(cat)], items)
 
 #set list(marker: list-marker("square", dark, bold: true), indent: 10pt,
-  spacing: 0.660em, body-indent: 6pt)
+  spacing: 0.650em, body-indent: 6pt)
 
 // header: name row, then a grid row — role left, 2-line contact block right (column = natural width, max 55%); contact never shares a y-range with the name. No photo is wired: a photo would take the right end of the name row
 #block(above: 0pt, below: 11pt * rhythm)[

@@ -8,7 +8,7 @@ import pytest
 from vitae.core.env import pdf_backend
 from vitae.verify.pdf import count_pages, extract_text, typst_compile
 
-VALUES = ("inline", "under", "under-short", "none")
+VALUES = ("inline", "none")
 DEFAULT = '#let section-rule = "inline"'
 
 
@@ -60,4 +60,6 @@ def test_each_value_draws_something_different(scratch: Path, name: str) -> None:
 def test_unknown_section_rule_is_a_compile_error(scratch: Path) -> None:
     ok, err, _ = build(variant(scratch, "resume", "double"))
     assert not ok
-    assert "section-rule must be one of" in err and "under-short" in err
+    assert "section-rule must be one of" in err and "inline, none" in err
+    ok, err, _ = build(variant(scratch, "resume", "under"))      # the rule under the title was dropped
+    assert not ok and "inline, none" in err

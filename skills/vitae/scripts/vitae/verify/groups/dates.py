@@ -123,7 +123,7 @@ def _org_first_word(pw: list[WordBox], o: HeadMark | None, d: HeadMark, pg: int)
     return None
 
 
-def _date_word_indices(pw: list[WordBox], h: HeadMark, d: HeadMark, d_end: float) -> list[int]:
+def date_word_indices(pw: list[WordBox], h: HeadMark, d: HeadMark, d_end: float) -> list[int]:
     """Reading-order indices of the date's words: the PDF words inside the date cell's box."""
     di = [i for i, w in enumerate(pw)
           if w[0][0] >= d["x"] - 1.5 and w[0][2] <= d["x"] + d.get("w", 0) + 1.5
@@ -149,7 +149,7 @@ def _next_head_word(pw: list[WordBox], recs: list[EntryRecord], ix: int, h: Head
     return first_word(pw, nxt["x"], nxt["y"], nxt["y"] + 40, x_end=n_end)
 
 
-def _inline_column_edge(pw: list[WordBox], di: list[int], h: HeadMark, d: HeadMark, dl: float, edge: float) -> float:
+def inline_column_edge(pw: list[WordBox], di: list[int], h: HeadMark, d: HeadMark, dl: float, edge: float) -> float:
     """Right edge of the entry's column for an inline date: the words of the entry's own lines above the date's line, chained
     from the role's start by word gaps (a space, not a gutter), extend the date's end; a word beyond a gutter
     (another column) does not."""
@@ -180,7 +180,7 @@ def _read_order_failure(e: _DatedEntry, pw: list[WordBox], ix: _ReadIndices,
     if d.get("inline"):
         # an inline date sits inside the role: the role's words of an earlier line run on to the right of it, so the
         # bound is the column's edge (words chained from the date by ordinary word gaps), not the date's end
-        col_right = _inline_column_edge(pw, di, h, d, dl, col_right)
+        col_right = inline_column_edge(pw, di, h, d, dl, col_right)
     rw = [i for i, w in enumerate(pw) if i not in di and h["x"] - 1.5 <= w[0][0] < col_right
           and h["y"] - 2 <= y_center(w) <= dl + 3
           and (w[0][2] <= d["x"] - 1 if not d.get("inline") else
@@ -235,7 +235,7 @@ def _check_entry(ix: int, recs: list[EntryRecord], words: list[list[WordBox]], s
     pw = words[pg - 1]
     oi = _org_first_word(pw, o, d, pg)
     d_end = pw[oi][0][1] if oi is not None else d["y"] + 4 * max(d.get("h", 0), 6)
-    di = _date_word_indices(pw, h, d, d_end)
+    di = date_word_indices(pw, h, d, d_end)
     hi = first_word(pw, h["x"], h["y"], d_end, x_end=None if d.get("inline") else d["x"] - 1)
     if not di or hi is None:
         warn(f"{name}: {'date' if not di else 'head'} words not found at the marker position")

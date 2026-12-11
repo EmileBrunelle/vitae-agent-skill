@@ -22,7 +22,7 @@ Méthode éprouvée, distillée d'un vrai projet de CV de bout en bout ayant tra
 
 **Conçu comme un logiciel, pas comme un gabarit.** Le fichier de faits est la seule source de vérité; chaque version passe une batterie de tests (pages, remplissage, sections coupées, contraste, faits inventés) et une revue adversariale avant d'être livrée. La rigueur d'une mise en production, appliquée à un CV.
 
-![Exemple de rendu](docs/assets/example-1page.webp)
+![Exemple de rendu](docs/assets/example-1page-fr.webp)
 
 ## Ce qu'il fait
 
@@ -52,33 +52,43 @@ Le registre `creative` (`hard-edge`, `avant-poster`, `gutter-rail`) n'est jamais
 
 ## Installation
 
-Avec le [CLI skills](https://skills.sh) (Claude Code, Codex, Cursor, opencode et d'autres agents) :
+Nécessite [Typst et Python 3.11+](#prérequis). Une fois installé, `python3 skills/vitae/scripts/verify.py --doctor` vérifie votre environnement.
+
+| Agent | Installation |
+|---|---|
+| Claude Code (plugin, recommandé) | `/plugin marketplace add EmileBrunelle/vitae-agent-skill`, puis `/plugin install vitae@vitae-agent-skill` |
+| Claude Code, Codex, Cursor, opencode et d'autres agents ([CLI skills](https://skills.sh)) | `npx skills add EmileBrunelle/vitae-agent-skill` |
+| Antigravity CLI (`agy`) | `agy plugin install https://github.com/EmileBrunelle/vitae-agent-skill`, ou copiez `skills/vitae` dans `~/.gemini/config/skills/vitae/` (utilisateur) ou `.agents/skills/vitae/` (espace de travail) |
+| GitHub Copilot CLI | `copilot plugin install EmileBrunelle/vitae-agent-skill` |
+| Kiro | Add Custom Power, puis « Import power from GitHub » avec `https://github.com/EmileBrunelle/vitae-agent-skill` |
+| claude.ai (téléversement) | Compressez le dossier `vitae/` lui-même, de sorte que `vitae/SKILL.md` soit à la racine de l'archive |
+| Autre agent | Copiez ou liez `skills/vitae/` vers `.agents/skills/vitae/` dans votre projet (le répertoire commun lu par Codex, Cursor, GitHub Copilot, OpenCode et la plupart des autres), ou vers le répertoire propre à l'agent ([liste par agent](https://github.com/vercel-labs/skills/blob/main/docs/agents.md)) ; ou pointez-le vers [`skills/vitae/SKILL.md`](skills/vitae/SKILL.md) |
+
+Équivalent en shell pour le plugin Claude Code :
 
 ```
-npx skills add EmileBrunelle/vitae-agent-skill
+claude plugin marketplace add EmileBrunelle/vitae-agent-skill
+claude plugin install vitae@vitae-agent-skill
 ```
 
-Le CLI trouve le skill sous `skills/` ; `--skill vitae` le nomme explicitement (`npx skills add EmileBrunelle/vitae-agent-skill --skill vitae`).
+Le CLI skills trouve le skill sous `skills/` ; `--skill vitae` le nomme explicitement (`npx skills add EmileBrunelle/vitae-agent-skill --skill vitae`).
 
-Les mises à jour ne sont pas automatiques — pour obtenir une nouvelle version, lancez :
-
-```
-npx skills update
-```
-
-Ou copiez le dossier du skill, `skills/vitae/` (la seule partie de ce dépôt dont un agent a besoin), dans le répertoire où votre agent charge ses skills, à l'échelle de l'utilisateur ou par projet, en gardant le nom de dossier `vitae` :
+Copie manuelle : `skills/vitae/` est la seule partie de ce dépôt dont un agent a besoin. Gardez le nom de dossier `vitae` :
 
 ```
 git clone https://github.com/EmileBrunelle/vitae-agent-skill
 cp -r vitae-agent-skill/skills/vitae <skills-dir>/vitae     # ou un lien symbolique, pour suivre `git pull`
 ```
 
-- **Utilisateurs existants** : depuis la 0.18.1, le skill vit dans `skills/vitae/`. `npx skills update` le déplace, sinon supprimez-le et ajoutez-le de nouveau ; si vous aviez copié ou lié la racine du dépôt, pointez désormais vers `skills/vitae`.
-- **Claude Code** : `~/.claude/skills/vitae/` (utilisateur) ou `.claude/skills/vitae/` (projet) ; ou comme plugin : `/plugin marketplace add EmileBrunelle/vitae-agent-skill`, puis `/plugin install vitae@vitae-agent-skill`.
-- **claude.ai** (téléversement) : compressez le dossier `vitae/` lui-même, de sorte que `vitae/SKILL.md` soit à la racine de l'archive.
-- **Gemini CLI** : `gemini skills install https://github.com/EmileBrunelle/vitae-agent-skill --path skills/vitae`.
+### Mises à jour
 
-Consultez la documentation propre à votre agent pour savoir où se trouve ce répertoire. Rien ici n'est lié à un seul fournisseur : [`SKILL.md`](skills/vitae/SKILL.md) est le point d'entrée, et le reste n'est que des gabarits Typst et des scripts Python — un agent sans répertoire de skills du tout peut simplement être pointé vers [`SKILL.md`](skills/vitae/SKILL.md).
+- **CLI skills** : `npx skills update`.
+- **Plugin Claude Code** : les marketplaces tierces ne se mettent pas à jour automatiquement (désactivé par défaut ; activable par marketplace dans `/plugin`, onglet Marketplaces). Pour mettre à jour, lancez `/plugin marketplace update vitae-agent-skill`, puis, dans `/plugin`, onglet Installed, choisissez « Update now ». Ou en shell : `claude plugin update vitae@vitae-agent-skill`. La nouvelle version se charge après `/reload-plugins` ou au prochain lancement.
+- **Copie manuelle** : `git pull` si vous avez utilisé un lien symbolique ; sinon, recopiez le dossier.
+
+### Mise à niveau depuis une version antérieure à 0.18.1
+
+Depuis la 0.18.1, le skill vit dans `skills/vitae/`. `npx skills update` le déplace, sinon supprimez-le et ajoutez-le de nouveau. Si vous aviez copié ou lié la racine du dépôt, pointez désormais vers `skills/vitae`.
 
 ## Utilisation
 
@@ -149,6 +159,8 @@ Liste factuelle, pas un bac à sable : le skill est un ensemble d'instructions e
 - **Processus.** `typst`, `pdfinfo`, `pdftotext`, `pdftoppm` et `pdfdetach` sont appelés avec des listes d'arguments, jamais via un shell.
 - **Fichiers.** Écrits dans le dossier du CV (PDF, `icons.typ`) et dans le dossier temporaire du système (dossiers `vitae-*`). `verify.py --render` sans `--out` rend dans un nouveau dossier `vitae-render-*` sous le dossier temporaire du système et ne le supprime pas : les PNG de pages de votre CV y restent jusqu'à ce que vous les retiriez.
 - **Hors ligne.** Possible : une roue typst que vous fournissez (étape 0), des polices depuis des fichiers locaux ([`references/fonts.md`](skills/vitae/references/fonts.md), route 2) et le `icons.typ` vide de repli.
+
+**Analyses indépendantes.** La fiche [skills.sh](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae) soumet le skill à trois audits tiers, tous réussis : [Gen Agent Trust Hub](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/agent-trust-hub) (niveau de risque Safe), [Socket](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/socket) (aucun constat) et [Snyk](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/snyk) (niveau de risque Low, aucun problème détecté). La fiche indique le commit lu par chaque audit, qui peut précéder la dernière version.
 
 Ce qui n'est pas garanti : l'agent dans lequel vous l'exécutez a peut-être son propre accès au réseau, aux fichiers et aux modèles, et ce skill ne peut pas le restreindre. Pour une vraie garantie, lancez l'agent dans un conteneur sans réseau.
 

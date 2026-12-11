@@ -30,21 +30,17 @@
 // opt-in accent band (pick_design.py --band flips this): a text-free strip in the
 // left margin, drawn in the page background (lib.typ accent-band)
 #let band = false
-// section-rule: how a section heading is underlined (vector line, no text):
-//   "inline"      hairline fills the rest of the heading row (default)
-//   "under"       full-width hairline under the heading
-//   "under-short" bar under the number and title only
-//   "none"        no rule (the original sober look)
-// Total space under the heading is equal for all four values (measured, to 0.1pt).
+// section-rule: "inline" (default, hairline fills the rest of the heading row) | "none" (no rule). A rule under the title
+// ("under", "under-short") was dropped: it separates the title from its own section (core.md, the rule of the section rule).
 #let section-rule = "inline"
-#let section-rules = ("inline", "under", "under-short", "none")
+#let section-rules = ("inline", "none")
 #assert(section-rule in section-rules, message: "section-rule must be one of: " + section-rules.join(", ") + " (got " + repr(section-rule) + ")")
 #set page(background: accent-band(accent)) if band
 // PDF/UA-1 needs a document title: the person's name. Fill it once here; the header below reuses it.
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.519em, spacing: 0.584em)
+#set par(justify: false, leading: 0.519em, spacing: 0.679em)
 
 // DEVICE: an OUTDENTED CLAUSE NUMBER. The numbering-of-divisions convention of
 // technical standards (ISO 2145, DIN 1421): the division number hangs in a
@@ -65,7 +61,7 @@
   clause.step()
   sub.update(1)   // display() reads the value BEFORE this row’s step, so 1-based
   lib-section(t, body,
-    above: if airy { 27pt } else { 22pt }, below: (if section-rule == "inline" { 12 } else if section-rule == "under" { 9 } else if section-rule == "under-short" { 8.75 } else { 12 }) * 1pt, rhythm: rhythm, accent: accent,
+    above: if airy { 27pt } else { 22pt }, below: 12pt, rhythm: rhythm, accent: accent,
     title-st: it => text(font: dispf, size: 12.5pt, weight: "bold", fill: dark, it),
     boundary: boundary, heading-case: heading-case, heading-place: heading-place,
     device: (title, acc, ht) => [
@@ -76,12 +72,6 @@
   #if section-rule == "inline" [
     #grid(columns: (20pt, auto, 1fr), column-gutter: 0pt, align: (left + bottom, left + bottom, left + horizon),
       num, ttl, pad(left: 8pt, move(dy: 0.7pt, line(length: 100%, stroke: 1pt + acc))))
-  ] else if section-rule == "under" [
-    #grid(columns: (20pt, 1fr), column-gutter: 0pt, align: (left + bottom, left + bottom), num, ttl)
-    #v(3pt * rhythm)
-    #block(above: 0pt, below: 0pt)[#line(length: 100%, stroke: 1pt + acc)]
-  ] else if section-rule == "under-short" [
-    #box(stroke: (bottom: 1.5pt + acc), inset: (bottom: 3pt, right: 6pt))[#grid(columns: (20pt, auto), column-gutter: 0pt, align: (left + bottom, left + bottom), num, ttl)]
   ] else [
     #grid(columns: (20pt, 1fr), column-gutter: 0pt, align: (left + bottom, left + bottom), num, ttl)
   ]

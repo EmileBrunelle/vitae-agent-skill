@@ -39,3 +39,90 @@ def test_marketplace_entry_has_no_version() -> None:
     entries = [p for p in marketplace["plugins"] if p["name"] == _plugin()["name"]]
     assert len(entries) == 1
     assert "version" not in entries[0]
+
+
+CODEX_JSON = REPO_ROOT / ".codex-plugin" / "plugin.json"
+
+
+def _codex() -> dict[str, object]:
+    return json.loads(CODEX_JSON.read_text(encoding="utf-8"))
+
+
+def test_codex_manifest_has_required_fields() -> None:
+    codex = _codex()
+    for field in ("name", "version", "description"):
+        assert isinstance(codex[field], str) and codex[field]
+    assert "email" not in json.dumps(codex)
+
+
+def test_codex_version_is_the_claude_plugin_version() -> None:
+    assert _codex()["version"] == _plugin()["version"]
+
+
+def test_codex_metadata_matches_claude_plugin() -> None:
+    codex, claude = _codex(), _plugin()
+    for field in ("name", "description", "license", "repository", "homepage", "keywords", "author"):
+        assert codex[field] == claude[field], field
+
+
+def test_codex_skills_path_holds_the_skill() -> None:
+    skills = _codex()["skills"]
+    assert isinstance(skills, str)
+    assert SKILL_MD.is_file() and SKILL_MD.parent.parent == (REPO_ROOT / skills).resolve()
+
+
+def test_codex_interface_respects_openai_limits() -> None:
+    interface = _codex()["interface"]
+    assert isinstance(interface, dict)
+    limits = {"displayName": 30, "shortDescription": 30, "longDescription": 4000, "developerName": 80}
+    for field, limit in limits.items():
+        value = interface[field]
+        assert isinstance(value, str) and 0 < len(value) <= limit, field
+    assert interface["category"]
+    assert isinstance(interface["capabilities"], list)
+
+
+AGENT_PLUGIN_JSON = REPO_ROOT / "plugin.json"
+AGENT_PLUGIN_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+# Agent Plugins 1.0.0 (spec/1.0.0.md, schemas/1.0.0/plugin.schema.json): a closed schema.
+AGENT_PLUGIN_FIELDS = {"$schema", "name", "version", "description", "author", "homepage",
+                       "repository", "license", "keywords", "extensions"}
+
+
+def _agent() -> dict[str, object]:
+    return json.loads(AGENT_PLUGIN_JSON.read_text(encoding="utf-8"))
+
+
+def test_agent_plugin_schema_and_name() -> None:
+    import re
+
+    agent = _agent()
+    assert agent["$schema"] == AGENT_PLUGIN_SCHEMA
+    name = agent["name"]
+    assert isinstance(name, str) and 1 <= len(name) <= 64
+    assert re.fullmatch(r"[a-z0-9]+([.-][a-z0-9]+)*", name)
+
+
+def test_agent_plugin_has_only_spec_fields() -> None:
+    agent = _agent()
+    assert set(agent) <= AGENT_PLUGIN_FIELDS
+    author = agent["author"]
+    assert isinstance(author, dict) and set(author) <= {"name", "email", "url"}
+    assert "email" not in json.dumps(agent)
+
+
+def test_agent_plugin_version_is_the_claude_plugin_version() -> None:
+    assert _agent()["version"] == _plugin()["version"]
+
+
+def test_agent_plugin_metadata_matches_claude_and_codex() -> None:
+    agent, claude, codex = _agent(), _plugin(), _codex()
+    for field in ("name", "version", "description", "license", "repository", "homepage", "keywords", "author"):
+        assert agent[field] == claude[field] == codex[field], field
+
+
+def test_agent_plugin_skill_is_where_the_spec_looks() -> None:
+    # Spec: each immediate child of <root>/skills/ holding SKILL.md is a skill; no deeper search.
+    name = _agent()["name"]
+    assert isinstance(name, str)
+    assert SKILL_MD.is_file() and SKILL_MD.parent == REPO_ROOT / "skills" / name

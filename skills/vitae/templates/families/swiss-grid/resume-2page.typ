@@ -20,7 +20,7 @@
 // ---------- Shared mechanics (templates/lib.typ) ----------
 #import "../../lib.typ": *
 // vertical rhythm: 1.000 as designed; a tuner stretches every pt gap through it
-#let rhythm = 1.000
+#let rhythm = 0.975
 #let accent = rgb("#b3261e")
 #let pal = derive(accent)
 #let soft = pal.soft
@@ -45,7 +45,7 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.508em, spacing: 0.568em)
+#set par(justify: false, leading: 0.508em, spacing: 0.678em)
 
 // device: heavy accent rule ABOVE the title, full width; nothing below
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
@@ -169,7 +169,7 @@
 // and measures only the LAST page, so a two-declaration file like this one is
 // balanced by hand — tune page 1 with the 1-page file, then set the second
 // declaration here until page 2 lands in the same target.
-#set par(justify: false, leading: 0.527em, spacing: 0.607em)
+#set par(justify: false, leading: 0.527em, spacing: 0.680em)
 // the item gap follows page 2's leading (leading + 0.16em), so page 2 keeps wrapped line < bullet < entry
 #set list(spacing: 0.697em)
 
