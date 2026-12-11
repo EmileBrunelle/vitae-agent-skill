@@ -29,6 +29,7 @@ from vitae.core.base import (
 )
 from vitae.core.env import PdfBackend, preflight
 from vitae.design.tables import FAMILIES
+from vitae.verify.groups.section_gap import SECTION_BELOW_MAX_EM
 from vitae.verify.pdf import compile_or_messages, compile_pdf, count_pages, family_from_path, render_pngs
 from vitae.verify.typst import (
     doc_body_size,
@@ -93,7 +94,35 @@ def _with_gap_scale(text: str, rhythm: float) -> str:
     factor = rhythm / cur
     out = write_par(write_rhythm(text, rhythm), par[0], par[1] * factor)
     out = scale_list_spacing(out, factor, par_scope(text))
-    return _hold_list_gap(text, out)
+    return _hold_section_below(text, _hold_list_gap(text, out), cur, rhythm)
+
+
+# the family's `lib-section(... below: Npt, rhythm: rhythm ...)`: `below` is scaled by the rhythm inside lib.typ
+_SECTION_BELOW = re.compile(r"(\bbelow:\s*)([0-9]+(?:\.[0-9]+)?|\.[0-9]+)(pt\s*,\s*rhythm:\s*rhythm\b)")
+
+
+def _hold_section_below(before: str, after: str, cur: float, rhythm: float) -> str:
+    """`after` with each section `below: Npt` lowered so that N x rhythm stays within what the title may keep above its
+    first line (SECTION_BELOW_MAX_EM x the body size), or within what `before` already had when that was wider: a
+    stretched rhythm grows the gap ABOVE a title and the gaps between entries, never the one under it (a title
+    floating between two blocks is the section-gap WARN). Only a numeric `below` followed by `rhythm: rhythm` is
+    read; the text is returned as is when it sets no explicit body size or the rhythm does not grow."""
+    size = doc_body_size(before)
+    if size is None or rhythm <= cur:
+        return after
+    cap = SECTION_BELOW_MAX_EM * size
+    old, new = list(_SECTION_BELOW.finditer(before)), list(_SECTION_BELOW.finditer(after))
+    if len(old) != len(new):
+        return after
+    out = after
+    for b, a in reversed(list(zip(old, new, strict=True))):
+        nominal = float(b.group(2))
+        limit = max(cap, nominal * cur)             # never wider than the cap, nor than the file already is
+        if nominal * rhythm <= limit:
+            continue
+        held = int(limit / rhythm * 1000) / 1000    # rounded down: the product stays within the limit
+        out = f"{out[:a.start(2)]}{held:g}{out[a.end(2):]}"
+    return out
 
 
 # core.md: the list-item gap (list spacing less leading) stays at least this wide, so bullets do not
