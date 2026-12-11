@@ -1,6 +1,7 @@
 """vitae.variation (vary v5): the draw is deterministic, never borrows a device, keeps to lib's own axes, respects the
 family and compatibility rules, re-hashes the heading face among the installed faces, and different seeds differ on
 several axes. The picks are compiled through lib.typ and compared with the `<vitae-axis>` metadata it emits."""
+import hashlib
 import itertools
 import json
 import re
@@ -745,3 +746,193 @@ def test_languages_asset_flag_on_the_cli(capsys: pytest.CaptureFixture[str]) -> 
     for s in SEEDS[:40]:
         variation.main(["--seed", s, "--family", "swiss-grid", "--languages-asset", "--json"])
         assert json.loads(capsys.readouterr().out)["languages-form"] in ("inline", "lines")
+
+
+# --- behaviour pins added by the mutation gate (fast, in-process: no Typst, no sweep) ---
+
+def test_normalise_collapses_whitespace_runs_to_single_spaces() -> None:
+    assert normalise("  Marie \t\n  CURIE  ") == "marie curie"
+    assert normalise("a b") == "a b"
+
+
+def test_seed_is_a_stable_hash_of_the_normalised_name_salt_and_family() -> None:
+    # The seed in the banner is user-visible: the same name must give the same seed in every release.
+    assert draw("Marie Curie", family="swiss-grid")["seed"] == "c537eb4c2bbf"
+    seeds = {draw("Marie Curie", salt=s, family=f)["seed"] for s in ("", "x") for f in (None, "swiss-grid")}
+    assert len(seeds) == 4   # salt and family both enter the hash
+    assert draw("Marie Curie")["seed"] == draw("marie  CURIE", salt=" ")["seed"]   # an empty-after-normalise salt is no salt
+
+
+def test_digest_slots_are_adjacent_big_endian_words_of_a_fixed_length_chain() -> None:
+    d = variation._Digest("Marie Curie", "", None, False)
+    assert len(d.material) >= 4 * len(variation.SLOTS)
+    assert len(d.material) < 4 * len(variation.SLOTS) + 32   # no block beyond the last one needed
+    huge = range(1 << 40)   # a modulus larger than any 4-byte word returns the word itself
+    words = [d.take(axis, huge) for axis in variation.SLOTS]
+    assert b"".join(w.to_bytes(4, "big") for w in words) == d.material[:4 * len(variation.SLOTS)]
+    assert len(set(words)) == len(words)   # every slot reads its own bytes
+    # the chain is reproducible and depends on the whole candidate key
+    assert hashlib.sha256(d.material).hexdigest() == "62fa4bc57534b897f8a28a3330082c7c1861451c64a0fcbc8a74a3b989e99f93"
+
+
+def test_draw_without_a_salt_is_draw_with_an_empty_salt() -> None:
+    assert draw("Marie Curie", have=HAVE) == draw("Marie Curie", "", have=HAVE) != draw("Marie Curie", "x", have=HAVE)
+
+
+def test_body_class_of_is_the_class_of_the_family_body_face_and_none_without_family() -> None:
+    assert body_class_of(None) is None
+    for family in FAMILIES:
+        assert body_class_of(family) == FACE_CLASS[FONTS[family]["body"][0][0]], family
+    # the first body face is the family's own: a class that none of the families' LATER faces would give
+    assert any(FACE_CLASS[FONTS[f]["body"][0][0]] != FACE_CLASS[FONTS[f]["body"][1][0]] for f in FAMILIES if len(FONTS[f]["body"]) > 1)
+
+
+def test_the_heading_class_avoids_the_family_body_class_even_when_no_body_class_is_drawable() -> None:
+    only_display = DISPLAY_FACES - BODY_FACES   # no body pool has two installed faces: no body-face is drawn
+    for family in FAMILIES:
+        own = body_class_of(family)
+        for n in NAMES[:60]:
+            p = draw(n, family=family, have=only_display)
+            assert "body-face" not in p
+            assert p.get("heading-class") != own, (family, n)
+
+
+def test_every_axis_is_drawn_for_a_family_free_candidate_with_its_own_key() -> None:
+    manual = {"layout", "heading-place", "header"} & set(AXES)
+    seen: dict[str, set[str]] = {}
+    for n in WIDE:
+        for axis, value in draw(n, have=FULL).items():
+            seen.setdefault(axis, set()).add(value)
+    for axis in (*SLOT_AXES_WITH_OPTIONS, "meta-style", "entry-order", "entry-sep", "heading-weight", "margins", "header-style"):
+        assert seen.get(axis), axis   # drawn (non-silent) under its exact key at least once
+    assert not manual & set(seen)
+
+
+SLOT_AXES_WITH_OPTIONS = ("accent-role", "boundary", "languages-form", "skills-form", "contact-style", "org-style", "bullet",
+                          "date-style", "name-weight", "name-case", "date-place")
+
+
+def test_hue_degree_covers_its_bin_inclusively_and_wraps_at_360() -> None:
+    by_bin: dict[str, set[int]] = {name: set() for name in HUE_BINS}
+    for n in WIDE:
+        name, _, deg = draw(n, have=FULL)["accent-hue"].partition(":")
+        by_bin[name].add(int(deg))
+    for name, (lo, hi) in HUE_BINS.items():
+        expected = {d % 360 for d in range(lo, hi + 1)}
+        assert by_bin[name] <= expected, name
+        assert {min(expected, key=lambda d: (d - lo) % 360), max(expected, key=lambda d: (d - lo) % 360)} <= by_bin[name], name
+    assert all(0 <= d < 360 for ds in by_bin.values() for d in ds)
+
+
+def test_date_style_is_free_unless_the_accent_role_is_name_dates() -> None:
+    styles = {draw(n, have=FULL).get("date-style") for n in WIDE if draw(n, have=FULL)["accent-role"] != "name-dates"}
+    assert len(styles) >= 2 and styles != {"bold-accent"}
+
+
+def test_header_style_is_absent_for_signature_headers_and_never_centered_on_two_row_or_index_margin_pages() -> None:
+    for family in FAMILIES:
+        styles = {draw(n, family=family, have=FULL).get("header-style") for n in WIDE[:400]}
+        if family in NO_HEADER_AXES:
+            assert styles == {None}, family
+            continue
+        assert len(styles - {None}) >= 2, family
+        no_centered = family in TWO_ROW_FAMILIES | INDEX_MARGIN_FAMILIES
+        assert ("centered" in styles) != no_centered, family
+
+
+def test_margins_are_never_drawn_on_index_margin_pages_and_never_take_a_dropped_value() -> None:
+    for family in FAMILIES:
+        seen = {draw(n, family=family, have=FULL).get("margins") for n in WIDE[:600]} - {None}
+        if family in INDEX_MARGIN_FAMILIES:
+            assert not seen, family
+            continue
+        assert not seen & MARGIN_DROP.get(family, frozenset()), family
+        assert seen, family
+    other = {draw(n, family="swiss-grid", have=FULL).get("margins") for n in WIDE[:600]}
+    assert {"wide", "asym"} <= other   # the values dropped elsewhere stay drawable for a family without a drop
+
+
+def test_differing_axes_counts_axes_that_differ_or_are_missing_on_one_side_and_ignores_the_rest() -> None:
+    a = {"v": "5", "seed": "aaa", AXES[0]: "x", AXES[1]: "y"}
+    b = {"v": "5", "seed": "bbb", AXES[0]: "x", AXES[1]: "z", AXES[2]: "w"}
+    assert differing_axes(a, a) == 0
+    assert differing_axes(a, b) == 2   # AXES[1] differs, AXES[2] is only in b; v and seed are not axes
+    assert differing_axes(b, a) == 2
+
+
+def test_parse_banner_keeps_equals_signs_in_values_and_restores_spaces_in_face_names() -> None:
+    got = parse_banner("// VARIATION: v=5 seed=abc x=a=b=c stray display=Fira_Sans body=Lora_Medium heading-face=A_B body-face=C_D")
+    assert got == {"v": "5", "seed": "abc", "x": "a=b=c", "display": "Fira Sans", "body": "Lora Medium",
+                   "heading-face": "A B", "body-face": "C D"}
+    assert parse_banner("// VARIATION: v=5 seed=a_b")["seed"] == "a_b"   # only the face keys lose their underscores
+
+
+def _cli(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], have: set[str] | None, *argv: str) -> str:
+    monkeypatch.setattr(variation, "fonts_available", lambda: have)
+    variation.main(list(argv))
+    return capsys.readouterr().out
+
+
+def test_cli_json_passes_every_option_through_to_the_draw_and_the_snippets(monkeypatch: pytest.MonkeyPatch,
+                                                                         capsys: pytest.CaptureFixture[str]) -> None:
+    dates = ["Septiembre 2023 – actualidad", "Jan 2023"]
+    for conservative in (False, True):
+        for seed in SEEDS[:25]:
+            argv = ["--seed", seed, "--salt", "s2", "--family", "swiss-grid", "--json", "--date", dates[0], "--date", dates[1]]
+            out = json.loads(_cli(monkeypatch, capsys, HAVE, *argv, *(["--conservative"] if conservative else [])))
+            picks = draw(seed, "s2", "swiss-grid", conservative, HAVE)
+            assert {k: v for k, v in out.items() if k not in ("snippets", "guidance")} == picks
+            assert out["snippets"] == variation.snippets(picks, "swiss-grid", dates, have=HAVE)
+            assert out["guidance"] == variation.GUIDANCE
+    assert out["snippets"] != variation.snippets(picks, "swiss-grid", [], have=HAVE) or "date-place" not in picks
+
+
+def test_cli_no_languages_drops_languages_form_and_the_default_keeps_it(monkeypatch: pytest.MonkeyPatch,
+                                                                       capsys: pytest.CaptureFixture[str]) -> None:
+    for seed in SEEDS[:30]:
+        kept = json.loads(_cli(monkeypatch, capsys, HAVE, "--seed", seed, "--json"))
+        dropped = json.loads(_cli(monkeypatch, capsys, HAVE, "--seed", seed, "--json", "--no-languages"))
+        assert "languages-form" not in dropped
+        picks = draw(seed, have=HAVE)
+        assert {k: v for k, v in dropped.items() if k not in ("snippets", "guidance")} == {k: v for k, v in picks.items() if k != "languages-form"}
+        assert {k: v for k, v in kept.items() if k not in ("snippets", "guidance")} == picks
+    assert any("languages-form" in json.loads(_cli(monkeypatch, capsys, HAVE, "--seed", s, "--json")) for s in SEEDS[:30])
+
+
+def test_cli_text_prints_the_banner_one_snippet_line_per_axis_then_the_guidance(monkeypatch: pytest.MonkeyPatch,
+                                                                                capsys: pytest.CaptureFixture[str]) -> None:
+    out = _cli(monkeypatch, capsys, HAVE, "--seed", "Marie Curie", "--family", "clause-index", "--date", "Jan 2023").splitlines()
+    picks = parse_banner(out[0])
+    assert picks == draw("Marie Curie", family="clause-index", have=HAVE) and out[0] == banner(picks)
+    snips = variation.snippets(picks, "clause-index", ["Jan 2023"], have=HAVE)
+    assert out[1:-1] == [f"{axis}={picks[axis]}: {code}" for axis, code in snips.items()]
+    assert out[-1] == variation.GUIDANCE and snips
+
+
+def test_cli_json_prints_non_ascii_characters_unescaped(monkeypatch: pytest.MonkeyPatch,
+                                                        capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr(variation, "GUIDANCE", "Garde l’accent: é")
+    raw = _cli(monkeypatch, capsys, HAVE, "--seed", "x", "--json")
+    assert "Garde l’accent: é" in raw and "\\u" not in raw
+
+
+def test_cli_unknown_family_exits_2_with_a_message_on_stderr_and_nothing_on_stdout(monkeypatch: pytest.MonkeyPatch,
+                                                                                   capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr(variation, "fonts_available", lambda: HAVE)
+    with pytest.raises(SystemExit) as e:
+        variation.main(["--seed", "x", "--family", "nope"])
+    out = capsys.readouterr()
+    assert e.value.code == 2 and out.out == "" and out.err.strip() == "vary: unknown family: nope"
+
+
+def test_cli_flag_names_and_defaults() -> None:
+    ap = variation.build_parser()
+    a = ap.parse_intermixed_args(["--seed", "x"])
+    assert (a.seed, a.salt, a.family, a.conservative, a.date, a.no_languages, a.languages_asset, a.json) == \
+        ("x", "", None, False, [], False, False, False)
+    b = ap.parse_intermixed_args(["--seed", "y", "--salt", "s", "--family", "swiss-grid", "--conservative", "--date", "a",
+                                  "--date", "b", "--no-languages", "--languages-asset", "--json"])
+    assert (b.seed, b.salt, b.family, b.conservative, b.date, b.no_languages, b.languages_asset, b.json) == \
+        ("y", "s", "swiss-grid", True, ["a", "b"], True, True, True)
+    with pytest.raises(SystemExit):
+        ap.parse_intermixed_args([])   # --seed is required
