@@ -16,7 +16,7 @@
     "category": "Productivity",
     "capabilities": ["Interactive", "Read", "Write"],
     "websiteURL": "https://github.com/EmileBrunelle/vitae-agent-skill",
-    "composerIcon": "./skills/vitae/.claude-plugin/icon.png",
-    "logo": "./skills/vitae/.claude-plugin/icon.png"
+    "composerIcon": "./skills/vitae/assets/icon.png",
+    "logo": "./skills/vitae/assets/icon.png"
   }
 }

@@ -1,6 +1,6 @@
 *.pdf
 *.png
-!skills/vitae/.claude-plugin/icon.png
+!skills/vitae/assets/icon.png
 __pycache__/
 *.pyc
 .venv/

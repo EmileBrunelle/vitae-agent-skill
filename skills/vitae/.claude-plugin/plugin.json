@@ -6,5 +6,6 @@
   "license": "MIT",
   "homepage": "https://github.com/EmileBrunelle/vitae-agent-skill",
   "repository": "https://github.com/EmileBrunelle/vitae-agent-skill",
-  "keywords": ["resume", "cv", "typst", "ats"]
+  "keywords": ["resume", "cv", "typst", "ats"],
+  "icon": "./assets/icon.png"
 }
