@@ -54,14 +54,52 @@ def test_three_wrapped_lines_are_counted():
     assert "wraps to 3 lines; the date ends line 3" in msg
 
 
-@pytest.mark.parametrize(("dy", "ok"), [(1.9, True), (2.1, False)])
-def test_the_two_point_limit_on_the_line_under_the_head(dy: float, ok: bool):
+@pytest.mark.parametrize("dy", [0.0, 1.9])
+def test_a_date_within_two_points_of_the_line_under_the_head_passes(dy: float):
     date = WB(180, 14 + dy, 210, 24 + dy, "2018")
-    fails, _, stats = run([HEAD1, HEAD2, *META1, date])
+    fails, warns, stats = run([HEAD1, HEAD2, *META1, date])
+    assert (fails, warns, stats["measured"]) == ([], [], 1)
+
+
+def test_an_offset_between_two_and_three_points_is_a_note_not_a_failure():
+    date = WB(180, 16.1, 210, 26.1, "2018")
+    fails, warns, stats = run([HEAD1, HEAD2, *META1, date])
+    assert fails == [] and stats == {"measured": 0, "unmeasured": 1}
+    (w,) = warns
+    assert "2.1pt off the nearest line" in w and "not measured" in w and "other entries" not in w
+
+
+def test_a_date_clearly_below_the_line_sits_alone_and_fails_without_claiming_a_wrap():
+    date = WB(180, 17.5, 210, 27.5, "2018")
+    (msg,), _, stats = run([HEAD1, HEAD2, *META1, date], [H, revised(D, y=17.5)])
     assert stats["measured"] == 1
-    assert (fails == []) is ok
-    if not ok:
-        assert "2.1pt off the line under its head" in fails[0]
+    assert "sits alone on a line 2 lines below the head's last line" in msg and "wraps" not in msg
+
+
+# the head's wrapped lines must not count as "lines under the head"
+def test_a_hyphenated_wrapped_head_with_the_date_on_its_line_passes():
+    h = revised(H, text="BSc Biosciences")
+    words = [WB(10, 0, 40, 10, "BSc"), WB(42, 0, 100, 10, "Biosci-"), WB(10, 14, 60, 24, "ences"),
+             WB(10, 28, 60, 38, "College"), WB(180, 28, 210, 38, "2018")]
+    fails, warns, stats = run(words, [h, revised(D, y=28.0)])
+    assert (fails, warns, stats["measured"]) == ([], [], 1)
+
+
+def test_a_cjk_head_wrapped_in_line_sized_chunks_passes():
+    h = revised(H, text="生物科学学士课程")
+    words = [WB(10, 0, 100, 10, "生物科学"), WB(10, 14, 100, 24, "学士课程"),
+             WB(10, 28, 60, 38, "大学"), WB(180, 28, 210, 38, "2018")]
+    fails, warns, stats = run(words, [h, revised(D, y=28.0)])
+    assert (fails, warns, stats["measured"]) == ([], [], 1)
+
+
+def test_a_head_that_cannot_be_matched_is_a_note_not_a_failure():
+    h = revised(H, text="Completely Different Words Here")
+    words = [WB(10, 0, 40, 10, "Completely"), WB(42, 0, 100, 10, "Other"), WB(10, 14, 60, 24, "Stuff"),
+             WB(10, 28, 60, 38, "College"), WB(180, 28, 210, 38, "2018")]
+    fails, warns, stats = run(words, [h, revised(D, y=28.0)])
+    assert fails == [] and stats == {"measured": 0, "unmeasured": 1}
+    assert "head not fully matched" in warns[0]
 
 
 def test_date_on_the_heads_own_row_passes():

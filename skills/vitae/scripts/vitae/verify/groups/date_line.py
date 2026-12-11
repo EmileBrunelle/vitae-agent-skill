@@ -34,20 +34,31 @@ class _Row:
     off: float | None
 
 
-def _head_line_centre(pw: Sequence[WordBox], hi: int, text: str) -> float:
-    """Centre of the head's LAST line: the head's words are matched in reading order from its first word (a role
-    that wraps keeps its date on the first line under the whole head); no match beyond the first word is just it."""
+def _head_line_centre(pw: Sequence[WordBox], hi: int, text: str) -> tuple[float, bool]:
+    """(centre of the head's LAST line, whether the whole head was matched). The head's text and the PDF words are
+    compared as whitespace-free character streams from the head's first word, so a hyphenated wrap ("Biosci-" /
+    "ences") or text pdftotext returns in line-sized chunks (unspaced CJK) still matches. A role that wraps keeps its
+    date on the first line under the whole head; when the stream breaks before the head's end, the head's last line
+    is unknown and the flag is False."""
+    target = "".join(gnorm(t) for t in text.split())
+    got = ""
     last = hi
-    j = hi
-    for tok in (gnorm(t) for t in text.split()):
-        if not tok:
-            continue
-        if j < len(pw) and gnorm(pw[j][1]) == tok:
+    for j in range(hi, len(pw)):
+        if got == target:
+            break
+        g = gnorm(pw[j][1])
+        if not g:
+            continue  # a bare punctuation word (an en dash, a bullet) carries no characters of the head
+        rest = target[len(got) :]
+        if rest.startswith(g):
+            got += g
             last = j
-            j += 1
+        elif g.startswith(rest):
+            got = target  # a chunk running past the head's end on the same line
+            last = j
         else:
             break
-    return y_center(pw[last])
+    return y_center(pw[last]), bool(target) and got == target
 
 
 def _line_refs(centres: list[float]) -> list[float]:
@@ -63,7 +74,7 @@ def _line_refs(centres: list[float]) -> list[float]:
 
 def _date_row(refs: list[float], dl: float) -> _Row | None:
     """The date's row among the text lines `refs` under the head, None when its offset to the nearest line is
-    ambiguous (more than ROW_TOL, at most LINE_TOL: neither on that line nor on one of its own)."""
+    ambiguous (more than ROW_TOL, at most LINE_TOL: neither on that line nor clearly on one of its own)."""
     near = min(range(len(refs)), key=lambda i: abs(refs[i] - dl), default=None)
     if near is not None and abs(refs[near] - dl) <= ROW_TOL:
         return _Row(near, abs(refs[near] - dl))
@@ -81,7 +92,10 @@ def _check_entry(h: HeadMark, d: HeadMark, pw: list[WordBox], warn: Callable[[st
     if not di or hi is None:
         warn(f"{name}: {'date' if not di else 'head'} words not found at the marker position")
         return False, None
-    hc = _head_line_centre(pw, hi, h.get("text") or "")
+    hc, matched = _head_line_centre(pw, hi, h.get("text") or "")
+    if not matched:
+        warn(f"{name}: head not fully matched in the PDF text, date line not measured")
+        return False, None
     dl = sum(y_center(pw[i]) for i in di) / len(di)
     edge = inline_column_edge(pw, di, h, d, dl, d["x"] + d.get("w", 0) + 1.5)
     refs = _line_refs(
@@ -94,13 +108,20 @@ def _check_entry(h: HeadMark, d: HeadMark, pw: list[WordBox], warn: Callable[[st
     row = _date_row(refs, dl)
     if row is None:
         near = min(abs(r - dl) for r in refs)
-        return True, (
-            f"{_ACTION} — measured: the date of {name} sits {near:.1f}pt off the line under its head "
-            f"(the other entries' dates are within {ROW_TOL:.0f}pt of it)"
+        warn(
+            f"{name}: the date sits {near:.1f}pt off the nearest line under the head "
+            f"(between {ROW_TOL:.0f} and {LINE_TOL:.0f}pt): neither clearly on it nor on a line of its own, "
+            "date line not measured"
         )
+        return False, None
     if row.index == 0:
         return True, None
     n = row.index + 1
+    if row.off is None:
+        return True, (
+            f"{_ACTION} — measured: the date of {name} sits alone on a line {n} lines below the "
+            "head's last line, not on the first line under the head"
+        )
     return True, (
         f'{_ACTION} — measured: meta line of "{(h.get("text") or "")[:40]}" wraps to {n} lines; '
         f"the date ends line {n}, no longer on the row under the head like the other entries"
@@ -118,7 +139,7 @@ def check_date_line(
 ) -> list[str]:
     """FAIL messages: the inline date of a dated entry (date after the role or in the meta line) must sit on the
     head's row or on the FIRST line under the head, within 2pt; a meta line wrapped to a second line before the date
-    fails. `warns` collects "not measured" notes (an entry that could not be located is a note, never a FAIL);
+    fails; an offset of 2 to 3pt or a head that cannot be matched is a note. `warns` collects "not measured" notes (an entry that could not be located is a note, never a FAIL);
     `stats` receives `measured` / `unmeasured` counts. Date places other than inline (right-flushed, gutter) are
     not concerned."""
     marks = typst_query(typ, ENTRY_MARKS, root) if marks is None else marks

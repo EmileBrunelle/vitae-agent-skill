@@ -578,6 +578,29 @@ class TestCheckGroupProximity:
         assert [lv for lv, _ in out] == [Level.WARN, Level.OK]
         assert "not measured for 1 head(s)" in out[0][1]
 
+    def _with_sections(self, secs):
+        words = [line("A", 0), line("B", 12), line("EDU", 40), line("Item", 52), line("Next", 80), line("END", 100)]
+        heads = [head("A", 0), head("Next", 80)]
+        return groups.check_group_proximity("", "", heads=heads, secs=secs, pages=[words])
+
+    def test_an_unmeasured_title_beside_measured_ones_is_a_warning(self):
+        out = self._with_sections([sec("EDU", 40), sec("END", 100)])
+        msgs = [m for lv, m in out if lv is Level.WARN]
+        assert any("1 of 2 section title(s) have no body line above or below" in m for m in msgs)
+
+    def test_a_skipped_title_beside_measured_ones_is_a_warning(self):
+        out = self._with_sections([sec("EDU", 40), sec("Ghost", 60)])
+        msgs = [m for lv, m in out if lv is Level.WARN]
+        assert any("1 of 2 section title(s) not found in the PDF text" in m for m in msgs)
+
+    def test_all_titles_skipped_is_not_a_silent_pass(self):
+        out = self._with_sections([sec("Ghost", 200)])
+        assert any(lv is Level.WARN and "1 of 1 section title(s) not found" in m for lv, m in out)
+
+    def test_every_title_measured_adds_no_section_warning(self):
+        out = self._with_sections([sec("EDU", 40)])
+        assert not [m for lv, m in out if lv is Level.WARN and "section proximity not measured" in m]
+
     def test_nothing_checkable_is_a_warning_with_the_skip_count(self):
         out = groups.check_group_proximity("", "", heads=[head("Ghost", 0)], secs=[], pages=[[line("A", 0)]])
         assert len(out) == 1 and out[0][0] is Level.WARN and "1 head(s) not located" in out[0][1]
