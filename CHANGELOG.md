@@ -6,8 +6,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 
 ### Added
 
+- Section boundaries `rule-baseline` (the inline rule sitting on the title's baseline) and `rule-centered` (title centred, a rule each side), drawn by `vary`; inspired by RenderCV's partial-line and centred-with-partial-lines section titles. The default stays `rule-inline`.
+
 - Icons: 28 more platform brand marks for contact lines (design: Behance, Dribbble, ArtStation, Instagram; music: Bandcamp, Spotify, Apple Music, SoundCloud; photography, research, writing, code, journalism and streaming platforms), from Bootstrap Icons (MIT) and Simple Icons (CC0), each pinned by SHA-256; an empty harvest falls back to the globe.
 - README: install through openskills (`npx openskills install`, then `npx openskills sync`).
+
+### Changed
+
+- Section rule: the inline rule's lift is derived from the title face's x-height (half of it) instead of a fixed 0.30em; it moves by 1pt at most on the shipped faces. An explicit `lift:` is kept.
+- Verify: the inline-rule detector reads a rule that falls between two pixel rows (sub-pixel position) as one band.
 
 ### Security
 

@@ -169,7 +169,7 @@ PDF_READING = frozenset(
 
 def _run(args: list[str], work: Path, skill: Path) -> dict[str, object]:
     argv = [a.replace(T, str(work)).replace("{ROOT}", str(skill)) for a in args]
-    env = {**os.environ, "PYTHONHASHSEED": "0"}
+    env = {**os.environ, "PYTHONHASHSEED": "0", "COLUMNS": "80"}   # argparse wraps its usage text at the terminal width
     r = subprocess.run([sys.executable, str(skill / "scripts" / "verify.py"), *argv], capture_output=True, text=True,
                        check=False, cwd=work, env=env, timeout=300)
     return {"code": r.returncode, "stdout": _norm(r.stdout, work, skill), "stderr": _norm(r.stderr, work, skill)}

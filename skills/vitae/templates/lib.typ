@@ -687,7 +687,12 @@
         #if r == "above" { hr; v(above-gap * rhythm) }
         #if boundary == "bar" { rect(width: 1.2cm, height: 3pt, fill: acc, stroke: none); v(above-gap * rhythm) }
         #if r == "centered" {
-          box(width: 1fr, height: 0pt, baseline: -lift, hr); h(inline-gap); boxed; h(inline-gap); box(width: 1fr, height: 0pt, baseline: -lift, hr)
+          // a title that wraps, or leaves under ~2em of rule on a side, draws the inline rule instead (no stubs)
+          layout(size => if measure(boxed).width + 2 * (inline-gap + 2em.to-absolute()) > size.width {
+            boxed; h(inline-gap); box(width: 1fr, height: 0pt, baseline: -lift, hr)
+          } else {
+            box(width: 1fr, height: 0pt, baseline: -lift, hr); h(inline-gap); boxed; h(inline-gap); box(width: 1fr, height: 0pt, baseline: -lift, hr)
+          })
         } else {
           boxed
           if r == "inline" { h(inline-gap); box(width: 1fr, height: 0pt, baseline: -lift, hr) }

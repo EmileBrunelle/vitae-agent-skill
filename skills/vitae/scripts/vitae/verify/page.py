@@ -16,7 +16,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from vitae.core.base import Band, Box
 from vitae.core.pixels import colour_counts, far_in_luma, threshold_lut
@@ -203,6 +203,7 @@ INLINE_RULE_MIN = 0.10
 # FURNITURE_PPI 90) is 5.6 % of its US-Letter page (765 px) and 8.3 % of its 511 px body in a sidebar layout, so a share of
 # the column (8 %) sat at its very edge and refused it on any wider body. Every other condition holds.
 INLINE_COLUMN_MIN = 0.05
+INLINE_RULE_CONTRAST = 20   # darkness under the paper (summed over two adjacent rows) that counts as rule ink, as fill.RULE_CONTRAST
 # Kept FLAT and deliberately low, even in a wide body: at 5 % of the page a ~31 pt dash (a short ornament, no heading rule) passes
 # in a body wider than quiet-luxury's. That is accepted: a false FAIL on a quiet-luxury-like wide body is worse than a short dash
 # passing (a FAIL needs a measured defect, not a guess at what a rule "should" measure).
@@ -212,8 +213,8 @@ def inline_rule_bands(png: str, boxes: Sequence[Box] | None, bands: tuple[list[B
                       column: bool = False) -> list[Band]:
     """The ink bands (crop frame, as `fill.bands` reports them) that are an inline heading rule at a boundary.
     `bands`: (the ink bands, the white runs); `column`: `png` is one column of a multi-column page."""
-    ink, white = bands
-    if not boxes or not ink:
+    white = bands[1]
+    if not boxes:
         return []
     im = Image.open(png).convert("L")
     w, h = im.size
@@ -221,20 +222,36 @@ def inline_rule_bands(png: str, boxes: Sequence[Box] | None, bands: tuple[list[B
     off = int(h * 0.02)
     paper = max(range(256), key=im.crop((x0, off, x1, int(h * .97))).histogram().__getitem__)
     sc = FURNITURE_SCALE
+    # A hairline thinner than a pixel, or one that straddles two pixel rows, is split into two faint rows that may each stay
+    # under the contrast cut-off: add each row's darkness to the one below it (a rule of any sub-pixel position then adds
+    # back to its full darkness), and read that.
+    dark = ImageChops.subtract(Image.new("L", im.size, paper), im)
+    summed = ImageChops.add(dark, ImageChops.offset(dark, 0, 1))
+    soft = summed.point(threshold_lut(INLINE_RULE_CONTRAST, below=False))
+    min_wide = (INLINE_COLUMN_MIN if column else INLINE_RULE_MIN) * w
+    cand: list[Band] = []
+    cur: list[int] | None = None
+    for y in range(off, int(h * .97)):
+        wide = max(map(len, soft.crop((x0, y, x1, y + 1)).tobytes().split(b"\x00")), default=0) >= min_wide
+        if wide:
+            cur = [y, y] if cur is None else [cur[0], y]
+        elif cur:
+            cand.append((cur[0] - off, cur[1] - off)); cur = None
+    if cur:
+        cand.append((cur[0] - off, cur[1] - off))
     out: list[Band] = []
-    for a, b in ink:
+    for a, b in cand:
         ym = off + (a + b) // 2
-        row = im.crop((x0, ym, x1, ym + 1)).point(threshold_lut(paper - 20)).tobytes()
+        row = soft.crop((x0, ym, x1, ym + 1)).tobytes()
         runs = [m.span() for m in re.finditer(rb"\xff+", row)]
         if not runs:
             continue
         line = [bx for bx in boxes if bx[1] * sc <= ym <= bx[3] * sc]
         pad = FURNITURE_PAD * sc
-        min_run = (INLINE_COLUMN_MIN if column else INLINE_RULE_MIN) * w
         left: list[Box] = []
         # longest run first; a centred heading (rule, title, rule) has the title only to the left of its RIGHT rule
         for rs, re_ in sorted(((r0 + x0, r1 + x0) for r0, r1 in runs), key=lambda r: r[0] - r[1]):
-            if re_ - rs < min_run:
+            if re_ - rs < min_wide:
                 break
             left = [bx for bx in line if bx[2] * sc <= rs + pad]
             if left and not any(bx[0] * sc < re_ and bx[2] * sc > rs + pad for bx in line):

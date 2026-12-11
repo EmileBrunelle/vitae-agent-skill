@@ -352,9 +352,15 @@ def _boundary_union(path: str, boxes: Sequence[Box] | None, scan: tuple[int, lis
             union.append(band)
     # An inline heading rule (heading text, then a rule to the right margin on the same line) is a boundary device
     # no white-run or proximity test can place: found from the heading line (page.inline_rule_bands).
+    # (a rule at a sub-pixel position is one row in the plain scan: the band found from the heading replaces the thinner
+    # one it overlaps, so the rule reads as the pixels it really spans)
     for band in inline_rule_bands(path, boxes, (all_ink, white), med, mode.column):
-        if not any(_overlap(band, u) for u in union):
+        hit = [i for i, u in enumerate(union) if _overlap(band, u)]
+        if not hit:
             union.append(band)
+        else:
+            u = union[hit[0]]
+            union[hit[0]] = (min(u[0], band[0]), max(u[1], band[1]))
     # A short rule under a hanging title shares its rows with the body beside it: found from the title (page.hang_rule_bands).
     for band in hang_rule_bands(path, boxes, all_ink, white, med):
         if not any(_overlap(band, u) for u in union):

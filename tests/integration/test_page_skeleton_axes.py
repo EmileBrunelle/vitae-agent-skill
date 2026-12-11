@@ -379,3 +379,13 @@ def test_default_lift_is_half_the_x_height_of_the_title_face(tmp_path: Path) -> 
     build(tmp_path, sec(opts + 'boundary: "rule-inline", lift: 0.30em', title="Experience"))
     fixed_y = _rule_row(tmp_path, 15 * 72 / 2.54 - 33)
     assert auto_y is not None and fixed_y is not None and auto_y != pytest.approx(fixed_y, abs=1.0)   # a 24pt title: not 0.30em of 10pt
+
+
+def test_rule_centered_falls_back_to_the_inline_rule_when_the_title_leaves_no_room(tmp_path: Path) -> None:
+    """A title that wraps or leaves under ~2em of rule per side in its block is drawn as rule-inline (title at the left)."""
+    left_margin = 1 * 72 / 2.54
+    build(tmp_path, '#block(width: 4cm)[' + sec('boundary: "rule-centered"', title="Selected Publications") + ']')
+    assert words(tmp_path)["Selected"][0] == pytest.approx(left_margin, abs=0.5)      # long title: flush left, inline rule
+    build(tmp_path, '#block(width: 4cm)[' + sec('boundary: "rule-centered"', title="Skills") + ']')
+    w = words(tmp_path)["Skills"]
+    assert w[0] > left_margin + 15 and (w[0] + w[2]) / 2 == pytest.approx(left_margin + 2 * 72 / 2.54, abs=1.0)   # short: centred

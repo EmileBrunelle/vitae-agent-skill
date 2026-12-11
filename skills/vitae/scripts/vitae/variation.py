@@ -156,6 +156,9 @@ NO_HEADER_AXES = frozenset({"avant-poster", "color-band", "gutter-rail", "hard-e
 # a date gutter would narrow the body twice (index margin + gutter), and a drawn `margins` would replace the margin the
 # rules stand in: neither `date-place` "gutter" nor `margins` is ever drawn for them.
 INDEX_MARGIN_FAMILIES = frozenset({"margin-index"})
+# Families whose section titles sit in or beside a margin column (margin-index: rules in the index margin; gutter-rail's
+# rail): a title centred between two rules would fight that column, so `rule-centered` is never drawn for them.
+NO_CENTERED_RULE_FAMILIES = frozenset({"margin-index", "gutter-rail"})
 # `margins` values a family's page cannot take: the narrower measure wraps its one-row contact line onto two rows (the
 # contact-line gate; measured with the drawn-lines matrix). A draw never offers a value that breaks a gate.
 MARGIN_DROP: dict[str, frozenset[str]] = {
@@ -292,6 +295,7 @@ def draw(seed: str, salt: str = "", family: str | None = None, conservative: boo
     picks["accent-role"] = take("accent-role", options("accent-role"))
     if family not in NO_HEADING_AXES:
         picks["boundary"] = take("boundary", [o for o in options("boundary") if SIGNATURE_BOUNDARY_OWNER.get(o, family) == family
+                                              and (o != "rule-centered" or family not in NO_CENTERED_RULE_FAMILIES)
                                               for _ in range(BOUNDARY_WEIGHT[o])])
     picks["meta-style"] = take("meta-style", options("meta-style"))
     forms = [o for o in options("languages-form") if not languages_asset or o in PROMINENT_LANGUAGES_FORMS]
