@@ -535,13 +535,21 @@
   text: head-plain(t), page: here().position().page, x: here().position().x.pt(), y: here().position().y.pt())
   + if summary { (summary: true) } else { (:) }) <vitae-sec>]
 
+// ONE emitter per title: lib `section()` itself emits `sec-mark` (so a CV is measured however its family wraps
+// `section`), unless the title came through `wd-section`, which already emitted it (it reads `summary:`) and says so
+// in `sec-marked` while its `f` runs. A family that draws its own `section` (no lib `section()` inside) is marked by
+// `wd-section` alone.
+#let sec-marked = state("sec-marked", false)
+
 // Wrap a family's own `section` so workday mode drops the Profile/Summary and
 // records the section name. Call once, right after the family defines `section`:
 //     #let section = wd-section(section)
 // Identity when the flag is absent.
 // `summary: true` is read here, so no family's `section` needs to know it.
 #let wd-section(f) = if not workday {
-  (t, body, summary: false, ..args) => { sec-mark(t, summary: summary); f(t, body, ..args) }
+  (t, body, summary: false, ..args) => {
+    sec-mark(t, summary: summary); sec-marked.update(true); f(t, body, ..args); sec-marked.update(false)
+  }
 } else {
   (t, body, summary: false, ..args) => if wd-norm(t) in wd-omit or (wd-norm(t) in wd-projects and wd-norm(t) not in wd-keep-names) { none } else {
     wd-section-name.update(t)
@@ -600,11 +608,13 @@
 #let section(t, body, rule: "above", stroke: auto, title-st: auto,
              mark: none, mark-gap: 7pt, lift: 0.30em, inline-gap: 8pt, above: 16.5pt, above-gap: 4pt, below: 8pt,
              rhythm: 1.0, airy: false, boundary: auto, heading-case: "normal", heading-place: "above",
-             hang-width: 2.8cm, hang-gap: 0.4cm, accent: auto, device: none, hang-default: false) = {
+             hang-width: 2.8cm, hang-gap: 0.4cm, accent: auto, device: none, hang-default: false, summary: false) = {
   assert(rule in ("above", "inline", none), message: "section: rule is \"above\", \"inline\" or none")
   assert(boundary == auto or boundary in section-boundaries, message: "section: boundary is auto or one of " + section-boundaries.join(", "))
   assert(heading-case in heading-cases, message: "section: heading-case is \"normal\", \"smallcaps\" or \"upper\"")
   assert(heading-place in heading-places, message: "section: heading-place is \"above\" or \"hang\"")
+  // the verification mark (see `sec-marked`): emitted here unless `wd-section` already did
+  context if not sec-marked.get() { sec-mark(t, summary: summary) }
   context {
     let boundary = if boundary == auto { boundary-state.get() } else { boundary }
     // stroke / title-st auto: the lib default, or the colour the accent role gives the rule / heading (`set-accent-role`);

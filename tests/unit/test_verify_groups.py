@@ -562,7 +562,7 @@ class TestCheckGroupProximity:
             text="t", page=1, n=2, gaps=[1.0], internal=1.0, between=float("nan"),
             ratio=float("nan"), hkind=None, ls=[], pair_in=("a", "b"), pair_btw=("c", "d"), next_sec=False,
             head_gap=None, pitch=None)]
-        monkeypatch.setattr(proximity, "measure_groups", lambda *a, **k: (rows, 0))
+        monkeypatch.setattr(proximity, "measure", lambda *a, **k: proximity.Measured(rows, 0, 0))
         out = groups.check_group_proximity("", "", heads=heads, secs=[], pages=[words])
         assert out[-1][0] is Level.FAIL
 

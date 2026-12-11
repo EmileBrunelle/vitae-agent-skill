@@ -41,3 +41,29 @@ def test_declared_arguments_reach_the_marks(toolchain: str, tmp_path: Path) -> N
     assert check_expected_past([iso], date(2026, 5, 31)) == []
     late = check_expected_past([iso], date(2026, 6, 1))
     assert len(late) == 1 and "M.Sc." in late[0]
+
+
+def _secs(tmp_path: Path, body: str) -> list[str]:
+    for f in ("lib.typ", "icons.typ"):
+        shutil.copy(ROOT / "templates" / f, tmp_path)
+    src = tmp_path / "m.typ"
+    src.write_text('#import "lib.typ": *\n#set page(width: 14cm, height: 12cm, margin: 2cm)\n' + body, encoding="utf-8")
+    ok, err = typst_compile(str(src), str(tmp_path / "m.pdf"))
+    assert ok, err
+    marks = typst_query(str(src), "<vitae-sec>")
+    assert marks is not None
+    return [m["text"] for m in marks]
+
+
+def test_lib_section_emits_its_own_mark_once_however_the_family_wraps_it(tmp_path: Path) -> None:
+    # no wd-section (the witness shape): the lib `section()` marks the title itself
+    plain = '#let lib-section = section\n#let section(t, body) = lib-section(t, body, below: 17pt)\n#section("Work")[x]\n#section("School")[y]\n'
+    assert _secs(tmp_path, plain) == ["Work", "School"]
+    # wd-section around a lib-based `section`: one mark per title, not two
+    wrapped = plain.replace("#section(\"Work\")", "#let section = wd-section(section)\n#section(\"Work\")", 1)
+    assert _secs(tmp_path, wrapped) == ["Work", "School"]
+    # wd-section around a section that draws its own heading: still marked, once
+    own = '#let section = wd-section((t, body, airy: false) => block[#strong(t) #body])\n#section("Work")[x]\n'
+    assert _secs(tmp_path, own) == ["Work"]
+    # the bare lib section()
+    assert _secs(tmp_path, '#section("Work")[x]\n') == ["Work"]
