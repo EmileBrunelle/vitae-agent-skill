@@ -30,7 +30,8 @@ Icon path data — none redistributed
     platform marks are fetched from the Iconify API (https://iconify.design)
     into a generated templates/icons.typ at the moment a CV is built, by
     scripts/harvest_icons.py; that file is not committed. The sets drawn from
-    (Bootstrap Icons, Tabler Icons, Phosphor) are MIT and each remains under
+    (Bootstrap Icons, Tabler Icons, Phosphor: MIT; Simple Icons: CC0)
+    each remain under
     its own licence, restated in the header of the generated file. A licence
     covers the drawing, not the trademark.
 

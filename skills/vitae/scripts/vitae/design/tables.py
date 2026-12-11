@@ -548,8 +548,8 @@ def band_ok(family: str) -> bool:
 
 
 # platform-mark glyph set (mail/web/phone/pin): drawn per candidate so the
-# small glyphs stop being a shared fingerprint. LinkedIn/GitHub stay Simple
-# Icons in every set — a brand logo is a functional identifier, not a style.
+# small glyphs stop being a shared fingerprint. Brand marks (LinkedIn,
+# GitHub, Behance, ...) stay Bootstrap Icons / Simple Icons in every set — a brand logo is a functional identifier, not a style.
 # Sets are fetched into the CV folder's icons.typ; add more in harvest_icons.py
 # (Iconify API — the same data the npm icon packages publish).
 MARK_SETS: list[tuple[str, str]] = [

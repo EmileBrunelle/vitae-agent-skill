@@ -1316,8 +1316,13 @@
 // One call per family: `#let mk = marks(ic-col)` then `nb(mk.web, [..])`.
 // The email/phone/pin/website glyphs come in three kits so the small marks
 // stop being a shared fingerprint of the tool; pick_design.py draws one per
-// candidate. LinkedIn/GitHub stay the same in every kit — a brand logo is a
-// functional identifier, not a style.
+// candidate. Brand marks (li, gh, behance, dribbble, artstation, instagram,
+// vimeo, youtube, soundcloud, medium, substack, orcid, scholar, gitlab,
+// stackoverflow, x, bluesky, mastodon, threads, bandcamp, spotify,
+// applemusic, imdb, flickr, researchgate, academia, huggingface, etsy, twitch,
+// kick, patreon) stay the same in every kit — a brand logo is a functional identifier,
+// not a style. The author picks the mark by the platform of the
+// link in the facts (`contact(mk.behance)[..]`); nothing guesses it from a URL.
 //
 // ALL-OR-NOTHING: the contact line shows either every generic mark of the kit
 // or none. A partial harvest (one Iconify set unreachable, a sandbox with no
@@ -1325,8 +1330,8 @@
 // and not others, which reads as broken. If ANY of the four generic marks
 // (mail, web, phone, pin) has empty data, `marks` returns `none` for those four
 // and the line is plain text. When the four generic marks are complete, a
-// brand mark (li/gh) whose harvest is empty falls back to the web mark (globe):
-// it is never `none`, so a failed LinkedIn/GitHub harvest erases nothing and
+// brand mark whose harvest is empty falls back to the web mark (globe):
+// it is never `none`, so a failed brand-mark harvest erases nothing and
 // never mixes iconified and bare items. harvest_icons.py prints the matching WARN.
 #let marks(c, h: 7pt, kit: "tabler") = {
   let sets = if kit == "phosphor" {
@@ -1347,6 +1352,35 @@
   let web = sets.web
   sets.insert("li", if li-body != "" { (li-body, li-vb) } else { web })
   sets.insert("gh", if gh-body != "" { (gh-body, gh-vb) } else { web })
+  sets.insert("behance", if behance-body != "" { (behance-body, behance-vb) } else { web })
+  sets.insert("dribbble", if dribbble-body != "" { (dribbble-body, dribbble-vb) } else { web })
+  sets.insert("artstation", if artstation-body != "" { (artstation-body, artstation-vb) } else { web })
+  sets.insert("instagram", if instagram-body != "" { (instagram-body, instagram-vb) } else { web })
+  sets.insert("vimeo", if vimeo-body != "" { (vimeo-body, vimeo-vb) } else { web })
+  sets.insert("youtube", if youtube-body != "" { (youtube-body, youtube-vb) } else { web })
+  sets.insert("soundcloud", if soundcloud-body != "" { (soundcloud-body, soundcloud-vb) } else { web })
+  sets.insert("medium", if medium-body != "" { (medium-body, medium-vb) } else { web })
+  sets.insert("substack", if substack-body != "" { (substack-body, substack-vb) } else { web })
+  sets.insert("orcid", if orcid-body != "" { (orcid-body, orcid-vb) } else { web })
+  sets.insert("scholar", if scholar-body != "" { (scholar-body, scholar-vb) } else { web })
+  sets.insert("gitlab", if gitlab-body != "" { (gitlab-body, gitlab-vb) } else { web })
+  sets.insert("stackoverflow", if stackoverflow-body != "" { (stackoverflow-body, stackoverflow-vb) } else { web })
+  sets.insert("x", if x-body != "" { (x-body, x-vb) } else { web })
+  sets.insert("bluesky", if bluesky-body != "" { (bluesky-body, bluesky-vb) } else { web })
+  sets.insert("mastodon", if mastodon-body != "" { (mastodon-body, mastodon-vb) } else { web })
+  sets.insert("threads", if threads-body != "" { (threads-body, threads-vb) } else { web })
+  sets.insert("bandcamp", if bandcamp-body != "" { (bandcamp-body, bandcamp-vb) } else { web })
+  sets.insert("spotify", if spotify-body != "" { (spotify-body, spotify-vb) } else { web })
+  sets.insert("applemusic", if applemusic-body != "" { (applemusic-body, applemusic-vb) } else { web })
+  sets.insert("imdb", if imdb-body != "" { (imdb-body, imdb-vb) } else { web })
+  sets.insert("flickr", if flickr-body != "" { (flickr-body, flickr-vb) } else { web })
+  sets.insert("researchgate", if researchgate-body != "" { (researchgate-body, researchgate-vb) } else { web })
+  sets.insert("academia", if academia-body != "" { (academia-body, academia-vb) } else { web })
+  sets.insert("huggingface", if huggingface-body != "" { (huggingface-body, huggingface-vb) } else { web })
+  sets.insert("etsy", if etsy-body != "" { (etsy-body, etsy-vb) } else { web })
+  sets.insert("twitch", if twitch-body != "" { (twitch-body, twitch-vb) } else { web })
+  sets.insert("kick", if kick-body != "" { (kick-body, kick-vb) } else { web })
+  sets.insert("patreon", if patreon-body != "" { (patreon-body, patreon-vb) } else { web })
   let out = (:)
   for (k, d) in sets {
     out.insert(k, if complete { pmark(d.at(0), d.at(1), c, h: h) } else { none })
