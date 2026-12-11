@@ -14,7 +14,7 @@ TEMPLATES = ROOT / "templates"
 GENERIC = ("mail", "web", "phone", "pin")
 BRANDS = ("li", "gh", "behance", "dribbble", "artstation", "instagram", "vimeo", "youtube",
           "soundcloud", "medium", "substack", "orcid", "scholar", "gitlab", "stackoverflow", "x", "bluesky", "mastodon", "threads",
-          "bandcamp", "spotify", "applemusic", "imdb", "flickr", "researchgate", "academia",
+          "bandcamp", "spotify", "applemusic", "flickr", "researchgate", "academia",
           "huggingface", "etsy", "twitch", "kick", "patreon")
 
 

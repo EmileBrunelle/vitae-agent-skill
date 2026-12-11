@@ -1319,7 +1319,7 @@
 // candidate. Brand marks (li, gh, behance, dribbble, artstation, instagram,
 // vimeo, youtube, soundcloud, medium, substack, orcid, scholar, gitlab,
 // stackoverflow, x, bluesky, mastodon, threads, bandcamp, spotify,
-// applemusic, imdb, flickr, researchgate, academia, huggingface, etsy, twitch,
+// applemusic, flickr, researchgate, academia, huggingface, etsy, twitch,
 // kick, patreon) stay the same in every kit — a brand logo is a functional identifier,
 // not a style. The author picks the mark by the platform of the
 // link in the facts (`contact(mk.behance)[..]`); nothing guesses it from a URL.
@@ -1372,7 +1372,6 @@
   sets.insert("bandcamp", if bandcamp-body != "" { (bandcamp-body, bandcamp-vb) } else { web })
   sets.insert("spotify", if spotify-body != "" { (spotify-body, spotify-vb) } else { web })
   sets.insert("applemusic", if applemusic-body != "" { (applemusic-body, applemusic-vb) } else { web })
-  sets.insert("imdb", if imdb-body != "" { (imdb-body, imdb-vb) } else { web })
   sets.insert("flickr", if flickr-body != "" { (flickr-body, flickr-vb) } else { web })
   sets.insert("researchgate", if researchgate-body != "" { (researchgate-body, researchgate-vb) } else { web })
   sets.insert("academia", if academia-body != "" { (academia-body, academia-vb) } else { web })
