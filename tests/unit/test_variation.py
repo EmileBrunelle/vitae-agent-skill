@@ -792,7 +792,7 @@ def test_the_heading_class_avoids_the_family_body_class_even_when_no_body_class_
     for family in FAMILIES:
         own = body_class_of(family)
         for n in NAMES[:60]:
-            p = draw(n, family=family, have=only_display)
+            p = draw(n, family=family, have=set(only_display))
             assert "body-face" not in p
             assert p.get("heading-class") != own, (family, n)
 
@@ -864,7 +864,9 @@ def test_parse_banner_keeps_equals_signs_in_values_and_restores_spaces_in_face_n
     got = parse_banner("// VARIATION: v=5 seed=abc x=a=b=c stray display=Fira_Sans body=Lora_Medium heading-face=A_B body-face=C_D")
     assert got == {"v": "5", "seed": "abc", "x": "a=b=c", "display": "Fira Sans", "body": "Lora Medium",
                    "heading-face": "A B", "body-face": "C D"}
-    assert parse_banner("// VARIATION: v=5 seed=a_b")["seed"] == "a_b"   # only the face keys lose their underscores
+    plain = parse_banner("// VARIATION: v=5 seed=a_b")
+    assert plain is not None
+    assert plain["seed"] == "a_b"   # only the face keys lose their underscores
 
 
 def _cli(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], have: set[str] | None, *argv: str) -> str:
@@ -876,6 +878,7 @@ def _cli(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], ha
 def test_cli_json_passes_every_option_through_to_the_draw_and_the_snippets(monkeypatch: pytest.MonkeyPatch,
                                                                          capsys: pytest.CaptureFixture[str]) -> None:
     dates = ["Septiembre 2023 – actualidad", "Jan 2023"]
+    dates_mattered = False
     for conservative in (False, True):
         for seed in SEEDS[:25]:
             argv = ["--seed", seed, "--salt", "s2", "--family", "swiss-grid", "--json", "--date", dates[0], "--date", dates[1]]
@@ -884,7 +887,8 @@ def test_cli_json_passes_every_option_through_to_the_draw_and_the_snippets(monke
             assert {k: v for k, v in out.items() if k not in ("snippets", "guidance")} == picks
             assert out["snippets"] == variation.snippets(picks, "swiss-grid", dates, have=HAVE)
             assert out["guidance"] == variation.GUIDANCE
-    assert out["snippets"] != variation.snippets(picks, "swiss-grid", [], have=HAVE) or "date-place" not in picks
+            dates_mattered |= out["snippets"] != variation.snippets(picks, "swiss-grid", [], have=HAVE)
+    assert dates_mattered   # the --date values reach the snippets for at least one draw
 
 
 def test_cli_no_languages_drops_languages_form_and_the_default_keeps_it(monkeypatch: pytest.MonkeyPatch,
