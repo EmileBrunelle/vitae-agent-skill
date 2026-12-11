@@ -25,7 +25,7 @@ from PIL import Image
 
 from vitae.core import proc
 from vitae.core.base import HIDDEN_PPI, Box, WordBox
-from vitae.core.env import PDF_STANDARDS, PdfBackend, importable, pdf_backend, typst_font_kw, typst_route
+from vitae.core.env import PDF_STANDARDS, PdfBackend, importable, pdf_backend, typst_compiler_kw, typst_route
 from vitae.core.narrow import is_object_list, is_object_tuple
 from vitae.core.pdfium import PdfiumDoc, PdfiumPage, PdfiumTextPage
 from vitae.core.typst_source import strip_typst_comments
@@ -174,7 +174,7 @@ def _typst_compile(src: str, out: str, *, fmt: Literal["pdf", "png"], standards:
     if ppi is not None and route.caps.ppi:
         options["ppi"] = ppi
     try:
-        comp = mod.Compiler(src, **({"root": root} if root else {}), **typst_font_kw())
+        comp = mod.Compiler(src, **({"root": root} if root else {}), **typst_compiler_kw(mod))
         res: object = comp.compile_with_warnings(**options)
     except Exception as e:   # noqa: BLE001 - kept broad: any failure is a compile FAIL carrying its message, never a pass
         return False, str(e)

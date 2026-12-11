@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from vitae.core import proc
 from vitae.core.base import Mark, TextLine, Word
-from vitae.core.env import typst_font_kw, typst_py, typst_route
+from vitae.core.env import typst_compiler_kw, typst_py, typst_route
 from vitae.core.narrow import is_object_dict, is_object_list
 from vitae.verify.pdf import auto_root, current_memo, file_key
 
@@ -94,7 +94,7 @@ def _values_py(typ: str, selector: str, root: str | None) -> list[object] | None
         return None
     caps = typst_route().caps
     try:
-        comp = mod.Compiler(typ, root=root, **typst_font_kw()) if root else mod.Compiler(typ, **typst_font_kw())
+        comp = mod.Compiler(typ, root=root, **typst_compiler_kw(mod)) if root else mod.Compiler(typ, **typst_compiler_kw(mod))
         calls: list[Callable[[], object]] = []
         if caps.query_field and HEADING_SELECTOR not in selector:
             calls.append(lambda: comp.query(selector, field="value", one=False))

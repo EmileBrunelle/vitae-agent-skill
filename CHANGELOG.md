@@ -4,6 +4,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 
 ## Unreleased
 
+### Changed
+
+- `verify` builds the typst-py font store once per run and hands it to every compile and query instead of rescanning the system fonts each time (7 scans per run before, 1 now): one `verify.py resume.typ 1` run takes 0.58 s instead of 0.96 s without the typst CLI (0.88 s instead of 1.13 s with it).
+
 ### Added
 
 - Directory listing links in the Claude Code manifest (`skills/vitae/.claude-plugin/plugin.json`): `documentationUrl`, `supportUrl` (GitHub issues), `privacyPolicyUrl` (`PRIVACY.md`) and `termsOfServiceUrl` (`LICENSE`), the fields Anthropic's plugin directory reads; Claude Code ignores them at load time. The root `plugin.json` (Agent Plugins schema, no extra keys allowed) and the marketplace entries stay as they are.

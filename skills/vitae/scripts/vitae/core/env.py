@@ -24,7 +24,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
-from typing import Literal, TextIO, TypeAlias, TypedDict, assert_never
+from typing import Literal, Protocol, TextIO, TypeAlias, TypedDict, assert_never
 
 from vitae.core import proc
 from vitae.core.narrow import is_object_list, is_object_tuple
@@ -473,6 +473,40 @@ def typst_font_kw() -> TypstFontKw:
     return {"font_paths": fp} if fp else {}
 
 
+class TypstFonts(Protocol):
+    """What this module uses of a `typst.Fonts` store."""
+    def families(self) -> list[str]: ...
+
+
+_FONT_STORES: dict[tuple[int, tuple[str, ...]], tuple[ModuleType, TypstFonts]] = {}   # keyed by module identity (fakes may be unhashable); the module is kept so its id is never reused
+
+
+def typst_fonts_store(mod: ModuleType) -> TypstFonts:
+    """One `typst.Fonts` per (module, TYPST_FONT_PATHS), built on first use: building it scans the system fonts
+    (~40 ms), and a Compiler given this store skips that scan (~1 ms). The paths are part of the key, so a changed
+    TYPST_FONT_PATHS builds a new store; font files added to a directory after the first build are not seen
+    (nothing in a run adds any: fetching fonts is a separate shell step before verify runs). Raises what
+    `Fonts()` raises (RuntimeError, OSError); a failure is not cached."""
+    paths = tuple(typst_font_kw().get("font_paths", []))
+    key = (id(mod), paths)
+    hit = _FONT_STORES.get(key)
+    if hit is None:
+        store: TypstFonts = mod.Fonts(include_system_fonts=True, font_paths=list(paths))
+        hit = _FONT_STORES[key] = (mod, store)
+    return hit[1]
+
+
+def typst_compiler_kw(mod: ModuleType) -> dict[str, object]:
+    """Font keyword of `mod.Compiler(...)`: the shared store, so a Compiler does not rescan the fonts. When the
+    store cannot be built, the plain `font_paths` list: the Compiler then scans (and reports) as it always did."""
+    if not hasattr(mod, "Fonts"):   # a compile-only wheel: no store to share
+        return dict(typst_font_kw())
+    try:
+        return {"font_paths": typst_fonts_store(mod)}
+    except (RuntimeError, OSError):
+        return dict(typst_font_kw())
+
+
 def _ver_tuple(v: str) -> tuple[int, int]:
     """(major, minor) of the first `X.Y` in `v`; (0, 0) when there is none, which reads as older than TYPST_MIN."""
     m = re.search(r"(\d+)\.(\d+)", v)
@@ -511,7 +545,7 @@ def _typst_py_probe() -> TypstPyProbe:
             src = os.path.join(td, "probe.typ")
             with open(src, "w", encoding="utf-8") as fh:
                 fh.write("#set page(width: 50pt, height: 50pt)\nprobe\n")
-            comp = mod.Compiler(src, **typst_font_kw())
+            comp = mod.Compiler(src, **typst_compiler_kw(mod))
             res: object = comp.compile_with_warnings()
             doc = res[0] if is_object_tuple(res) else res      # (pdf bytes, warnings)
             if not isinstance(doc, bytes | bytearray) or not doc.startswith(b"%PDF"):
@@ -519,13 +553,13 @@ def _typst_py_probe() -> TypstPyProbe:
         ver = str(getattr(mod, "__version__", "?"))
         if hasattr(comp_cls, "eval"):   # typst-py 0.13.4-0.14.x has no Compiler.eval: DEGRADED, still compiles
             try:
-                ver = str(json.loads(mod.Compiler().eval("str(sys.version)", format="json")))
+                ver = str(json.loads(mod.Compiler(**typst_compiler_kw(mod)).eval("str(sys.version)", format="json")))
             except (RuntimeError, ValueError, TypeError):   # eval error, a reply that is not JSON, or a signature mismatch
                 pass
         full = False
         try:
             full = (hasattr(comp, "query") and hasattr(comp, "eval")
-                    and bool(mod.Fonts(include_system_fonts=True, **typst_font_kw()).families()))
+                    and bool(typst_fonts_store(mod).families()))
         except (RuntimeError, OSError):   # Fonts() failing: the module is compile-only, full stays False
             pass
         return TypstPyProbe(mod, ver, "", full)
@@ -613,6 +647,6 @@ def typst_fonts() -> list[str] | None:
         return [l.strip() for l in r.stdout.splitlines() if l.strip()] if r.returncode == 0 else None
     mod = typst_py()
     try:
-        return list(mod.Fonts(include_system_fonts=True, **typst_font_kw()).families()) if mod else None
+        return list(typst_fonts_store(mod).families()) if mod else None
     except (RuntimeError, OSError):   # typst-py Fonts() failing
         return None
