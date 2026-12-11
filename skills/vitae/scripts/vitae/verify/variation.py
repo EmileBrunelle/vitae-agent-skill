@@ -62,6 +62,17 @@ def declares_boundary_none(values: list[object]) -> bool:
     return applied_axes(values).get("boundary") == {"none"}
 
 
+RULE_BELOW_WARN = ("variation: rule under the title (boundary rule-below) without a declared user request: use rule-inline "
+                   "(default) or rule-above (fill lever); keep rule-below only on the user's request (declare "
+                   "`set-boundary(\"rule-below\", requested: true)`)")
+
+
+def undeclared_rule_below(values: list[object]) -> bool:
+    """True when a section drew `rule-below` and no section declared the user's request for it (`boundary-requested`)."""
+    applied = applied_axes(values)
+    return "rule-below" in applied.get("boundary", set()) and "true" not in applied.get("boundary-requested", set())
+
+
 def _fix(axis: str, want: str, family: str | None = None, picks: dict[str, str] | None = None) -> str:
     if axis in ("bullet", "bullet-ink"):
         # one line for both: the kind and the ink of the banner (a banner without an ink, v2/v3, is the accent)
@@ -89,12 +100,13 @@ def _cause(axis: str) -> str:
 def check_variation(src: str, axis_values: list[object] | None = None) -> list[Finding]:
     """`axis_values`: the `<vitae-axis>` metadata values of the compiled source (None: not queried or unavailable)."""
     picks = parse_banner(src)
+    below = [(Level.WARN, RULE_BELOW_WARN)] if axis_values is not None and undeclared_rule_below(axis_values) else []
     if picks is None:
-        return [(Level.INFO, "no VARIATION banner (run `vary` so different candidates do not share defaults)")]
+        return [*below, (Level.INFO, "no VARIATION banner (run `vary` so different candidates do not share defaults)")]
     if picks.get("v") not in ("2", "3", "4", "5"):
-        return [(Level.INFO, "VARIATION banner is v1: re-run vary.py (v5)")]
+        return [*below, (Level.INFO, "VARIATION banner is v1: re-run vary.py (v5)")]
     family = banner_from_text(src)
-    out: list[Finding] = [(Level.INFO, "VARIATION: " + " ".join(f"{k}={v}" for k, v in picks.items()))]
+    out: list[Finding] = [(Level.INFO, "VARIATION: " + " ".join(f"{k}={v}" for k, v in picks.items())), *below]
     if picks.get("layout", "single").startswith("sidebar"):
         out.append((Level.WARN, f"variation: layout={picks['layout']} is no longer offered by vary: a text sidebar breaks the "
                                 "ATS reading order (reading-order gate): re-run vary.py with the same seed and build a single column"))

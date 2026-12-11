@@ -47,20 +47,16 @@
 #set par(justify: false, leading: 0.573em, spacing: 0.653em)
 
 // ---------- Primitives ----------
-// One unbreakable block per section: never split across pages.
-// `airy: true` = roomier rhythm for sparse pages of a multi-page version.
-#let section(t, body, airy: false) = block(breakable: false,
-  above: if airy { 19pt * rhythm } else { 16pt * rhythm }, below: 0pt)[
-  #grid(columns: (auto, auto), column-gutter: 7pt, align: horizon,
-    box(width: 4pt, height: 9pt, fill: accent),   // accent tick (vector: emits no text)
-    text(font: ("Montserrat", "Noto Sans", "Liberation Sans"),
-      size: 12.5pt, weight: "bold", fill: accent)[#upper(t)],
-  )
-  #v(3pt * rhythm)
-  #line(length: 100%, stroke: 0.7pt + luma(180))  // single thin hairline
-  #v(5pt * rhythm)
-  #body
-]
+// One unbreakable block per section: never split across pages (lib.typ's `section`).
+// The rule sits ON the title's line (rule: "inline", the default of core.md § Where the section rule sits); `--tune`
+// moves it above the title when the page is thin. `airy: true` = roomier rhythm for sparse pages of a multi-page version.
+#let lib-section = section
+#let section(t, body, airy: false, boundary: auto, heading-case: "normal", heading-place: "above") = lib-section(t, body,
+  rule: "inline", above: if airy { 19pt } else { 16pt }, below: 5pt, rhythm: rhythm, accent: accent,
+  stroke: 0.7pt + luma(180),   // single thin hairline
+  mark: box(width: 4pt, height: 9pt, fill: accent),   // accent tick (vector: emits no text)
+  title-st: it => text(font: ("Montserrat", "Noto Sans", "Liberation Sans"), size: 12.5pt, weight: "bold", fill: accent, upper(it)),
+  boundary: boundary, heading-case: heading-case, heading-place: heading-place)
 
 // Bold role + bold muted dates right; accent org + muted descriptor below.
 // The MECHANIC (grid, emission order role -> date -> org line, sticky) is

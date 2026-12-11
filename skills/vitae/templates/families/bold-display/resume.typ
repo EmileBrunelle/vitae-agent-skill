@@ -40,7 +40,7 @@
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
 #set par(justify: false, leading: 0.502em, spacing: 0.582em)
 
-// device: oversized dark title over a heavy accent underline as wide as the title
+// device: oversized dark title, then a heavy accent rule on the title's own line out to the margin
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
 #let section(t, body, airy: false, boundary: auto, heading-case: "normal", heading-place: "above") = {
   lib-section(t, body,
@@ -48,9 +48,7 @@
     title-st: it => text(font: dispf, size: 13pt, weight: "bold", fill: dark, upper(it)),
     boundary: boundary, heading-case: heading-case, heading-place: heading-place,
     device: (title, acc, h) => [
-  #box(inset: (bottom: 3pt), stroke: (bottom: 2.5pt + acc))[
-    #text(font: dispf, size: 13pt, weight: "bold", fill: dark)[#upper(title)]
-  ]
+  #text(font: dispf, size: 13pt, weight: "bold", fill: dark)[#upper(title)]#box(width: 8pt)#box(width: 1fr, height: 0pt, baseline: -3.9pt, line(length: 100%, stroke: 2.5pt + acc))
 ])
 }
 

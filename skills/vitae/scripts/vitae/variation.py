@@ -50,7 +50,13 @@ SLOTS: tuple[str, ...] = (*AXES[:18], *EXTRA_SLOTS, *AXES[18:])
 
 # Options per axis, lib.typ's own vocabulary. A value in SILENT is lib's default: lib reports nothing for it.
 ACCENT_ROLES = ("decor", "text", "name-dates")
-BOUNDARIES = ("family", "rule-above", "rule-below", "bar", "band", "tick", "none")
+# Every value lib.typ accepts for `set-boundary`; the DRAWN ones are BOUNDARY_WEIGHT's keys. Decided by the owner: the normal
+# rule sits ON the title's line (rule-inline, the most probable draw: it keeps the most room for useful text); rule-above is the
+# fill lever (references/steps/ tune), never drawn at random; rule-below (under the title, which separates it from its own
+# section) only on the user's explicit request, never drawn.
+BOUNDARIES = ("family", "rule-inline", "rule-above", "rule-below", "bar", "band", "tick", "none")
+# Draw weight of each drawn boundary (a value is repeated that many times in the pool): rule-inline 4 of 9 (~44%).
+BOUNDARY_WEIGHT: dict[str, int] = {"family": 1, "rule-inline": 4, "bar": 1, "band": 1, "tick": 1, "none": 1}
 META_STYLES = ("family", "muted", "italic", "plain")
 LANGUAGES_FORMS = ("inline", "lines", "table", "in-skills")
 SKILLS_FORMS = ("grid", "run", "table", "inline-label", "list", "marked-grid")
@@ -79,7 +85,7 @@ DATE_STYLES = ("bold-muted", "regular-muted", "regular-body", "bold-accent", "it
 HEADING_WEIGHTS = ("bold", "semibold", "regular")
 RULE_WEIGHTS = ("hairline", "medium", "heavy")
 # rule-weight is drawn only when the drawn boundary draws a line (family-own rules are not touched).
-RULE_BOUNDARIES = frozenset({"rule-above", "rule-below"})
+RULE_BOUNDARIES = frozenset({"rule-inline", "rule-above"})
 NAME_WEIGHTS = ("bold", "regular", "light")
 NAME_CASES = ("as-is", "caps")
 SPECLINES = ("none", "accent", "muted", "plain")
@@ -93,7 +99,7 @@ SILENT: dict[str, str] = {"boundary": "family", "meta-style": "family", "contact
                           "margins": "family", "entry-order": "role-first", "org-style": "family", "bullet": "family",
                           "entry-sep": "em"}
 OPTIONS: dict[str, tuple[str, ...]] = {
-    "accent-role": ACCENT_ROLES, "boundary": BOUNDARIES, "meta-style": META_STYLES, "languages-form": LANGUAGES_FORMS,
+    "accent-role": ACCENT_ROLES, "boundary": tuple(BOUNDARY_WEIGHT), "meta-style": META_STYLES, "languages-form": LANGUAGES_FORMS,
     "skills-form": SKILLS_FORMS, "contact-style": CONTACT_STYLES, "contact-layout": CONTACT_LAYOUTS,
     "margins": MARGINS, "date-place": DATE_PLACES, "entry-order": ENTRY_ORDERS, "org-style": ORG_STYLES,
     "bullet": BULLETS, "bullet-ink": BULLET_INKS, "entry-sep": ENTRY_SEPS, "header-style": HEADER_STYLES,
@@ -284,7 +290,8 @@ def draw(seed: str, salt: str = "", family: str | None = None, conservative: boo
     picks: dict[str, str] = {}
     picks["accent-role"] = take("accent-role", options("accent-role"))
     if family not in NO_HEADING_AXES:
-        picks["boundary"] = take("boundary", [o for o in options("boundary") if SIGNATURE_BOUNDARY_OWNER.get(o, family) == family])
+        picks["boundary"] = take("boundary", [o for o in options("boundary") if SIGNATURE_BOUNDARY_OWNER.get(o, family) == family
+                                              for _ in range(BOUNDARY_WEIGHT[o])])
     picks["meta-style"] = take("meta-style", options("meta-style"))
     forms = [o for o in options("languages-form") if not languages_asset or o in PROMINENT_LANGUAGES_FORMS]
     picks["languages-form"] = take("languages-form", forms)
