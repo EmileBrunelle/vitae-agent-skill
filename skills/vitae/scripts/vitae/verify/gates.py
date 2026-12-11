@@ -30,6 +30,7 @@ from vitae.verify.groups import (
     ENTRY_MARKS,
     HEADING_SELECTOR,
     check_date_adjacency,
+    check_date_line,
     check_duplicate_names,
     check_group_proximity,
     typst_marks_and_contact,
@@ -258,6 +259,17 @@ def _date_adjacency(ctx: VerifyContext) -> list[Finding]:
     return out
 
 
+def _date_line(ctx: VerifyContext) -> list[Finding]:
+    dwarn: list[str] = []
+    dst: dict[str, int] = {}
+    out: list[Finding] = [(Level.FAIL, "date line: " + msg)
+                          for msg in check_date_line(ctx.typ, ctx.pdf, marks=ctx.marks or [], warns=dwarn, stats=dst)]
+    if dwarn:
+        out.append((Level.WARN, f"date line not measured: {len(dwarn)} entr{'y' if len(dwarn) == 1 else 'ies'} "
+                                f"({'; '.join(dwarn[:3])})"))
+    return out
+
+
 def _bullet_runts(ctx: VerifyContext) -> list[Finding]:
     return check_runts(ctx.marks, ctx.bullets, fail=lambda msg: _bad(ctx, msg))
 
@@ -344,6 +356,7 @@ LAYOUT_GATES: tuple[FnGate, ...] = (
     FnGate("font-fallback", _font_fallback),
     FnGate("group-proximity", _group_proximity, _can_query),
     FnGate("date-adjacency", _date_adjacency, _can_query),
+    FnGate("date-line", _date_line, _can_query),
     FnGate("bullet-runts", _bullet_runts, _can_query),
     FnGate("marker-ink", _marker_ink, _can_query),
     FnGate("spacing-rhythm", _spacing_rhythm, _can_query),
