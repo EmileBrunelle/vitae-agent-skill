@@ -52,33 +52,41 @@ The `creative` register (`hard-edge`, `avant-poster`, `gutter-rail`) is never dr
 
 ## Install
 
-With the [skills CLI](https://skills.sh) (Claude Code, Codex, Cursor, opencode and other agents):
+Needs [Typst and Python 3.11+](#requirements). Once installed, `python3 skills/vitae/scripts/verify.py --doctor` checks your environment.
+
+| Agent | Install |
+|---|---|
+| Claude Code (plugin, recommended) | `/plugin marketplace add EmileBrunelle/vitae-agent-skill`, then `/plugin install vitae@vitae-agent-skill` |
+| Claude Code, Codex, Cursor, opencode and other agents ([skills CLI](https://skills.sh)) | `npx skills add EmileBrunelle/vitae-agent-skill` |
+| Antigravity CLI (`agy`) | Copy `skills/vitae` to `~/.gemini/config/skills/vitae/` (user-wide) or `.agents/skills/vitae/` (workspace) |
+| claude.ai (upload) | Zip the `vitae/` folder itself, so that `vitae/SKILL.md` is at the top of the archive |
+| Any other agent | Copy or symlink `skills/vitae/` into its skills directory, or point it at [`skills/vitae/SKILL.md`](skills/vitae/SKILL.md) |
+
+Shell equivalent for the Claude Code plugin:
 
 ```
-npx skills add EmileBrunelle/vitae-agent-skill
+claude plugin marketplace add EmileBrunelle/vitae-agent-skill
+claude plugin install vitae@vitae-agent-skill
 ```
 
-The CLI finds the skill under `skills/`; `--skill vitae` names it explicitly (`npx skills add EmileBrunelle/vitae-agent-skill --skill vitae`).
+The skills CLI finds the skill under `skills/`; `--skill vitae` names it explicitly (`npx skills add EmileBrunelle/vitae-agent-skill --skill vitae`).
 
-Updates are not automatic — to get a new version, run:
-
-```
-npx skills update
-```
-
-Or copy the skill folder, `skills/vitae/` (the only part of this repository an agent needs), into the directory your agent loads skills from, user-wide or per-project, keeping the folder name `vitae`:
+Manual copy: `skills/vitae/` is the only part of this repository an agent needs. Keep the folder name `vitae`:
 
 ```
 git clone https://github.com/EmileBrunelle/vitae-agent-skill
 cp -r vitae-agent-skill/skills/vitae <skills-dir>/vitae     # or symlink it, to follow `git pull`
 ```
 
-- **Existing users**: since 0.18.1 the skill lives in `skills/vitae/`. `npx skills update` relocates it, else remove and re-add; if you copied or symlinked the repo root, repoint it to `skills/vitae`.
-- **Claude Code**: `~/.claude/skills/vitae/` (user-wide) or `.claude/skills/vitae/` (project); or as a plugin: `/plugin marketplace add EmileBrunelle/vitae-agent-skill`, then `/plugin install vitae@vitae-agent-skill`.
-- **claude.ai** (upload): zip the `vitae/` folder itself, so that `vitae/SKILL.md` is at the top of the archive.
-- **Gemini CLI**: `gemini skills install https://github.com/EmileBrunelle/vitae-agent-skill --path skills/vitae`.
+### Updating
 
-Consult your agent's own documentation for where that directory is. Nothing here is tied to one vendor: [`SKILL.md`](skills/vitae/SKILL.md) is the entry point and the rest is Typst templates plus Python scripts, so an agent with no skills directory at all can simply be pointed at [`SKILL.md`](skills/vitae/SKILL.md).
+- **skills CLI**: `npx skills update`.
+- **Claude Code plugin**: third-party marketplaces do not update automatically (off by default; you can turn it on per marketplace in `/plugin`, Marketplaces tab). To update, run `/plugin marketplace update vitae-agent-skill`, then in `/plugin`, Installed tab, choose "Update now". Or in a shell: `claude plugin update vitae@vitae-agent-skill`. The new version loads after `/reload-plugins` or at the next launch.
+- **Manual copy**: `git pull` if you symlinked it; otherwise copy the folder again.
+
+### Upgrading from before 0.18.1
+
+Since 0.18.1 the skill lives in `skills/vitae/`. `npx skills update` relocates it, else remove and re-add. If you copied or symlinked the repo root, repoint it to `skills/vitae`.
 
 ## Usage
 
@@ -149,6 +157,8 @@ This is a factual list, not a sandbox: the skill is instructions plus Python scr
 - **Processes.** `typst`, `pdfinfo`, `pdftotext`, `pdftoppm` and `pdfdetach` are called with argument lists, never through a shell.
 - **Files.** Written in the CV folder (PDFs, `icons.typ`) and in the system temp directory (`vitae-*` folders). `verify.py --render` without `--out` renders into a new `vitae-render-*` folder under the system temp directory and does not delete it, so page PNGs of your CV stay there until you remove them.
 - **Offline.** Possible: a typst wheel you supply (step 0), fonts from local files ([`references/fonts.md`](skills/vitae/references/fonts.md), route 2), and the empty fallback `icons.typ`.
+
+**Independent scans.** The [skills.sh](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae) listing runs three third-party audits, all passed: [Gen Agent Trust Hub](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/agent-trust-hub) (risk level Safe), [Socket](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/socket) (no findings) and [Snyk](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/snyk) (risk level Low, no issues detected). The listing shows the commit each audit read, which can be older than the latest release.
 
 What is not guaranteed: the agent you run it in may have its own network, file and model access, and this skill cannot restrict it. For a real guarantee, run the agent in a container with no network.
 
