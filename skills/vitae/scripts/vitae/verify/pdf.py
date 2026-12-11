@@ -168,14 +168,21 @@ def _typst_compile(src: str, out: str, *, fmt: Literal["pdf", "png"], standards:
     mod = route.api
     if route.compile != "api" or mod is None:
         return False, _NO_TYPST
+    if not os.path.isfile(src):   # typst-py says only "No such file or directory": say what the CLI says, so the route does not change the message
+        return False, f"error: input file not found (searched at {os.path.abspath(src)})\n"
     options: dict[str, object] = {"output": out, "format": fmt}
     if standards:
         options["pdf_standards"] = list(PDF_STANDARDS)
     if ppi is not None and route.caps.ppi:
         options["ppi"] = ppi
-    try:
+    def compile_api() -> object:
         comp = mod.Compiler(src, **({"root": root} if root else {}), **typst_compiler_kw(mod))
-        res: object = comp.compile_with_warnings(**options)
+        return comp.compile_with_warnings(**options)
+
+    try:
+        res: object = proc.call_bounded(compile_api, proc.TYPST_S, name="typst compile")
+    except proc.ToolTimeout:
+        raise   # as on the CLI route: reaches `proc.guarded` (FAIL), never a "compile failed" to retry
     except Exception as e:   # noqa: BLE001 - kept broad: any failure is a compile FAIL carrying its message, never a pass
         return False, str(e)
     extra: object = res[1] if is_object_tuple(res) and len(res) > 1 else []

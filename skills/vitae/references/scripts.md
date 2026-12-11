@@ -13,6 +13,7 @@ The options `SKILL.md` and the step files do not already show, one line each (`<
 - `vary.py --seed "<candidate name>" --json`: the picks and snippets as one JSON object instead of text.
 - `verify.py cv.typ PAGES --allow-placeholders`: skip the template-placeholder gate; for the shipped templates themselves, never a real CV.
 - `verify.py cv.typ PAGES --rebuild`: skip only the review-record check, for a candidate's own `rebuild.py`; never the agent's final run.
+- Environment `VITAE_TYPST=cli|api`: force the typst route (default: the Python package first, the CLI on PATH as fallback); a route that is not available is ignored and `--doctor` says so.
 - `verify.py --gates cv.typ cv.pdf --root <repo folder>`: the typst-query layout gates alone, on an already compiled PDF; `--root` is the Typst root when the CV imports the repo's templates.
 - `verify.py --render cv.pdf --out <dir> --ppi 90 --crops`: one PNG per page at 90 ppi (10 to 600); `--crops` adds 300 ppi crops of the fills and icons.
 - `verify_academic.py --doctor`: check the dependencies only, no files needed.

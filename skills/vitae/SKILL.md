@@ -2,7 +2,7 @@
 name: vitae
 description: Build ATS- and human-optimized resumes and CVs (curriculum vitae, résumés) in Typst — exact page control (1-page and 2-page versions), no section ever split across pages, measured page fill, machine-parseable layout, regional and multilingual conventions, adversarial review loop, optional job-search guide. Also builds academic CVs (the exhaustive multi-page genre — publications, funding, teaching, supervision, service) with its own template and gate. Use when the user asks to create, redesign, improve, translate, or tailor a resume, CV, résumé or academic CV, or to evaluate one against a job posting.
 license: MIT
-compatibility: Python 3.11+ and typst 0.15+ (calibrated on 0.15; the typst Python package is the fallback). Script dependencies are in each script's PEP 723 header, `uv run scripts/verify.py` installs them, else pip install what the header pins. Optional poppler-utils (academic mode needs it), LibreOffice (.docx/.odt copies), pikepdf (PHP parsers). `scripts/verify.py --doctor` diagnoses.
+compatibility: Python 3.11+ and typst 0.15+ (calibrated on 0.15; the typst Python package is used first, the typst CLI is the fallback). Script dependencies are in each script's PEP 723 header, `uv run scripts/verify.py` installs them, else pip install what the header pins. Optional poppler-utils (academic mode needs it), LibreOffice (.docx/.odt copies), pikepdf (PHP parsers). `scripts/verify.py --doctor` diagnoses.
 metadata:
   author: Émile Brunelle
   version: "0.19.1"

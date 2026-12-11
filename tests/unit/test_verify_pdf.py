@@ -477,7 +477,8 @@ class TestCompile:
 
     @pytest.mark.typst
     @pytest.mark.skipif(not shutil.which("typst"), reason="typst CLI missing")
-    def test_typst_compile_reports_the_error(self, tmp_path):
+    def test_typst_compile_reports_the_error(self, tmp_path, fresh_typst_probes, monkeypatch):
+        monkeypatch.setenv("VITAE_TYPST", "cli")
         typ = tmp_path / "a.typ"
         typ.write_text("#let x = (", encoding="utf-8")
         ok, err = pdf.typst_compile(str(typ), str(tmp_path / "a.pdf"))

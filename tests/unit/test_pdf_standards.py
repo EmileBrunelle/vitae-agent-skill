@@ -22,10 +22,12 @@ DOC = (f'#set document(title: "Jane Roe", author: "Jane Roe")\n#set text(lang: "
 
 @pytest.fixture(params=[pytest.param("cli", marks=pytest.mark.skipif(not shutil.which("typst"), reason="typst CLI missing")),
                         "typst-py"])
-def via(request, fake_typst):
-    """The compile route under test: the CLI on PATH as the process sees it, or typst-py alone."""
+def via(request, fake_typst, monkeypatch):
+    """The compile route under test: the CLI on PATH (forced with VITAE_TYPST=cli, as typst-py comes first), or typst-py alone."""
     if request.param == "typst-py":
         fake_typst(api=pytest.importorskip("typst"))
+    else:
+        monkeypatch.setenv("VITAE_TYPST", "cli")
 needs_pikepdf = pytest.mark.skipif(hexstrings._pikepdf() is None, reason="pikepdf not installed (optional)")
 
 

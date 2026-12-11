@@ -87,7 +87,13 @@ def _eval_expr(selector: str) -> str:
 
 
 def _values_py(typ: str, selector: str, root: str | None) -> list[object] | None:
-    """The typst-py route of typst_values: same query / eval fallback and root as the CLI calls. A wheel whose
+    """The typst-py route of typst_values, bounded by proc.TYPST_S like the CLI calls (a hang is a ToolTimeout, which
+    reaches `proc.guarded`)."""
+    return proc.call_bounded(lambda: _values_py_unbounded(typ, selector, root), proc.TYPST_S, name="typst query")
+
+
+def _values_py_unbounded(typ: str, selector: str, root: str | None) -> list[object] | None:
+    """The body of `_values_py`: same query / eval fallback and root as the CLI calls. A wheel whose
     `query` or `eval` lacks the keyword (`typst_route().caps`) skips that call instead of failing it."""
     mod = typst_py()
     if mod is None:

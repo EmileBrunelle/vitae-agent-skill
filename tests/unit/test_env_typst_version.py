@@ -29,8 +29,11 @@ class TestVerTuple:
 
 
 @pytest.fixture
-def cli(monkeypatch):
-    """Install a fake typst CLI printing `stdout` for --version; no process is spawned."""
+def cli(monkeypatch, fresh_typst_probes):
+    """Install a fake typst CLI printing `stdout` for --version; no process is spawned. No typst-py is installed, so the
+    CLI is the route (the Python API takes precedence over it otherwise)."""
+    monkeypatch.setattr(env, "_typst_py_probe", lambda: env.TypstPyProbe(None, "", "", False))
+
     def install(stdout):
         monkeypatch.setattr(env.shutil, "which", lambda name: "/usr/bin/typst")
         monkeypatch.setattr(env.proc, "run", lambda *a, **k: types.SimpleNamespace(stdout=stdout))
@@ -81,7 +84,7 @@ class TestCheckTypstCli:
         out = capsys.readouterr().out
         assert "OK    typst ? (CLI)" in out and "NOTE" not in out
 
-    def test_cli_that_cannot_run_is_assumed_fine(self, monkeypatch, capsys):
+    def test_cli_that_cannot_run_is_assumed_fine(self, monkeypatch, capsys, cli):
         def boom(*a, **k):
             raise OSError("exec format error")
         monkeypatch.setattr(env.shutil, "which", lambda n: "/usr/bin/typst")

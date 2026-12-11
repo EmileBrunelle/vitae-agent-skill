@@ -42,21 +42,17 @@ typst fonts | grep -i "geist"
 
 If the family does not appear, Typst will silently fall back to the next entry in the family's pool. A missing font is only a *warning* in Typst, never an error, so an unverified install shows up as a CV in the wrong typeface rather than as a failure. `scripts/verify.py` surfaces the compile warning, but `typst fonts` is the direct answer.
 
-### Route 2 — `--font-path`, no installation
+### Route 2 — `TYPST_FONT_PATHS`, no installation
 
-Useful in CI, in a container, or when you do not want to touch the user profile. Keep the files anywhere and point Typst at the directory:
-
-```sh
-typst compile --font-path ./fonts --pdf-standard a-2a,ua-1 cv.typ cv.pdf
-```
-
-The environment variable `TYPST_FONT_PATHS` does the same thing for every invocation in a shell session (colon-separated on Unix, semicolon on Windows):
+Useful in CI, in a container, or when you do not want to touch the user profile. Keep the files anywhere and point Typst at the directory with the environment variable `TYPST_FONT_PATHS` (colon-separated on Unix, semicolon on Windows):
 
 ```sh
 export TYPST_FONT_PATHS=$PWD/fonts
 ```
 
-Caveat: `--font-path` is *additive* to the system fonts, and it is per-command. Anything that shells out to `typst` without passing the flag — including a plain `typst compile` you type later — will not see those faces. Route 1 is the one that survives.
+The scripts honour it on both typst routes (typst-py, which they use first, and the `typst` CLI, the fallback): they pass it to typst-py as `font_paths`, and the CLI reads it itself. `--font-path` is only for typing `typst compile --font-path ./fonts --pdf-standard a-2a,ua-1 cv.typ cv.pdf` yourself.
+
+Caveat: the variable is *additive* to the system fonts, and it lives in one shell session. Anything started from another shell will not see those faces. Route 1 is the one that survives.
 
 ## Downloading from Google Fonts
 

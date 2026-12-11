@@ -111,11 +111,14 @@ _WARM: list[bool] = [False]
 
 
 @pytest.fixture(scope="module")
-def runs(tmp_path_factory: pytest.TempPathFactory) -> Callable[[str], Run]:
+def runs(tmp_path_factory: pytest.TempPathFactory) -> Generator[Callable[[str], Run]]:
     """`runs(case)`: the case on a fresh copy, after one warm-up run on another copy per process, so the memory peak does
     not include the lazy imports of the first gate run in the process (which depend on what ran before) and no cache of a
     PDF is hit. A case is measured once per process and only when a test asks for it: under xdist a worker used to
-    measure all three cases (and the warm-up) for each of the tests it was given."""
+    measure all three cases (and the warm-up) for each of the tests it was given. VITAE_TYPST=cli: the budget counts
+    the typst processes spawned, which only the CLI route has (typst-py runs in-process)."""
+    from vitae.core import env
+
     def copy(name: str) -> Path:
         d = tmp_path_factory.mktemp(name)
         shutil.copytree(ROOT / "templates", d / "templates", ignore=shutil.ignore_patterns("*.pdf", "*.png", "__pycache__"))
@@ -130,7 +133,11 @@ def runs(tmp_path_factory: pytest.TempPathFactory) -> Callable[[str], Run]:
             case = CASES[name]
             _RUNS[name] = _gate_academic(copy(name), case[0]) if name == "academic" else _gate(copy(name), *case)
         return _RUNS[name]
-    return measure
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("VITAE_TYPST", "cli")
+        env.typst_route.cache_clear()
+        yield measure
+    env.typst_route.cache_clear()
 
 
 # Budget per case: tool kind -> (target, current). Bound: target <= count <= current (the lower bound catches a gate

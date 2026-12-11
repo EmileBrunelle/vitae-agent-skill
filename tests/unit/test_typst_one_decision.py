@@ -1,5 +1,6 @@
-"""Every typst call (compile, PNG render, query, fonts) follows `env.typst_route`, decided once per process: an old CLI on
-PATH never compiles when the Python API can, and neither does it answer query / fonts when a full Python API is there."""
+"""Every typst call (compile, PNG render, query, fonts) follows `env.typst_route`, decided once per process: the Python API
+(typst-py, the version the fill is calibrated on) comes first, a usable CLI on PATH is the fallback, and an old CLI never
+compiles. VITAE_TYPST=cli|api forces a route that is available."""
 import os
 import stat
 import subprocess
@@ -126,13 +127,31 @@ class TestOldCliWithPythonApi:
 
 class TestUsableCli:
     @pytest.mark.typst
-    def test_new_cli_is_used_for_everything(self, fake_cli, tmp_path, monkeypatch):
+    def test_new_cli_is_the_fallback_not_the_first_choice(self, fake_cli, tmp_path, monkeypatch):
         log = fake_cli("0.15.0")
         _api(monkeypatch)
+        assert env.typst_route().compile == "api"
+        ok, _ = pdf.typst_compile(_typ(tmp_path), str(tmp_path / "a.pdf"))
+        assert ok and env.typst_fonts() == ["ApiFont"]
+        assert _calls(log) == [] and FakeCompiler.calls == [f"compile {tmp_path / 'a.typ'}"]
+
+    @pytest.mark.typst
+    def test_new_cli_is_used_for_everything_when_forced(self, fake_cli, tmp_path, monkeypatch):
+        log = fake_cli("0.15.0")
+        _api(monkeypatch)
+        monkeypatch.setenv("VITAE_TYPST", "cli")
         assert env.typst_route().compile == "cli"
         ok, _ = pdf.typst_compile(_typ(tmp_path), str(tmp_path / "a.pdf"))
         assert ok and env.typst_fonts() == ["CliFont"]
-        assert [c.split()[0] for c in _calls(log)] == ["compile", "fonts"] and FakeCompiler.calls == []
+        assert query.typst_values(_typ(tmp_path), "<m>") == [{"text": "from-cli"}]
+        assert [c.split()[0] for c in _calls(log)] == ["compile", "fonts", "query"] and FakeCompiler.calls == []
+
+    @pytest.mark.typst
+    def test_cli_answers_when_there_is_no_api(self, fake_cli, tmp_path, monkeypatch):
+        log = fake_cli("0.15.0")
+        monkeypatch.setattr(env, "_typst_py_probe", lambda: env.TypstPyProbe(None, "", "", False))
+        ok, _ = pdf.typst_compile(_typ(tmp_path), str(tmp_path / "a.pdf"))
+        assert ok and [c.split()[0] for c in _calls(log)] == ["compile"]
 
     @pytest.mark.typst
     def test_png_render_follows_the_same_route(self, fake_cli, tmp_path, monkeypatch):
@@ -151,7 +170,9 @@ class TestUsableCli:
 ALL_PROBES = {
     # id: (cli version, api module, api full) -> (compile route, query route)
     "old-cli+api": (("0.13.1", API, True), ("api", "api")),
-    "new-cli+api": (("0.15.0", API, True), ("cli", "cli")),
+    "new-cli+api": (("0.15.0", API, True), ("api", "api")),
+    "new-cli+compile-only-api": (("0.15.0", API, False), ("cli", "cli")),
+    "unreadable-cli+api": (("?", API, True), ("api", "api")),
     "new-cli, no-api": (("0.15.0", None, True), ("cli", "cli")),
     "cli-version-unreadable": (("?", None, True), ("cli", "cli")),
     "no-cli+api": ((None, API, True), ("api", "api")),
@@ -170,6 +191,49 @@ def test_the_route_decision(fake_typst, probes, routes):
     route = env.typst_route()
     assert (route.compile, route.query) == routes
     assert env.typst_can_query() is (routes[1] is not None)
+
+
+FORCED = {
+    # id: (VITAE_TYPST, cli, api module, api full) -> (compile route, query route, doctor says the forced route is unavailable)
+    "cli-forced-with-both": (("cli", "0.15.0", API, True), ("cli", "cli", False)),
+    "api-forced-with-both": (("api", "0.15.0", API, True), ("api", "api", False)),
+    "cli-forced-no-cli": (("cli", None, API, True), ("api", "api", True)),
+    "cli-forced-old-cli": (("cli", "0.13.1", API, True), ("api", "cli", False)),   # old CLI: still serves query, never compiles
+    "api-forced-no-api": (("api", "0.15.0", None, True), ("cli", "cli", True)),
+    "api-forced-compile-only": (("api", "0.15.0", API, False), ("api", "cli", False)),
+    "unknown-value": (("pdf", "0.15.0", API, True), ("api", "api", True)),
+    "empty-value": (("", "0.15.0", API, True), ("api", "api", False)),
+}
+
+
+@pytest.mark.parametrize("probes, expected", FORCED.values(), ids=FORCED.keys())
+def test_vitae_typst_forces_an_available_route(fake_typst, monkeypatch, probes, expected):
+    want, cli, api, full = probes
+    monkeypatch.setenv("VITAE_TYPST", want)
+    fake_typst(cli=cli, api=api, full=full)
+    route = env.typst_route()
+    assert (route.compile, route.query) == expected[:2]
+    assert bool(env.forced_unavailable()) is expected[2]
+
+
+def test_doctor_says_when_the_forced_route_is_unavailable(fake_typst, monkeypatch, capsys):
+    monkeypatch.setenv("VITAE_TYPST", "cli")
+    fake_typst(cli=None, api=API)
+    assert env.check_typst() is True
+    out = capsys.readouterr().out
+    assert "OK    typst 0.15.2 (Python API" in out
+    assert "DEGRADED  VITAE_TYPST=cli forces the typst CLI, which is not usable here" in out
+
+
+def test_doctor_names_the_route_in_use(fake_typst, monkeypatch, capsys):
+    monkeypatch.delenv("VITAE_TYPST", raising=False)
+    fake_typst(cli="0.15.1", api=API)
+    env.check_typst()
+    assert "OK    typst 0.15.2 (Python API: compile, query, fonts; the typst CLI 0.15.1 on PATH is the fallback" in capsys.readouterr().out
+    monkeypatch.setenv("VITAE_TYPST", "cli")
+    fake_typst(cli="0.15.1", api=API)
+    env.check_typst()
+    assert "OK    typst 0.15.1 (CLI)" in capsys.readouterr().out
 
 
 def test_the_route_is_decided_once(fake_typst):

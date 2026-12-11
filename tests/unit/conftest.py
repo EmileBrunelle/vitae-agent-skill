@@ -2,6 +2,7 @@
 
 Importing these modules has no side effect: main() is behind __main__. Shared path constants live in `_paths`.
 """
+import os
 import sys
 from types import ModuleType
 
@@ -19,6 +20,16 @@ settings.load_profile("vitae")
 
 
 TEMPLATE_FAMILIES = {"Carlito", "Montserrat"}      # resume.typ fits its one page only with these (body, headings)
+
+
+@pytest.fixture(autouse=True)
+def _no_forced_typst_route():
+    """VITAE_TYPST in the developer's shell must not decide the route a test asserts. (No `monkeypatch` here: it would be
+    set up first and torn down last, after the probe fixtures that need it undone.)"""
+    saved = os.environ.pop("VITAE_TYPST", None)
+    yield
+    if saved is not None:
+        os.environ["VITAE_TYPST"] = saved
 
 
 @pytest.fixture

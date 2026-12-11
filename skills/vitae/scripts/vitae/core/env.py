@@ -202,15 +202,51 @@ def _use_api_for_old_cli(cli_ver: str, mod: ModuleType | None, api_ver: str) -> 
 
 
 def check_typst() -> bool:
-    """Doctor lines for typst; returns whether it is available. The CLI is preferred, the Python API is the fallback and
-    is judged by running it, not by its attributes. Older than TYPST_MIN, or a Python API without query/fonts, is
+    """Doctor lines for typst; returns whether it is available. The Python API is preferred, the CLI is the fallback; the
+    API is judged by running it, not by its attributes. The OK line names the route actually used. Older than TYPST_MIN, or a Python API without query/fonts, is
     DEGRADED (still available); a broken or missing install is not."""
     if _cli_probe() == CLI_TIMED_OUT:
         # a hung CLI is a failed doctor whatever else is installed; the route falls back to typst-py without it
         print(f"FAIL  typst --version timed out after {proc.PROBE_S:g} s: the `typst` CLI on PATH hangs (it is not used)")
         _check_typst_without_cli()
+        _note_forced_route()
         return False
-    return _check_typst_without_cli()
+    ok = _check_typst_without_cli()
+    _note_forced_route()
+    return ok
+
+
+def _note_forced_route() -> None:
+    """DEGRADED line when VITAE_TYPST names a route that is not available (the automatic route is used instead)."""
+    why = forced_unavailable()
+    if why:
+        print(f"DEGRADED  {why}.")
+
+
+def _check_typst_api_ok(ver: str, cli_fallback: str | None) -> bool:
+    """The OK doctor lines for a working typst-py `ver` (0.15 or newer), naming the usable CLI version `cli_fallback` when there is one."""
+    fallback = f"; the typst CLI {cli_fallback} on PATH is the fallback, {TYPST_ENV}=cli uses it" if cli_fallback else ""
+    print(f"OK    typst {ver} (Python API: compile, query, fonts{fallback})")
+    if _ver_tuple(ver) > TYPST_MIN:
+        print(f"  NOTE: {_new_typst()}.")
+    return True
+
+
+def _print_broken_api(probe: TypstPyProbe) -> bool:
+    """Print the BROKEN lines and return True when the typst Python package is installed but too old or not working."""
+    if probe.module is not None:
+        return False
+    if probe.too_old:
+        print(f"BROKEN  typst: the Python package `typst` is too old ({probe.problem}).")
+        print(_uv_line())
+        print(f"  Upgrade it: {_pip('typst', '--upgrade ')}")
+        return True
+    if probe.problem:
+        print(f"BROKEN  typst: the Python package `typst` is installed but does not work ({probe.problem}).")
+        print(_uv_line())
+        print(f"  Reinstall it: {_pip('typst', '--force-reinstall ')}")
+        return True
+    return False
 
 
 def _check_typst_without_cli() -> bool:
@@ -218,23 +254,19 @@ def _check_typst_without_cli() -> bool:
     cli_old = ""
     probed = _cli_probe()
     cli_ver = None if probed == CLI_TIMED_OUT else probed
+    cli_usable = False
     if cli_ver is not None:
         if cli_ver == "?" or _ver_tuple(cli_ver) >= TYPST_STANDARDS_MIN:
-            return _check_typst_cli(cli_ver)
-        cli_old = cli_ver
+            if typst_route().compile == "cli":
+                return _check_typst_cli(cli_ver)   # the route is the CLI: no usable API, or VITAE_TYPST=cli
+            cli_usable = True
+        else:
+            cli_old = cli_ver
     probe = _typst_py_probe()
-    mod, ver, why, full = probe.module, probe.version, probe.problem, probe.full
+    mod, ver, full = probe.module, probe.version, probe.full
     if cli_old and not _use_api_for_old_cli(cli_old, mod, ver):
         return False
-    if mod is None and probe.too_old:
-        print(f"BROKEN  typst: the Python package `typst` is too old ({why}).")
-        print(_uv_line())
-        print(f"  Upgrade it: {_pip('typst', '--upgrade ')}")
-        return False
-    if mod is None and why:
-        print(f"BROKEN  typst: the Python package `typst` is installed but does not work ({why}).")
-        print(_uv_line())
-        print(f"  Reinstall it: {_pip('typst', '--force-reinstall ')}")
+    if _print_broken_api(probe):
         return False
     if mod is not None and _before_pdf_standards(ver, "Python API"):
         return False
@@ -252,14 +284,11 @@ def _check_typst_without_cli() -> bool:
             print(_uv_line())
             print(f"  {_pip('typst', '--upgrade ')}")
             return True
-        print(f"OK    typst {ver} (Python API: compile, query, fonts)")
-        if _ver_tuple(ver) > TYPST_MIN:
-            print(f"  NOTE: {_new_typst()}.")
-        return True
+        return _check_typst_api_ok(ver, cli_ver if cli_usable else None)
     print("MISSING  typst -- install it:")
     print(_uv_line())
     print(f"  {_pip('typst')}                    # no root (--user or a venv); no CLI needed: compiles, queries and lists fonts via the Python API")
-    print("  (a `typst` CLI already on PATH is used when present; there is nothing else to install for it)")
+    print("  (a `typst` CLI already on PATH is the fallback when the package is missing; there is nothing else to install for it)")
     print("  OFFLINE sandbox (no DNS / pip index)? On the user's own machine run:")
     plat, pyver = _wheel_platform_tag(), f"{sys.version_info.major}.{sys.version_info.minor}"
     print(f"    pip download {pinned_requirement('typst')} --no-deps --only-binary=:all: --platform {plat} --python-version {pyver}")
@@ -390,8 +419,7 @@ def check_fonts() -> None:
         print(f"DEGRADED  fonts: only {usable} of {len(pools)} design families have their fonts installed "
               f"(pick_design draws from at least {MIN_POOL}), so it will substitute.")
         print("  Fetch only the fonts the draw asks for (references/fonts.md, \"Downloading from Google Fonts\"):")
-        r2 = ("typst --font-path <dir> (no install)" if typst_route().compile == "cli"
-              else "export TYPST_FONT_PATHS=<dir> (no install; the Python API reads it here)")
+        r2 = "export TYPST_FONT_PATHS=<dir> (no install; the Python API and the CLI both read it)"
         print(f"  Route 1: install into ~/.local/share/fonts/vitae (persistent, recommended); Route 2: {r2}")
     else:
         print(f"OK    fonts ({usable} of {len(pools)} design families have an installed face for every role; a drawn face may still be substituted, {len(have)} families)")
@@ -454,7 +482,7 @@ def preflight() -> PdfCheck:
         if skipped is not None and not importable("pypdf"):
             print(f"DEGRADED  pypdf: not installed. {skipped}. Fix: {_pip('pypdf')}")
         check_pikepdf()
-        if (all_ok and not counter.n and route.compile != "cli" and backend == "pdfium" and typst_py() is not None
+        if (all_ok and not counter.n and _cli_probe() is None and backend == "pdfium" and typst_py() is not None
                 and _ver_tuple(_typst_py_probe().version) >= TYPST_MIN):
             print("OK (Python)  no typst CLI, no poppler: compile, query, fonts, text, boxes and raster all run in Python "
                   "(typst-py + pypdfium2 + pypdf + Pillow); academic mode still needs poppler")
@@ -605,30 +633,64 @@ def _typst_py_caps(mod: ModuleType | None) -> TypstPyCaps:
 
 Route: TypeAlias = Literal["cli", "api"] | None
 
+TYPST_ENV = "VITAE_TYPST"   # `cli` | `api`: force a route when it is available (tests/backend_equiv.py compares the two)
+
 
 @dataclass(frozen=True)
 class TypstRoute:
-    """How Typst is reached, decided once per process. `compile` writes PDFs and PNGs: the CLI when it can write
-    PDF/UA-1 + PDF/A-2a (0.14 or newer; a version it will not print counts as fine), else the Python API, else None.
-    `query` serves query / eval / fonts (they write no PDF): a usable CLI, else a full Python API (not a compile-only
-    one), else any CLI on PATH, even an old one. `api` is the working typst-py module (compile at least) and `caps` its
-    signature capabilities."""
+    """How Typst is reached, decided once per process. The Python API (typst-py, the version the fill targets are
+    calibrated on) comes first, the CLI is the fallback. `compile` writes PDFs and PNGs: the API when it is full and
+    new enough to write PDF/UA-1 + PDF/A-2a, else the CLI when it can (0.14 or newer; a version it will not print counts
+    as fine), else a compile-only API, else None. `query` serves query / eval / fonts (they write no PDF): a full API,
+    else any CLI on PATH, even an old one, else None. `VITAE_TYPST=cli|api` forces a route that is available (see
+    `forced_unavailable`). `api` is the working typst-py module (compile at least) and `caps` its signature
+    capabilities."""
     compile: Route
     query: Route
     api: ModuleType | None
     caps: TypstPyCaps
 
 
+def _forced_route() -> str:
+    """The VITAE_TYPST value, lower-cased ("" when unset)."""
+    return os.environ.get(TYPST_ENV, "").strip().lower()
+
+
+def forced_unavailable() -> str:
+    """"" when VITAE_TYPST is unset or its route is available; else the doctor text saying it is ignored (auto is used)."""
+    want = _forced_route()
+    if not want:
+        return ""
+    route = typst_route()
+    if want not in ("cli", "api"):
+        return f"{TYPST_ENV}={want} is not `cli` or `api`, so it is ignored (the route is chosen automatically)"
+    if want == "cli" and route.compile != "cli" and route.query != "cli":
+        return f"{TYPST_ENV}=cli forces the typst CLI, which is not usable here, so the route is chosen automatically"
+    if want == "api" and route.api is None:
+        return f"{TYPST_ENV}=api forces the typst Python package, which is not usable here, so the route is chosen automatically"
+    return ""
+
+
 @functools.cache
 def typst_route() -> TypstRoute:
     """The one decision for every typst call (compile, PNG render, query, eval, fonts), as `check_typst` reports it.
     Probed once per process: `which`, `typst --version` and the typst-py probe each run once."""
-    cli_ver = _cli_probe()
-    cli_usable = cli_ver is not None and cli_ver != CLI_TIMED_OUT and (cli_ver == "?" or _ver_tuple(cli_ver) >= TYPST_STANDARDS_MIN)
+    probed = _cli_probe()
+    cli_ver = None if probed == CLI_TIMED_OUT else probed
+    cli_any = cli_ver is not None
+    cli_usable = cli_ver is not None and (cli_ver == "?" or _ver_tuple(cli_ver) >= TYPST_STANDARDS_MIN)
     probe = _typst_py_probe()
     mod, full = probe.module, probe.full
-    compile_route: Route = "cli" if cli_usable else "api" if mod is not None else None
-    query_route: Route = "cli" if cli_usable else "api" if full else "cli" if cli_ver not in (None, CLI_TIMED_OUT) else None
+    api_writes = full and _ver_tuple(probe.version) >= TYPST_STANDARDS_MIN   # a full API too old for PDF/UA-1 never takes a compile
+    compile_route: Route = "api" if api_writes else "cli" if cli_usable else "api" if mod is not None else None
+    query_route: Route = "api" if full else "cli" if cli_any else None
+    match _forced_route():
+        case "cli":
+            compile_route = "cli" if cli_usable else compile_route
+            query_route = "cli" if cli_any else query_route
+        case "api":
+            compile_route = "api" if mod is not None else compile_route
+            query_route = "api" if full else query_route
     return TypstRoute(compile_route, query_route, mod, _typst_py_caps(mod))
 
 

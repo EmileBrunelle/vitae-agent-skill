@@ -6,6 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 
 ### Changed
 
+- The typst Python package (typst-py, pinned `>=0.15.2,<0.16`: the version the fill targets are calibrated on) is now the first route for every compile, query and font listing, and the `typst` CLI on PATH is the fallback (it was the reverse). It is faster: one `verify.py resume.typ 1` run takes 0.58 s through typst-py against 0.88 s through the CLI. `VITAE_TYPST=cli` or `api` forces a route (an unavailable one is ignored and `--doctor` prints a `DEGRADED` line); `--doctor` names the route in use. A typst-py compile or query that hangs is now cut at the same 300 s limit as the CLI and ends as `FAIL  typst compile timed out after 300 s` (it was unbounded). A missing `.typ` reads the same on both routes.
 - `verify` builds the typst-py font store once per run and hands it to every compile and query instead of rescanning the system fonts each time (7 scans per run before, 1 now): one `verify.py resume.typ 1` run takes 0.58 s instead of 0.96 s without the typst CLI (0.88 s instead of 1.13 s with it).
 
 ### Added

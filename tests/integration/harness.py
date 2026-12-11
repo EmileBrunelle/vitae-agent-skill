@@ -158,6 +158,8 @@ def run_doctor(name: str, d: Path, cwd: Path, log_dir: Path, *, stub: bool = Fal
     env = {"PATH": str(d / "bin")}
     if stub:
         env["PYTHONPATH"] = str(d / "py")
+    elif (d / "bin" / "typst").exists():
+        env["VITAE_TYPST"] = "cli"   # a typst-py comes first: these checks are about the CLI shim on PATH
     return run_check(name, [sys.executable, "scripts/verify.py", "--doctor"], cwd, env, log_dir)
 
 

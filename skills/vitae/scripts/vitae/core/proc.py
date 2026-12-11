@@ -15,6 +15,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 from collections.abc import Callable, Sequence
 from typing import TypeVar
 
@@ -62,6 +63,30 @@ def run(argv: Sequence[str], limit: float, *, name: str | None = None,
             _kill_tree(child)
             raise
     return subprocess.CompletedProcess(list(argv), child.returncode, stdout, stderr)
+
+
+def call_bounded(fn: Callable[[], T], limit: float, *, name: str) -> T:
+    """`fn()` in a daemon thread, waited for `limit` seconds: the in-process (typst-py) counterpart of `run`'s bound.
+    Raises ToolTimeout(name, limit) when it is still running (the thread is abandoned: it cannot be killed, and being a
+    daemon it does not hold the process open); an exception of `fn` is re-raised here unchanged. typst-py releases the
+    GIL while it compiles, so the waiting thread stays responsive."""
+    box: list[T] = []
+    err: list[BaseException] = []
+
+    def work() -> None:
+        try:
+            box.append(fn())
+        except BaseException as e:   # noqa: BLE001 - carried to the caller's thread and re-raised there, whatever it is
+            err.append(e)
+
+    worker = threading.Thread(target=work, daemon=True, name=name)
+    worker.start()
+    worker.join(limit)
+    if worker.is_alive():
+        raise ToolTimeout(name, limit)
+    if err:
+        raise err[0]
+    return box[0]
 
 
 def _kill_tree(child: subprocess.Popen[str]) -> None:

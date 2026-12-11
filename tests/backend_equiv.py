@@ -2,14 +2,14 @@
 """Verdict equivalence across PDF readers and Typst engines (complements compare_backends.py,
 which compares text and line order only).
 
-verify.py picks its tools from PATH: typst CLI + poppler when present (the reference), else
-typst-py + pypdfium2. This bench runs the same inputs in three PATH environments and compares
-what the gates DECIDE (PASS/OK/WARN/FAIL/INFO per gate, message text ignored), plus page count
-and fill:
+verify.py picks its tools from PATH: typst-py first for compiling (the CLI is only the fallback), poppler when
+present, else pypdfium2. This bench runs the same inputs in three environments and compares what the gates
+DECIDE (PASS/OK/WARN/FAIL/INFO per gate, message text ignored), plus page count and fill. VITAE_TYPST=cli forces
+the CLI where the bench means the CLI engine:
 
-  ref         host PATH: typst CLI + poppler
-  cli-pdfium  PATH holds only `typst`: same PDFs as ref, read by pypdfium2   (reader axis: ref vs this)
-  pure        PATH holds nothing: typst-py compiles, pypdfium2 reads          (engine axis: cli-pdfium vs this)
+  ref         host PATH + VITAE_TYPST=cli: typst CLI + poppler (the reference)
+  cli-pdfium  PATH holds only `typst` + VITAE_TYPST=cli: same PDFs as ref, read by pypdfium2   (reader axis: ref vs this)
+  pure        PATH holds nothing: typst-py compiles, pypdfium2 reads                            (engine axis: cli-pdfium vs this)
 
 Cases: every template (full verify.py run at its fill target), two must-fail runs (they must
 FAIL in every environment), the 14 tests/fixtures through `verify.py --gates` (ref vs cli-pdfium;
@@ -95,9 +95,10 @@ def run(env: str, work: str, args: list[str], tools: dict[str, str]) -> str:
     # children would see another font set than the one the bench runs under, and the engines would diverge.
     font_env = {k: v for k, v in os.environ.items() if k.startswith("TYPST_") or k == "FONTCONFIG_FILE"}
     path = {"ref": os.environ["PATH"], "cli-pdfium": tools["bin_typst"], "pure": tools["bin_none"]}[env]
+    engine = {} if env == "pure" else {"VITAE_TYPST": "cli"}   # typst-py comes first; the CLI engine is asked for by name
     r = subprocess.run([sys.executable, "-I", "scripts/verify.py", *args], cwd=work, text=True,
                        capture_output=True, timeout=600, env={"PATH": path, "HOME": os.environ.get("HOME", "/"),
-                                                              "LANG": "C.UTF-8", **font_env}, check=False)
+                                                              "LANG": "C.UTF-8", **font_env, **engine}, check=False)
     return r.stdout + r.stderr
 
 
