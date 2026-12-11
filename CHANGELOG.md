@@ -2,6 +2,33 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## 0.18.1 - 2026-12-10
+
+The skill moves to `skills/vitae/`, so installers copy only the skill and not the tests and docs; plus a Portugal market file, `vary` v5, a short-overflow bullet recommendation, narrower pre-approved commands and a pinned CI toolchain. Prompted in part by two blind security audits (both 9 of 10 safe).
+
+### Added
+
+- Layout: the shipped skill (`SKILL.md`, `scripts/`, `templates/`, `references/`, `assets/`) now lives in `skills/vitae/`; tests, evals, docs and CI stay at the repository root. Existing users: `npx skills update` relocates the skill (otherwise remove and re-add); if you copied or symlinked the repository root, repoint it to `skills/vitae`; Claude Code can also install it as a plugin (`/plugin marketplace add EmileBrunelle/vitae-agent-skill`, then `/plugin install vitae@vitae-agent-skill`). The README and `CONTRIBUTING.md` follow.
+- Claude Code plugin: `.claude-plugin/marketplace.json` at the root and `skills/vitae/.claude-plugin/plugin.json`, the only place the plugin version is written (`tests/unit/test_plugin_manifest.py` checks it).
+- Market: `references/regional/europe/portugal.md` (European Portuguese, `--lang pt --region pt`), pt-PT section names in step 2 and the regional index; notes follow their sources and say where none was found.
+- Verify: a short bullet overflow is a WARN, a recommendation and not a FAIL: the last line of a wrapped bullet is under a third of its widest line (a guard skips columns whose widest line is under 20 line heights, so sidebars are spared). The few-glyphs runt FAIL is unchanged; step 5 words the advice. The thresholds were measured on 627 bullets of 5 CV sets.
+- Variation v5 (`scripts/vary.py`): the `band` boundary is drawn only on `color-band` (on another base the gallery judge read it as that family, 3 of 3 FAIL, conv12); `--languages-asset` limits `languages-form` to the prominent forms (`inline`, `lines`) for CVs where languages are an asset; verify prints a hint when a `date-place=above` CV is over its page count (one extra line per entry); the banner version is 5 and verify reads v2 to v5.
+- Docs: the README example image is the teal CV (a conv12 result), its bullets tightened to pass the short-overflow check.
+- `tests/unit/test_skill_spec.py`: `SKILL.md` checked with the official Agent Skills validator (`skills-ref`); `test_frontmatter.py` adds what it does not check (metadata values are strings, no `<` or `>` in the description).
+- `tests/unit/test_network_scope.py`: no module under `scripts/` other than `vitae/icons.py` (behind `harvest_icons.py`) imports a network library.
+- `tests/unit/test_hidden_unicode.py`: no hidden Unicode characters in the files the agent reads.
+- Behavior tests for the `vary` draw and CLI paths, found by mutation testing.
+
+### Changed
+
+- `SKILL.md` `allowed-tools`: `python3`, `py` and `uv run` are pre-approved only for the skill's own scripts (`scripts/verify*.py`, `pick_design.py`, `harvest_icons.py`, `measure_fill.py`, `gen_palette.py`, `vary.py`), relative, absolute or under any `*/scripts/` path, instead of any `python3` or `uv` command. Ad-hoc fallbacks (`python3 -c` for woff2 conversion or typst-py compilation, `pip debug`) now ask for permission.
+- Frontmatter: no angle brackets in the `description` (rule of the skill-creator validator).
+- Entry-point headers: the "AGENT: do not read this file" banner is reworded as a plain note (thin entry point; run it rather than read it to save context).
+- PDF backend dispatch (`pdf.py`, `gates.py`, `guide.py`, `cv.py`, `env.py`) and the proximity measures use `match` with `assert_never`: a new backend can no longer fall silently into the pypdf branch. `VerifyContext.backend` is typed `PdfBackend`; mypy runs with `warn_unreachable`. Behaviour unchanged.
+- CI: the toolchain is pinned once, in the `ci` dependency group of `pyproject.toml`, compiled with hashes to `requirements-ci.txt` (`uv pip compile`, command in its header) and installed with `--require-hashes`; every GitHub Action is pinned by commit SHA, `docs.yml` and the fonts action included. `skills-ref` is deliberately unpinned so the check follows the latest spec.
+- Mutation gate: tests marked `typst` (they compile with Typst or spawn the skill's scripts) and the new `sweep` marker (5 statistical or exhaustive tests) are deselected; CI still runs them. The stats phase drops from over 25 minutes to about 8. `tests/mutation_gate.sh` is the single entry point; `tests/mutmut.sh` and the static `[tool.mutmut]` table are removed.
+- Tests, lint and type configs, fixtures and the mutation scripts follow the `skills/vitae/` move; `test_skill_links` checks wildcard citations (`scripts/verify*.py`): at least one file must match.
+
 ## 0.18.0 - 2026-12-10
 
 Cross-CV convergence: two CVs drawn from the same family no longer read as one generator. `vary` v4 draws the design direction per candidate (header, heading device and weight, accent hue, display and body face by typographic class, entry grammar, bullet, date style, skills and languages form). Measured blind (conv12, six new personas, Claude Haiku judges, 3 draws per pair of 15 pairs): 1 of 45 pairs judged the same generator (target at most 6 of 45, no pair 3 of 3), the duplicate control 3 of 3. The previous build, judged the same way, scored 8 of 45; earlier rounds used another judge model and are not directly comparable.
