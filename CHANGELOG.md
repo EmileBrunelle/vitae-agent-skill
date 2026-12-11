@@ -2,7 +2,9 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
-## Unreleased
+## 0.19.0 - 2026-12-11
+
+Brand marks for 28 platforms across careers, two new section-rule styles inspired by RenderCV, a degree label column for Education, and pinned icon and font downloads.
 
 ### Added
 

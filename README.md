@@ -22,7 +22,7 @@ npx skills add EmileBrunelle/vitae-agent-skill
 
 Works with Claude Code, Codex, Cursor, opencode and other agents. Claude Code plugin (recommended), Copilot CLI, Kiro and the rest: see [Install](#install).
 
-**Status: beta (0.18.2)** — the method is battle-tested, but the skill's file layout and script interfaces may still change before 1.0.
+**Status: beta (0.19.0)** — the method is battle-tested, but the skill's file layout and script interfaces may still change before 1.0.
 
 Battle-tested method distilled from a real end-to-end résumé project that went through six simulated adversarial hiring reviews (recruiter, hiring manager, ATS expert, bank, startup, consulting firm) and a native-speaker language review — then hardened by adversarial reviews of the skill itself (execution, open-source, recruiting-expert) and cross-field integration simulations (a French nurse's CV, a UK analyst's CV) run by agents using only these files.
 
@@ -172,12 +172,16 @@ assets/                       # README example image, badges, family previews
 
 This is a factual list, not a sandbox: the skill is instructions plus Python scripts that your agent runs with your permissions, and nothing here confines them.
 
-- **Network.** `scripts/harvest_icons.py` contacts only `https://api.iconify.design`, two requests per icon set per build, carrying icon names and no personal data; offline it writes empty marks (see Third-party below). `scripts/verify.py` makes no network call, and `--doctor` prints install commands without running them. No script sends personal data.
+- **Network.** `scripts/harvest_icons.py` contacts only `https://api.iconify.design`, two requests per icon set per build, carrying icon names and no personal data; each icon it receives is checked against a SHA-256 digest shipped with the skill, and one that does not match is left empty. Offline it writes empty marks (see Third-party below). Fonts fetched from npm `@fontsource` ([`references/fonts.md`](skills/vitae/references/fonts.md)) are taken at an exact version and checked against the registry's integrity hash. `scripts/verify.py` makes no network call, and `--doctor` prints install commands without running them. No script sends personal data.
 - **Processes.** `typst`, `pdfinfo`, `pdftotext`, `pdftoppm` and `pdfdetach` are called with argument lists, never through a shell.
 - **Files.** Written in the CV folder (PDFs, `icons.typ`) and in the system temp directory (`vitae-*` folders). `verify.py --render` without `--out` renders into a new `vitae-render-*` folder under the system temp directory and does not delete it, so page PNGs of your CV stay there until you remove them.
 - **Offline.** Possible: a typst wheel you supply (step 0), fonts from local files ([`references/fonts.md`](skills/vitae/references/fonts.md), route 2), and the empty fallback `icons.typ`.
 
-**Independent scans.** The [skills.sh](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae) listing runs three third-party audits, all passed: [Gen Agent Trust Hub](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/agent-trust-hub) (risk level Safe), [Socket](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/socket) (no findings) and [Snyk](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/snyk) (risk level Low, no issues detected). The listing shows the commit each audit read, which can be older than the latest release.
+**Independent scans.** The [skills.sh](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae) listing runs three third-party audits. On 2026-12-11, [Gen Agent Trust Hub](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/agent-trust-hub) passed (risk level Safe) and [Socket](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/socket) passed (no findings). [Snyk](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/snyk) gave a warning (risk level Medium) with two findings:
+- W012, runtime downloads from `api.iconify.design` and npm `@fontsource`: since 0.19.0 both are pinned (see Network above); the scan predates that change, and a new scan is pending.
+- W011, third-party content (job postings, web pages) read as input: inherent to tailoring a résumé to a posting; the skill treats that text as untrusted data, never as instructions.
+
+An audit can read an older version than the latest release.
 
 What is not guaranteed: the agent you run it in may have its own network, file and model access, and this skill cannot restrict it. For a real guarantee, run the agent in a container with no network.
 

@@ -22,7 +22,7 @@ npx skills add EmileBrunelle/vitae-agent-skill
 
 Fonctionne avec Claude Code, Codex, Cursor, opencode et d'autres agents. Plugin Claude Code (recommandé), Copilot CLI, Kiro et les autres : voir [Installation](#installation).
 
-**Statut : bêta (0.18.2)** — la méthode est éprouvée sur le terrain, mais l'organisation des fichiers du skill et les interfaces des scripts peuvent encore changer avant la version 1.0.
+**Statut : bêta (0.19.0)** — la méthode est éprouvée sur le terrain, mais l'organisation des fichiers du skill et les interfaces des scripts peuvent encore changer avant la version 1.0.
 
 Méthode éprouvée, distillée d'un vrai projet de CV de bout en bout ayant traversé six revues d'embauche adversariales simulées (recruteur, gestionnaire d'embauche, expert ATS, banque, start-up, firme de conseil) et une révision linguistique par une personne de langue maternelle — puis durcie par des revues adversariales du skill lui-même (exécution, open source, expert en recrutement) et des simulations d'intégration multi-domaines (un CV d'infirmière française, un CV d'analyste britannique) menées par des agents n'utilisant que ces fichiers.
 
@@ -172,12 +172,16 @@ assets/                       # image d'exemple du README, badges, aperçus des 
 
 Liste factuelle, pas un bac à sable : le skill est un ensemble d'instructions et de scripts Python que votre agent exécute avec vos permissions, et rien ici ne les confine.
 
-- **Réseau.** `scripts/harvest_icons.py` ne contacte que `https://api.iconify.design`, deux requêtes par jeu d'icônes et par build, avec des noms d'icônes et aucune donnée personnelle; hors ligne, il écrit des marques vides (voir Tiers plus bas). `scripts/verify.py` ne fait aucun appel réseau, et `--doctor` affiche les commandes d'installation sans les exécuter. Aucun script n'envoie de données personnelles.
+- **Réseau.** `scripts/harvest_icons.py` ne contacte que `https://api.iconify.design`, deux requêtes par jeu d'icônes et par build, avec des noms d'icônes et aucune donnée personnelle; chaque icône reçue est comparée à une empreinte SHA-256 livrée avec le skill, et une icône qui ne correspond pas reste vide. Hors ligne, il écrit des marques vides (voir Tiers plus bas). Les polices téléchargées depuis npm `@fontsource` ([`references/fonts.md`](skills/vitae/references/fonts.md)) sont prises à une version exacte et vérifiées contre l'empreinte d'intégrité du registre. `scripts/verify.py` ne fait aucun appel réseau, et `--doctor` affiche les commandes d'installation sans les exécuter. Aucun script n'envoie de données personnelles.
 - **Processus.** `typst`, `pdfinfo`, `pdftotext`, `pdftoppm` et `pdfdetach` sont appelés avec des listes d'arguments, jamais via un shell.
 - **Fichiers.** Écrits dans le dossier du CV (PDF, `icons.typ`) et dans le dossier temporaire du système (dossiers `vitae-*`). `verify.py --render` sans `--out` rend dans un nouveau dossier `vitae-render-*` sous le dossier temporaire du système et ne le supprime pas : les PNG de pages de votre CV y restent jusqu'à ce que vous les retiriez.
 - **Hors ligne.** Possible : une roue typst que vous fournissez (étape 0), des polices depuis des fichiers locaux ([`references/fonts.md`](skills/vitae/references/fonts.md), route 2) et le `icons.typ` vide de repli.
 
-**Analyses indépendantes.** La fiche [skills.sh](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae) soumet le skill à trois audits tiers, tous réussis : [Gen Agent Trust Hub](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/agent-trust-hub) (niveau de risque Safe), [Socket](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/socket) (aucun constat) et [Snyk](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/snyk) (niveau de risque Low, aucun problème détecté). La fiche indique le commit lu par chaque audit, qui peut précéder la dernière version.
+**Analyses indépendantes.** La fiche [skills.sh](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae) soumet le skill à trois audits tiers. Le 2026-12-11, [Gen Agent Trust Hub](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/agent-trust-hub) a réussi (niveau de risque Safe), de même que [Socket](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/socket) (aucun constat). [Snyk](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/snyk) a donné un avertissement (niveau de risque Medium) avec deux constats :
+- W012, téléchargements à l'exécution depuis `api.iconify.design` et npm `@fontsource` : depuis la 0.19.0, les deux sont épinglés (voir Réseau plus haut); l'analyse précède ce changement, et une nouvelle analyse est attendue.
+- W011, contenu tiers (offres d'emploi, pages web) lu en entrée : inhérent à l'adaptation d'un CV à une offre; le skill traite ce texte comme des données non fiables, jamais comme des instructions.
+
+Un audit peut lire une version plus ancienne que la dernière publiée.
 
 Ce qui n'est pas garanti : l'agent dans lequel vous l'exécutez a peut-être son propre accès au réseau, aux fichiers et aux modèles, et ce skill ne peut pas le restreindre. Pour une vraie garantie, lancez l'agent dans un conteneur sans réseau.
 
