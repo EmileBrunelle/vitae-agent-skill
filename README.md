@@ -12,6 +12,7 @@
   <a href="https://typst.app"><img src="docs/assets/badges/typst.svg" alt="Typst 0.15+"></a>
   <a href="https://www.python.org/downloads/"><img src="docs/assets/badges/python.svg" alt="Python 3.11+"></a>
   <a href="https://agentskills.io/specification"><img src="docs/assets/badges/agent-skills.svg" alt="Agent Skills open standard"></a>
+  <a href="https://hol.org/registry/plugins/mile-brunelle%2Fvitae?utm_source=hol_marketplace&amp;utm_medium=plugins_badge&amp;utm_campaign=plugins&amp;utm_content=mile-brunelle%2Fvitae&amp;ref=plugin-author-832fdbbf"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fhol.org%2Fapi%2Fregistry%2Fbadges%2Fplugin%3Fslug%3Dmile-brunelle%252Fvitae%26metric%3Drelease&amp;style=for-the-badge&amp;labelColor=1E2A38" alt="HOL Guard: verified listing"></a>
 </p>
 
 An agent skill for building résumés and CVs in [Typst](https://typst.app) that pass **both** filters: automated screening (ATS — Applicant Tracking Systems — and AI screeners) and the human 30-second scan.
