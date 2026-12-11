@@ -114,6 +114,7 @@ def test_index_margin_families_never_draw_a_date_gutter_and_the_others_still_do(
         assert places - {"gutter"} >= {"inline", "above"}, family   # the other values stay drawable
 
 
+@pytest.mark.sweep
 def test_vary_never_draws_a_layout_over_every_family_and_500_seeds() -> None:
     """The sidebar layouts break pdftotext's reading order (the reading-order gate): `layout` stays in AXES, silent."""
     assert "layout" in AXES and "layout" not in OPTIONS
@@ -164,6 +165,7 @@ def test_conservative_exclusions() -> None:
     assert "band" in {p.get("boundary") for p in loud}
 
 
+@pytest.mark.sweep
 @pytest.mark.parametrize("family", [None, "swiss-grid", "gutter-rail"])
 def test_spread_every_value_appears_and_none_exceeds_twice_its_share(family: str | None) -> None:
     picks = [draw(f"Prenom{i} Nom{i * i % 997}", family=family, have=HAVE) for i in range(1200)]
@@ -324,6 +326,7 @@ def _differing(a: str, b: str, family: str | None, conservative: bool) -> int:
                           draw(b, family=family, conservative=conservative, have=HAVE))
 
 
+@pytest.mark.sweep
 @given(seeds=st.lists(st.text(min_size=1, max_size=24).filter(lambda s: normalise(s) != ""), min_size=12, max_size=12,
                       unique_by=normalise),
        family=st.sampled_from([None, *FAMILIES]), conservative=st.booleans())
@@ -339,6 +342,7 @@ def test_anti_collision_different_seeds_differ_on_several_axes(seeds: list[str],
     assert sum(counts) / len(counts) >= 5.0
 
 
+@pytest.mark.sweep
 @pytest.mark.parametrize("family", FAMILIES)
 def test_anti_collision_close_pairs_are_rare(family: str) -> None:
     ps = [draw(n, family=family, have=HAVE) for n in NAMES[:150]]
@@ -609,6 +613,7 @@ def test_name_dates_role_only_draws_the_accent_date_style() -> None:
             assert p["date-style"] == "bold-accent"
 
 
+@pytest.mark.sweep
 @pytest.mark.parametrize("axis", sorted(HAND_AXES))
 def test_no_value_of_a_hand_written_axis_exceeds_60_percent(axis: str) -> None:
     family = "bold-display" if axis == "specline" else None   # drawn only for families with a keyword line

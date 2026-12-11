@@ -5,5 +5,4 @@ __pycache__/
 .venv/
 .coverage
 mutants/
-.mutmut-cache
 /src

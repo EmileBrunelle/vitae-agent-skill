@@ -125,12 +125,6 @@ markers = [
     "lint: repo ratchet over the checked-in files (SKILL.md, Markdown, references), not over code behaviour",
     "markdown: reads checked-in .md files; .github/workflows/docs.yml runs `-m markdown` on pushes that touch only Markdown",
     "typst: compiles with Typst (CLI or typst-py) or runs a skill script as a subprocess; slow, the mutation gate deselects it (`-m \"not typst\"`), CI runs it",
+    "sweep: statistical or exhaustive seed sweep (hundreds of draws per family); the mutation gate deselects it (`-m \"not typst and not sweep\"`), every mutant would repeat it through mutmut's trampoline, CI runs it",
     "slow: bounds the wall time of a worst-case input (complexity regression), still seconds at most",
 ]
-
-# Local mutation testing (not run in CI): `tests/mutmut.sh run`, see CONTRIBUTING.md.
-[tool.mutmut]
-source_paths = ["src/vitae/verify/review_record.py", "src/vitae/verify/jsonout.py", "src/vitae/verify/registry.py", "src/vitae/verify/cv.py"]
-pytest_add_cli_args_test_selection = ["tests/unit/test_verify_review_record.py", "tests/unit/test_verify_json.py", "tests/unit/test_verify_jsonout.py", "tests/unit/test_verify_placeholders.py", "tests/unit/test_leading_family_ratio.py", "tests/unit/test_verify_help_cli.py", "tests/unit/test_verify_cv_files.py", "tests/unit/test_verify_locale.py"]
-also_copy = ["src/", "skills/vitae/", "tests/unit/"]
-max_stack_depth = 8

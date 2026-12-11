@@ -9,8 +9,10 @@
 # Killed = killed + mutmut "timeout" mutants (a mutant that loops forever is caught); skipped and
 # untested mutants are not counted. Tests: the tests/unit files that import the module by its dotted path
 # (`vitae.verify.declared`, `from vitae.verify import declared`, `verify.declared`), else those naming its basename,
-# else all of tests/unit; no xdist; `-m "not typst"`: tests marked `typst` (Typst compiles, skill-script subprocesses)
-# are deselected, every mutant would recompile PDFs and a subprocess wait is 0 % CPU (see the wall-clock note below).
+# else all of tests/unit; no xdist; `-m "not typst and not sweep"`: tests marked `typst` (Typst compiles, skill-script subprocesses)
+# are deselected, every mutant would recompile PDFs and a subprocess wait is 0 % CPU (see the wall-clock note below);
+# tests marked `sweep` (hundreds of draws x every family, statistical spread) too: mutmut's stats phase runs each test
+# through its trampoline and variation.py alone sat >25 min there (CI still runs both markers).
 #
 # Environment (all optional):
 #   MUTATION_GATE_THRESHOLD   minimum kill rate in percent per module        (default 85)
@@ -19,6 +21,8 @@
 #                             e.g. "skills/vitae/scripts/vitae/verify/letter.py"
 #   MUTATION_GATE_TIMEOUT     wall-clock seconds per module before it is reported "timeout" (default 900)
 #   MUTATION_GATE_CHILDREN    mutmut --max-children                           (default 4)
+#   MUTATION_GATE_KEEP        set to keep the scratch copy; its path is printed on exit, then
+#                             `cd <kept>/repo && <venv>/bin/mutmut results | show <mutant> | browse`
 #   MUTATION_GATE_MULT        mutmut timeout_multiplier per mutant            (default 5; mutmut's own is 15)
 #
 # Setup (once): python3.11 -m venv ~/.cache/vitae-mut311 &&
@@ -76,7 +80,7 @@ kill_tree() {
 cleanup() {
   trap - EXIT INT TERM
   kill_tree
-  [ -n "${MUTATION_GATE_KEEP:-}" ] && { echo "kept $scratch" >&2; return; }
+  [ -n "${MUTATION_GATE_KEEP:-}" ] && { echo "mutation_gate: kept $scratch (inspect: cd $scratch/repo && $venv/bin/mutmut results|show <mutant>|browse)" >&2; return; }
   rm -rf "$scratch"
 }
 trap cleanup EXIT
@@ -128,7 +132,7 @@ for mod in "${modules[@]}"; do
 [tool.mutmut]
 source_paths = ["$rel"]
 pytest_add_cli_args_test_selection = $selection
-pytest_add_cli_args = ["-p", "no:xdist", "-p", "no:cacheprovider", "-m", "not typst"]
+pytest_add_cli_args = ["-p", "no:xdist", "-p", "no:cacheprovider", "-m", "not typst and not sweep"]
 also_copy = $also
 max_stack_depth = 8
 timeout_multiplier = $mult
