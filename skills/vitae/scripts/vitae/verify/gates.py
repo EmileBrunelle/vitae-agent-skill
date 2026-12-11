@@ -83,7 +83,7 @@ def make_context(typ: str, pdf: str, txt: str, src: str, backend: PdfBackend, *,
     heads = None if marks is None else [m for m in marks if m.get("kind") in ("entry", "skill", "employer")]
     sized = bbox_pages(pdf) if marks and any(m.get("kind") == "bullet" for m in marks) else None
     return VerifyContext(typ=typ, pdf=pdf, txt=txt, src=src, backend=backend, root=root, facts=facts,
-                         can_query=can_query, marks=marks, heads=heads, secs=secs, native=native, detail=detail,
+                         can_query=can_query, ordered=queried, marks=marks, heads=heads, secs=secs, native=native, detail=detail,
                          bullets=None if marks is None or sized is None else bullet_layout(marks, sized),
                          contact_items=None if contact is None else contact.items,
                          contact_rows=None if contact is None else contact.rows,
@@ -272,7 +272,7 @@ def _date_line(ctx: VerifyContext) -> list[Finding]:
 
 
 def _degree_label(ctx: VerifyContext) -> list[Finding]:
-    return [(Level.FAIL, "degree label: " + msg) for msg in check_label_bullets(ctx.marks)]
+    return [(Level.FAIL, "degree label: " + msg) for msg in check_label_bullets(ctx.ordered)]
 
 
 def _bullet_runts(ctx: VerifyContext) -> list[Finding]:

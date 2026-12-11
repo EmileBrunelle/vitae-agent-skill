@@ -143,3 +143,28 @@ def test_native_heading_ends_the_labelled_entry(toolchain: str, tmp_path: Path) 
 def test_label_width_is_range_checked(toolchain: str, tmp_path: Path) -> None:
     _src, ok, err = build(tmp_path, '#entry("R", "O", "2015 – 2019", none, label: "BS", label-width: 5cm)')
     assert not ok and "0.8cm and 3cm" in err
+
+
+def _gate(tmp: Path, body: str) -> list[tuple[object, str]]:
+    """The real gate path: make_context (the filtered ctx.marks other gates read) then the `degree-label` gate."""
+    from vitae.verify.gates import _degree_label, make_context
+    from vitae.verify.pdf import extract_text
+    src, ok, err = build(tmp, "#set list(marker: bullet-marked[•])\n" + body)
+    assert ok, err
+    pdf = str(tmp / "t.pdf")
+    ctx = make_context(str(src), pdf, extract_text(pdf, "pdfium"), src.read_text(encoding="utf-8"), "pdfium", can_query=True)
+    assert ctx.marks is not None
+    return list(_degree_label(ctx))
+
+
+def test_gate_path_native_heading_no_fail(toolchain: str, tmp_path: Path) -> None:
+    assert _gate(tmp_path, "= Education\n#" + BS + "\n= Awards\n#list[Award]") == []
+
+
+def test_gate_path_section_no_fail(toolchain: str, tmp_path: Path) -> None:
+    assert _gate(tmp_path, f'#section("Education", [#{BS}])\n#section("Awards", [#list[Award]])') == []
+
+
+def test_gate_path_stray_bullet_fails_with_label(toolchain: str, tmp_path: Path) -> None:
+    out = _gate(tmp_path, f'#section("Education", [#{PHD.split(", body")[0]})\n#list[Stray]])')
+    assert len(out) == 1 and 'degree label "PhD"' in out[0][1]
