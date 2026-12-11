@@ -8,13 +8,15 @@ from vitae.verify.reading_order import ReadingOrder, measure, reading_order_defe
 CAUSE = (
     " — cause: a multi-column text layout (sidebar, side rail) or a heading hung beside its body, re-sorted "
     "geometrically by extractors; fix: one column, each title above its body, side content as a section of its own "
-    "(refer" + "ences/ats.md)"
+    "(references/ats.md)"
 )
 
 
 def test_the_fail_text_is_exact_with_three_samples_cut_at_fifty_characters_and_the_swapped_headings() -> None:
     long = "x" * 60
-    got = ReadingOrder([("A", long), ("B", "y"), ("C", "z"), ("D", "w")], ["S1", "S2"], 3, [])
+    got = ReadingOrder(
+        moved=[("A", long), ("B", "y"), ("C", "z"), ("D", "w")], swapped=["S1", "S2"], judged=3, unlocated=[]
+    )
     assert reading_order_defect(got, "default") == (
         "reading order: 4 line(s) read outside their own section in pdftotext's default mode "
         f'("{"x" * 50}" (A); "y" (B); "z" (C)) and section headings out of order in default mode (S1, S2)' + CAUSE
@@ -22,37 +24,37 @@ def test_the_fail_text_is_exact_with_three_samples_cut_at_fifty_characters_and_t
 
 
 def test_the_fail_text_with_only_swapped_headings_or_only_moved_lines() -> None:
-    assert reading_order_defect(ReadingOrder([], ["S"], 2, []), "-layout") == (
+    assert reading_order_defect(ReadingOrder(moved=[], swapped=["S"], judged=2, unlocated=[]), "-layout") == (
         "reading order: section headings out of order in -layout mode (S)" + CAUSE
     )
-    got = ReadingOrder([("A", "a"), ("B", "b")], [], 2, [])
+    got = ReadingOrder(moved=[("A", "a"), ("B", "b")], swapped=[], judged=2, unlocated=[])
     assert reading_order_defect(got, "-layout") == (
         "reading order: 2 line(s) read outside their own section in pdftotext's -layout mode "
         '("a" (A); "b" (B))' + CAUSE
     )
-    assert reading_order_defect(ReadingOrder([("A", "a")], [], 2, []), "default") is None
+    assert reading_order_defect(ReadingOrder(moved=[("A", "a")], swapped=[], judged=2, unlocated=[]), "default") is None
 
 
 def test_a_form_feed_between_pages_ends_the_line() -> None:
     raw = "Ada\nExperience\nBuilt\nLed\nSkills\nPython\n"
     text = "Ada\nExperience\nBuilt\nLed\fSkills\nPython\n"
     got = measure(raw, text, ["Experience", "Skills"])
-    assert got == ReadingOrder([], [], 2, [])
+    assert got == ReadingOrder(moved=[], swapped=[], judged=2, unlocated=[])
 
 
 def test_a_heading_on_the_first_row_is_found_in_both_extractions() -> None:
     text = "Experience\nBuilt\nSkills\nPython"
-    assert measure(text, text, ["Experience", "Skills"]) == ReadingOrder([], [], 2, [])
+    assert measure(text, text, ["Experience", "Skills"]) == ReadingOrder(moved=[], swapped=[], judged=2, unlocated=[])
 
 
 def test_consecutive_headings_are_both_found() -> None:
     text = "Ada\nExperience\nSkills\nPython\n"
-    assert measure(text, text, ["Experience", "Skills"]) == ReadingOrder([], [], 2, [])
+    assert measure(text, text, ["Experience", "Skills"]) == ReadingOrder(moved=[], swapped=[], judged=2, unlocated=[])
 
 
 def test_a_raw_row_with_a_double_space_is_one_cell_not_a_heading() -> None:
     raw = "Ada\nExperience\nBuilt  Skills\nreal line\nSkills\nPython\n"
-    assert measure(raw, raw, ["Experience", "Skills"]) == ReadingOrder([], [], 2, [])
+    assert measure(raw, raw, ["Experience", "Skills"]) == ReadingOrder(moved=[], swapped=[], judged=2, unlocated=[])
 
 
 def test_each_heading_is_searched_after_the_previous_one_in_the_raw_order() -> None:
@@ -68,14 +70,20 @@ def test_a_title_found_only_as_the_start_of_a_row_is_searched_after_the_previous
     got = measure(raw, "Ada\n" + raw, ["Experience", "Skills"])
     assert got.judged == 2 and got.unlocated == []
     only_prefix = "Experience\nBuilt\nSkills: Python\nGo\n"
-    assert measure(only_prefix, only_prefix, ["Experience", "Skills"]) == ReadingOrder([], [], 2, [])
+    assert measure(only_prefix, only_prefix, ["Experience", "Skills"]) == ReadingOrder(
+        moved=[], swapped=[], judged=2, unlocated=[]
+    )
 
 
 def test_a_heading_missing_from_one_extraction_only_is_not_judged() -> None:
     raw = "Ada\nExperience\nBuilt\nSkills\nPython\n"
     no_skills = "Ada\nExperience\nBuilt\nPython\n"
-    assert measure(raw, no_skills, ["Experience", "Skills"]) == ReadingOrder([], [], 1, ["Skills"])
-    assert measure(no_skills, raw, ["Experience", "Skills"]) == ReadingOrder([], [], 1, ["Skills"])
+    assert measure(raw, no_skills, ["Experience", "Skills"]) == ReadingOrder(
+        moved=[], swapped=[], judged=1, unlocated=["Skills"]
+    )
+    assert measure(no_skills, raw, ["Experience", "Skills"]) == ReadingOrder(
+        moved=[], swapped=[], judged=1, unlocated=["Skills"]
+    )
 
 
 def test_two_headings_on_one_layout_row_are_not_swapped() -> None:

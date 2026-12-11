@@ -2,8 +2,17 @@
 
 from __future__ import annotations
 
+import math
+
 import pytest
 from vitae.variation_snippets import (
+    ASSUMED_LONGEST_WORD,
+    DATE_PT,
+    GLYPH_EM,
+    GUTTER_MAX_CM,
+    GUTTER_MIN_CM,
+    GUTTER_PAD_PT,
+    PT_PER_CM,
     _blocks,
     _chain,
     _date_style_code,
@@ -29,16 +38,24 @@ def test_longest_word_counts_words_not_dates_and_is_zero_for_none() -> None:
     assert longest_word(["x"]) == 1
 
 
+def _sized_cm(n: int) -> float:
+    """The width that holds an n-character date word, from the module's own constants, before the bounds."""
+    return math.ceil((n * GLYPH_EM * DATE_PT + GUTTER_PAD_PT) / PT_PER_CM * 10) / 10
+
+
 def test_gutter_width_is_assumed_for_no_word_and_clamped() -> None:
-    assert gutter_width_cm([]) == 2.6
-    assert gutter_width_cm(["", " "]) == 2.6  # no word: the assumed 12 characters, not zero
-    assert gutter_width_cm(["a"]) == 2.6  # the lower bound
-    assert gutter_width_cm(["a" * 12]) == 2.6
-    assert gutter_width_cm(["a" * 13]) == 2.8
-    assert gutter_width_cm(["a" * 14]) == 3.0
-    assert gutter_width_cm(["a" * 23]) == 4.8
-    assert gutter_width_cm(["a" * 24]) == 5.0  # the upper bound
-    assert gutter_width_cm(["a" * 40]) == 5.0
+    assumed = min(GUTTER_MAX_CM, max(GUTTER_MIN_CM, _sized_cm(ASSUMED_LONGEST_WORD)))
+    assert gutter_width_cm([]) == assumed
+    assert gutter_width_cm(["", " "]) == assumed  # no word: the assumed length, not zero
+    assert gutter_width_cm(["a"]) == GUTTER_MIN_CM  # the lower bound
+    assert gutter_width_cm(["a" * (ASSUMED_LONGEST_WORD + 1)]) == _sized_cm(ASSUMED_LONGEST_WORD + 1)
+    assert gutter_width_cm(["a" * (ASSUMED_LONGEST_WORD + 2)]) == _sized_cm(ASSUMED_LONGEST_WORD + 2)
+    assert GUTTER_MIN_CM < _sized_cm(ASSUMED_LONGEST_WORD + 1) < _sized_cm(ASSUMED_LONGEST_WORD + 2) < GUTTER_MAX_CM
+    # the upper bound: the first word length whose size exceeds it is cut, the one before is not
+    over = next(n for n in range(1, 200) if _sized_cm(n) > GUTTER_MAX_CM)
+    assert gutter_width_cm(["a" * (over - 1)]) == _sized_cm(over - 1)
+    assert gutter_width_cm(["a" * over]) == GUTTER_MAX_CM
+    assert gutter_width_cm(["a" * 200]) == GUTTER_MAX_CM
 
 
 def test_hue_degrees_reads_the_number_after_the_last_colon() -> None:

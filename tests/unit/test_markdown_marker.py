@@ -5,6 +5,7 @@ Detection is by AST: a string constant ending in `.md` (a file name or a `*.md` 
 the GALLERY or the references tree. A module that only handles synthetic `.md` text is listed in TMP_ONLY with its reason.
 The marker counts only as a real `pytestmark` assignment or `@pytest.mark.markdown` decorator.
 """
+
 import ast
 
 import pytest
@@ -12,11 +13,12 @@ from _paths import REPO_ROOT
 
 TESTS = REPO_ROOT / "tests"
 REPO_MD_NAMES = ("SKILL.md", "CHANGELOG", "GALLERY", "references/")
-TMP_ONLY = {   # module -> why it is not a repo-Markdown reader
+TMP_ONLY = {  # module -> why it is not a repo-Markdown reader
     "tests/unit/test_reference_format_rules.py": "checks synthetic (path, text) pairs",
     "tests/unit/test_markdown_marker.py": "this file",
     "tests/integration/test_family_drawn_lines_gate.py": "quotes verify FAIL lines (which name SKILL.md, references/) as xfail reasons; reads no repo file",
     "tests/integration/test_behaviour.py": "tests/language/*-facts.md compiled with typst: ci.yml runs it (tests/**/*.md stay in its paths)",
+    "tests/unit/test_reading_order_boundaries.py": "quotes the FAIL cause (names references/ats.md); reads no repo file",
     "tests/unit/test_gates_facts_query.py": "facts.md written in tmp_path",
     "tests/unit/test_input_limits.py": "facts.md written in tmp_path",
     "tests/unit/test_verify_cli_snapshot.py": "SKILL.md copied into a tmp_path skill copy (the version the gate prints)",
@@ -28,11 +30,19 @@ TMP_ONLY = {   # module -> why it is not a repo-Markdown reader
 
 
 def _constants(tree: ast.Module) -> list[str]:
-    docstrings = {id(n.body[0].value) for n in ast.walk(tree)
-                  if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body
-                  and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)}
-    return [n.value for n in ast.walk(tree)
-            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docstrings]
+    docstrings = {
+        id(n.body[0].value)
+        for n in ast.walk(tree)
+        if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+        and n.body
+        and isinstance(n.body[0], ast.Expr)
+        and isinstance(n.body[0].value, ast.Constant)
+    }
+    return [
+        n.value
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docstrings
+    ]
 
 
 def _reads_repo_markdown(source: str) -> bool:
@@ -42,15 +52,23 @@ def _reads_repo_markdown(source: str) -> bool:
     if any(c.endswith(".md") or any(name in c for name in REPO_MD_NAMES) for c in _constants(tree)):
         return True
     # a bare "references" is a path only as an operand of `/` (a dict key or a field name is not)
-    return any(isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div)
-               and any(isinstance(o, ast.Constant) and o.value == "references" for o in (n.left, n.right))
-               for n in ast.walk(tree))
+    return any(
+        isinstance(n, ast.BinOp)
+        and isinstance(n.op, ast.Div)
+        and any(isinstance(o, ast.Constant) and o.value == "references" for o in (n.left, n.right))
+        for n in ast.walk(tree)
+    )
 
 
 def _is_marker(node: ast.expr) -> bool:
-    return (isinstance(node, ast.Attribute) and node.attr == "markdown"
-            and isinstance(node.value, ast.Attribute) and node.value.attr == "mark"
-            and isinstance(node.value.value, ast.Name) and node.value.value.id == "pytest")
+    return (
+        isinstance(node, ast.Attribute)
+        and node.attr == "markdown"
+        and isinstance(node.value, ast.Attribute)
+        and node.value.attr == "mark"
+        and isinstance(node.value.value, ast.Name)
+        and node.value.value.id == "pytest"
+    )
 
 
 def _has_marker(source: str) -> bool:
@@ -60,7 +78,9 @@ def _has_marker(source: str) -> bool:
             vals = n.value.elts if isinstance(n.value, (ast.List, ast.Tuple)) else [n.value]
             if any(_is_marker(v) for v in vals):
                 return True
-        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and any(_is_marker(d) for d in n.decorator_list):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and any(
+            _is_marker(d) for d in n.decorator_list
+        ):
             return True
     return False
 
@@ -76,16 +96,21 @@ def test_markdown_readers_carry_the_marker(path):
     if rel in TMP_ONLY:
         return
     if _reads_repo_markdown(source):
-        assert _has_marker(source), f"{rel} reads repo Markdown: add `pytestmark = pytest.mark.markdown` (docs.yml runs it)"
+        assert _has_marker(source), (
+            f"{rel} reads repo Markdown: add `pytestmark = pytest.mark.markdown` (docs.yml runs it)"
+        )
 
 
-@pytest.mark.parametrize("source", [
-    'x = (ROOT / "references/design/core.md").read_text()\n',
-    'R = Path(__file__).parents[2]; y = (R / "SKILL.md")\n',
-    'files = sorted(d.glob("**/*.md"))\n',
-    'd = ROOT / "references" / "x"\n',
-    'p = ROOT / "CHANGELOG.md"\n',
-])
+@pytest.mark.parametrize(
+    "source",
+    [
+        'x = (ROOT / "references/design/core.md").read_text()\n',
+        'R = Path(__file__).parents[2]; y = (R / "SKILL.md")\n',
+        'files = sorted(d.glob("**/*.md"))\n',
+        'd = ROOT / "references" / "x"\n',
+        'p = ROOT / "CHANGELOG.md"\n',
+    ],
+)
 def test_detector_flags_readers(source):
     assert _reads_repo_markdown(source)
 
@@ -103,23 +128,29 @@ def test_a_tmp_markdown_file_is_still_flagged_so_it_must_be_listed():
     assert _reads_repo_markdown('f = tmp_path / "facts.md"\n')
 
 
-@pytest.mark.parametrize("source", [
-    "import pytest\npytestmark = pytest.mark.markdown\n",
-    "import pytest\npytestmark = [pytest.mark.slow, pytest.mark.markdown]\n",
-    "import pytest\n@pytest.mark.markdown\ndef test_a(): pass\n",
-    "import pytest\n@pytest.mark.markdown\nclass TestA: pass\n",
-])
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import pytest\npytestmark = pytest.mark.markdown\n",
+        "import pytest\npytestmark = [pytest.mark.slow, pytest.mark.markdown]\n",
+        "import pytest\n@pytest.mark.markdown\ndef test_a(): pass\n",
+        "import pytest\n@pytest.mark.markdown\nclass TestA: pass\n",
+    ],
+)
 def test_marker_found_by_ast(source):
     assert _has_marker(source)
 
 
-@pytest.mark.parametrize("source", [
-    "# pytestmark = pytest.mark.markdown\n",
-    'x = "pytestmark = pytest.mark.markdown"\n',
-    '"""pytestmark = pytest.mark.markdown"""\n',
-    "import pytest\npytestmark = pytest.mark.slow\n",
-    "import pytest\nother = pytest.mark.markdown\n",
-])
+@pytest.mark.parametrize(
+    "source",
+    [
+        "# pytestmark = pytest.mark.markdown\n",
+        'x = "pytestmark = pytest.mark.markdown"\n',
+        '"""pytestmark = pytest.mark.markdown"""\n',
+        "import pytest\npytestmark = pytest.mark.slow\n",
+        "import pytest\nother = pytest.mark.markdown\n",
+    ],
+)
 def test_marker_in_comment_string_or_other_name_is_not_accepted(source):
     assert not _has_marker(source)
 
