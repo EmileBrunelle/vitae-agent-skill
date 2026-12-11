@@ -137,11 +137,17 @@
 // set-boundary — document-level default of `section(boundary:)` (state, default "family"). Every setter above and this one
 // can sit anywhere BEFORE the first section / entry: state only affects content laid out after the update. A `boundary:`
 // passed to `section` (a family wrapper's default is `auto`) stays a per-section override.
-#let section-boundaries = ("family", "rule-above", "rule-below", "bar", "band", "tick", "none")
+// "rule-inline" (the rule on the title's own line) is the normal rule; "rule-above" is the fill lever; "rule-below" (under
+// the title, which separates it from its own section) is kept only for an explicit user request: it is ACCEPTED, but
+// verify WARNs unless the call says `requested: true` (`set-boundary("rule-below", requested: true)` or
+// `section(.., boundary: "rule-below", requested: true)`).
+#let section-boundaries = ("family", "rule-inline", "rule-above", "rule-below", "bar", "band", "tick", "none")
 #let boundary-state = state("boundary", "family")
-#let set-boundary(value) = {
+#let boundary-requested-state = state("boundary-requested", false)
+#let set-boundary(value, requested: false) = {
   assert(value in section-boundaries, message: "boundary is one of " + section-boundaries.join(", "))
   boundary-state.update(value)
+  boundary-requested-state.update(requested)
 }
 // entry-order — document-level default of `entry(entry-order:)`: "role-first" (DEFAULT) or "org-first". An explicit
 // `entry(entry-order:)` still wins. Reported as the `entry-order` axis once set (the entry reports it when not role-first).
@@ -571,7 +577,9 @@
 //
 // Opt-in page-skeleton axes of `section` (each DEFAULT keeps the rendering above exactly; a non-default value is recorded
 // with `note-axis`):
-//   boundary:      auto (DEFAULT: the document state, `set-boundary`, itself "family") | "family" (whatever `rule` says) | "rule-above" | "rule-below" (hairline under the title) |
+//   boundary:      auto (DEFAULT: the document state, `set-boundary`, itself "family") | "family" (whatever `rule` says) |
+//                  "rule-inline" (the rule on the title's own line, as `rule: "inline"`) | "rule-above" |
+//                  "rule-below" (hairline under the title: only on the user's explicit request, `requested: true`) |
 //                  "bar" (short thick accent bar above the title) | "band" (full-width tinted rectangle behind the title) |
 //                  "tick" (vertical accent bar, ~2pt, at the left of the title, as tall as it) | "none" (whitespace only).
 //                  `accent` is the colour of bar/band/tick (default: the colour of `stroke`).
@@ -608,7 +616,7 @@
 #let section(t, body, rule: "above", stroke: auto, title-st: auto,
              mark: none, mark-gap: 7pt, lift: 0.30em, inline-gap: 8pt, above: 16.5pt, above-gap: 4pt, below: 8pt,
              rhythm: 1.0, airy: false, boundary: auto, heading-case: "normal", heading-place: "above",
-             hang-width: 2.8cm, hang-gap: 0.4cm, accent: auto, device: none, hang-default: false, summary: false) = {
+             hang-width: 2.8cm, hang-gap: 0.4cm, accent: auto, device: none, hang-default: false, summary: false, requested: false) = {
   assert(rule in ("above", "inline", none), message: "section: rule is \"above\", \"inline\" or none")
   assert(boundary == auto or boundary in section-boundaries, message: "section: boundary is auto or one of " + section-boundaries.join(", "))
   assert(heading-case in heading-cases, message: "section: heading-case is \"normal\", \"smallcaps\" or \"upper\"")
@@ -616,6 +624,7 @@
   // the verification mark (see `sec-marked`): emitted here unless `wd-section` already did
   context if not sec-marked.get() { sec-mark(t, summary: summary) }
   context {
+    let requested = requested or (boundary == auto and boundary-requested-state.get())
     let boundary = if boundary == auto { boundary-state.get() } else { boundary }
     // stroke / title-st auto: the lib default, or the colour the accent role gives the rule / heading (`set-accent-role`);
     // the device and the bar / band / tick take the role's rule colour once `set-accent-role` was called
@@ -631,7 +640,7 @@
     let hang = heading-place == "hang"
     // the rule that is really drawn: `boundary` overrides `rule` unless it is "family"; "inline" cannot hang
     let dev = device != none and boundary == "family"
-    let r = if dev { none } else if boundary == "family" { rule } else if boundary == "rule-above" { "above" } else { none }
+    let r = if dev { none } else if boundary == "family" { rule } else if boundary == "rule-above" { "above" } else if boundary == "rule-inline" { "inline" } else { none }
     if hang and r == "inline" { r = none }
     // the role wins over `accent:` (families always pass their own as a default, so `accent:` is only the pre-role
     // fallback); with neither, the stroke's paint (none stroke: black, nothing is drawn with it unless a bar / band asks)
@@ -648,6 +657,7 @@
       else if boundary == "tick" { block(stroke: (left: 2pt + acc), inset: (left: 6pt, y: 1pt), ttl) } else { ttl }
     let note = {
       note-axis("boundary", boundary)   // every section, "family" included: verify reads whether a declared "none" covers them all
+      if boundary == "rule-below" and requested { note-axis("boundary-requested", "true") }
       if heading-case != "normal" { note-axis("heading-case", heading-case) }
       if hang and not hang-default { note-axis("heading-place", "hang") }
     }

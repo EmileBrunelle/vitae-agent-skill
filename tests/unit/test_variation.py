@@ -24,6 +24,8 @@ from vitae.variation import (
     AXES,
     BODY_CLASSES,
     BODY_FACES,
+    BOUNDARIES,
+    BOUNDARY_WEIGHT,
     CONSERVATIVE_HEADING_DROP,
     DATE_STYLES,
     DISPLAY_FACES,
@@ -177,7 +179,11 @@ def test_spread_every_value_appears_and_none_exceeds_twice_its_share(family: str
         if axis == "boundary":
             offered -= {b for b, owner in SIGNATURE_BOUNDARY_OWNER.items() if owner != family}
         assert set(counts) == offered, (family, axis, counts)   # silent values count as "absent"
-        assert max(counts.values()) <= 2 * len(picks) / len(counts), (family, axis, counts)
+        weight: dict[str | None, int] = {}
+        if axis == "boundary":
+            weight.update(BOUNDARY_WEIGHT)       # the documented draw weights
+        share = {v: weight.get(v, 1) / sum(weight.get(o, 1) for o in offered) for v in counts}
+        assert all(n <= 2 * share[v] * len(picks) for v, n in counts.items()), (family, axis, counts)
     skills = Counter(p["skills-form"] for p in picks)
     assert set(skills) == set(OPTIONS["skills-form"]) and max(skills.values()) <= 2 * len(picks) / len(skills)
 
@@ -548,7 +554,7 @@ def test_every_drawable_value_compiles_through_lib_and_is_reported(tmp_path: Pat
     else:
         assert axis in lib_code(picks, None, ["Jan 2023 – Present"]) or value == SILENT.get(axis) or axis in NO_OWN_LINE
     if axis in HAND_AXES - {"date-style"}:   # no lib primitive reports these: compiled in their context, nothing to query
-        picks |= {"skills-form": "grid", "boundary": "rule-above"} if axis in ("skills-label", "skills-gap", "rule-weight") else {}
+        picks |= {"skills-form": "grid", "boundary": "rule-inline"} if axis in ("skills-label", "skills-gap", "rule-weight") else {}
         code = lib_code(picks, None)
         assert {"skills-label": "label-style", "skills-gap": "label-gap"}.get(axis, "") in code.get("skills-form", "") or axis not in NO_OWN_LINE
         metadata_of(tmp_path, build_cv(picks, None))
@@ -579,9 +585,9 @@ def test_rule_weight_only_with_a_rule_drawing_boundary() -> None:
     seen: set[str] = set()
     for n in WIDE[:600]:
         p = draw(n, family=None, have=HAVE)
-        assert ("rule-weight" in p) == (p.get("boundary") in ("rule-above", "rule-below")), p
+        assert ("rule-weight" in p) == (p.get("boundary") in ("rule-inline", "rule-above")), p
         seen |= {p["boundary"]} if "rule-weight" in p else set()
-    assert seen == {"rule-above", "rule-below"}
+    assert seen == {"rule-inline"}                 # rule-above is the fill lever and rule-below a user request: never drawn
     assert all("rule-weight" not in draw(n, family="gutter-rail", have=HAVE) for n in WIDE[:200])
 
 
@@ -710,7 +716,7 @@ def test_date_style_is_reported_as_the_banner_axis(tmp_path: Path) -> None:
 @pytest.mark.parametrize("value", RULE_WEIGHTS)
 def test_rule_weight_sets_the_drawn_rule_thickness(tmp_path: Path, value: str) -> None:
     code = lib_code({"v": "4", "seed": "x", "rule-weight": value}, None)["rule-weight"].split("   //")[0]
-    svg = _svg(tmp_path, code + '\n#section("S", [x], stroke: rule-weight + accent, boundary: "rule-below")')
+    svg = _svg(tmp_path, code + '\n#section("S", [x], stroke: rule-weight + accent, boundary: "rule-inline")')
     assert f'stroke-width="{RULE_PT[value].removesuffix("pt")}"'.encode() in svg
 
 
@@ -940,3 +946,23 @@ def test_cli_flag_names_and_defaults() -> None:
         ("y", "s", "swiss-grid", True, ["a", "b"], True, True, True)
     with pytest.raises(SystemExit):
         ap.parse_intermixed_args([])   # --seed is required
+
+
+# ---- where the section rule sits (owner rule 2026-12): on the title's line by default, above only as the fill lever,
+# ---- under the title only on the user's request
+
+def test_boundary_draw_never_offers_the_rule_above_or_below_the_title() -> None:
+    assert not {"rule-above", "rule-below"} & set(BOUNDARY_WEIGHT)
+    assert {"rule-above", "rule-below"} <= set(BOUNDARIES)         # still valid lib values (old CVs, the fill lever, a user request)
+    for family in (None, "swiss-grid", "color-band"):
+        drawn = {draw(n, family=family, have=HAVE).get("boundary") for n in WIDE[:600]}
+        assert not {"rule-above", "rule-below"} & drawn, (family, drawn)
+
+
+def test_rule_inline_is_the_most_probable_boundary() -> None:
+    counts = Counter(draw(n, family=None, have=HAVE).get("boundary", "family") for n in WIDE[:1200])
+    top, n_top = counts.most_common(1)[0]
+    assert top == "rule-inline" and n_top > 1.5 * counts.most_common(2)[1][1], counts     # clearly ahead, not a coin toss
+    share = n_top / sum(counts.values())
+    expected = BOUNDARY_WEIGHT["rule-inline"] / sum(BOUNDARY_WEIGHT.values())
+    assert abs(share - expected) < 0.06, (share, expected)          # the documented weight, within sampling noise

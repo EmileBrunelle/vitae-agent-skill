@@ -63,7 +63,9 @@ from vitae.verify.typst import (
 # FILL ORDER on an under-full page (owner, 2026-11-28): thin facts must not be hidden behind stretched
 # spacing. (1) A missing fact is the agent's job and the message says so first. (2) The body type size
 # grows, but only inside the family's declared range (`body_size_range`): its `page.body` recipe + BODY_SIZE_ROOM,
-# never above BODY_SIZE_MAX. (3) Only then the spacing / leading above, within the caps. (4) Past the caps
+# never above BODY_SIZE_MAX. (3) The section rule goes ABOVE the title (`rule_above_phase`: owner rule, the rule is on the
+# title's line, and above it only to fill), for a file that draws its rule inline without a device of its own.
+# (4) Only then the spacing / leading above, within the caps. (5) Past the caps
 # the tuner restores the file and names the fill it could reach, as the lowered target to propose.
 #
 # If the fill at L* is still under the target, no leading value reaches it: that is the
@@ -150,6 +152,24 @@ def _hold_list_gap(before: str, after: str) -> str:
         value = target_em * (a.size if a.unit == "pt" else 1.0)
         out = f"{out[:a.start]}{value:.3f}{out[a.end:]}"
     return out
+
+
+_SET_BOUNDARY_INLINE = re.compile(r'(#set-boundary\(\s*")rule-inline(")')
+_RULE_INLINE_ARG = re.compile(r'(\brule:\s*")inline(")')
+_BANNER_BOUNDARY_INLINE = re.compile(r"^(\s*//\s*VARIATION:.*?\bboundary=)rule-inline\b", re.MULTILINE)
+
+
+def with_rule_above(text: str) -> str | None:
+    """`text` with its section rule moved from the title's line to above the title, None when it cannot be (no inline rule
+    to move, or a family device of its own, which this never changes). A drawn `#set-boundary("rule-inline")` becomes
+    "rule-above" (and the VARIATION banner with it, so the variation gate still agrees); a file without a `device:` that
+    passes `rule: "inline"` to its section call gets `rule: "above"`."""
+    if _SET_BOUNDARY_INLINE.search(text):
+        out = _SET_BOUNDARY_INLINE.sub(r"\g<1>rule-above\g<2>", text)
+        return _BANNER_BOUNDARY_INLINE.sub(r"\g<1>rule-above", out)
+    if "device:" not in text and _RULE_INLINE_ARG.search(text):
+        return _RULE_INLINE_ARG.sub(r"\g<1>above\g<2>", text)
+    return None
 
 
 def _read(typ: str) -> str:
@@ -286,6 +306,23 @@ def _size_phase(typ: str, original: str, target: FillTarget, backend: PdfBackend
             break
         k += 1
     return dataclasses.replace(best, tried=tried)
+
+
+def _rule_above_phase(typ: str, work: str, target: FillTarget, backend: PdfBackend) -> tuple[str, int | None, bool]:
+    """Step 3 of the fill order: while the page is still under `fmin` (and the body is at its bound), move the section rule
+    from the title's line to above it. Returns (text to continue from, its fill, whether the fill is in the window): `work`
+    unchanged when the page is not under `fmin`, the rule cannot move, the page count breaks or the fill overshoots `fmax`."""
+    moved = with_rule_above(work)
+    if moved is None:
+        return work, None, False
+    ok, fill = _probe_text(typ, work, target.pages, backend)
+    if not ok or fill is None or fill >= target.fmin:
+        return work, None, False
+    ok, fill = _probe_text(typ, moved, target.pages, backend)
+    print("  section rule above the title -> {}".format((f"fill {fill}%") if ok else "page count off"))
+    if not ok or fill is None or fill > target.fmax:
+        return work, None, False
+    return moved, fill, fill >= target.fmin
 
 
 def _size_note(size: float | None) -> str:
@@ -468,6 +505,14 @@ def _tune(typ: str, target: FillTarget, bounds: LeadingBounds, *,
             return 0, footer
         if size is not None:
             cur = read_par(work) or cur
+        work, rule_fill, rule_won = _rule_above_phase(typ, work, target, backend)
+        rule_note = " / rule above the title" if rule_fill is not None else ""
+        if rule_won:
+            _write(typ, work)
+            print(f"OK    wrote the section rule above the title{_size_note(size)} -> fill {rule_fill}% "
+                  f"(target {fmin}-{fmax}%); no spacing stretch added")
+            print(f"      now run the gate itself: verify.py {typ} {expected} {fmin} {fmax}{allow}")
+            return 0, footer
         r_text = work                         # the text the leading bisection starts from
         best_r: float | None = None
         rlog = RhythmLog()
@@ -475,7 +520,7 @@ def _tune(typ: str, target: FillTarget, bounds: LeadingBounds, *,
             best_r, r_fill = _rhythm_phase(typ, work, expected, fmax, backend, rlog)
             if r_fill is not None and fmin <= r_fill <= fmax:
                 _write(typ, _with_gap_scale(work, best_r))
-                print(f"OK    wrote rhythm {best_r:.3f} (leading {orig_l0:.3f}em unchanged){_size_note(size)} -> fill {r_fill}% (target {fmin}-{fmax}%)")
+                print(f"OK    wrote rhythm {best_r:.3f} (leading {orig_l0:.3f}em unchanged){_size_note(size)}{rule_note} -> fill {r_fill}% (target {fmin}-{fmax}%)")
                 print(f"      now run the gate itself: verify.py {typ} {expected} {fmin} {fmax}{allow}")
                 return 0, footer
             r_text = _with_gap_scale(work, best_r)
@@ -565,7 +610,8 @@ def _tune(typ: str, target: FillTarget, bounds: LeadingBounds, *,
         _write(typ, _with_rhythm(r_text, best, best + delta))
         print("OK    wrote leading {:.3f}em / spacing {:.3f}em{}{} -> fill {}% "
               "(target {}-{}%)".format(best, best + delta,
-                                    "" if best_r is None else f" / rhythm {best_r:.3f}", _size_note(size),
+                                    "" if best_r is None else f" / rhythm {best_r:.3f}",
+                                    _size_note(size) + rule_note,
                                     best_fill, fmin, fmax))
         print(f"      now run the gate itself: verify.py {typ} {expected} {fmin} {fmax}{allow}")
         return 0, footer

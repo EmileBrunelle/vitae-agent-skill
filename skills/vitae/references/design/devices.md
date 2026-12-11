@@ -12,7 +12,7 @@ A value that is lib's default (`boundary` family, `meta-style` family, `contact-
 
 ## boundary
 
-`#set-boundary("<value>")`. `family` (the family's own), `rule-above`, `rule-below`, `bar` (short bar above the title), `band` (tinted block behind the title), `tick` (left tick), `none`.
+`#set-boundary("<value>")`. `family` (the family's own), `rule-inline` (the rule on the title's line: the normal rule, most probable draw), `rule-above` (fill lever, never drawn), `rule-below` (only on the user's explicit request: `requested: true`, never drawn), `bar` (short bar above the title), `band` (tinted block behind the title), `tick` (left tick), `none`.
 
 ## meta-style
 
@@ -100,7 +100,7 @@ The next eight axes are drawn from the seed and emitted in the banner. `date-sty
 
 ## rule-weight
 
-`#let rule-weight = <length>`, the section rule thickness: `hairline` (0.4pt), `medium` (0.9pt), `heavy` (1.6pt). Drawn only with a `rule-above` / `rule-below` boundary.
+`#let rule-weight = <length>`, the section rule thickness: `hairline` (0.4pt), `medium` (0.9pt), `heavy` (1.6pt). Drawn only with a `rule-inline` / `rule-above` boundary.
 
 ## name-weight
 

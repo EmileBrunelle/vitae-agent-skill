@@ -178,7 +178,7 @@ def _v3(**axes: str) -> str:
 
 # axis, banner value, a different applied value
 AXIS_CASES = [
-    ("accent-role", "text", "decor"), ("boundary", "rule-below", "family"), ("meta-style", "muted", "italic"),
+    ("accent-role", "text", "decor"), ("boundary", "rule-inline", "family"), ("meta-style", "muted", "italic"),
     ("languages-form", "table", "inline"), ("skills-form", "run", "grid"), ("contact-style", "text", "icons"),
     ("contact-layout", "two-lines", "stacked-right"),
     ("margins", "wide", "narrow"), ("date-place", "inline", "above"), ("entry-order", "org-first", "role-first"),
@@ -350,3 +350,27 @@ def test_pages_hint_absent_without_banner() -> None:
 @pytest.mark.parametrize("pages", ["1", "2", None])
 def test_pages_hint_absent_when_the_pdf_is_not_too_long(pages: str | None) -> None:
     assert pages_hint("// vitae\n// VARIATION: v=5 seed=abc date-place=above\n", pages, "2") is None
+
+
+# ---- rule-below (a rule under the title) needs the user's declared request
+
+def test_rule_below_without_a_declared_request_warns_with_the_fix() -> None:
+    res = check_variation(_v3(), _meta(("boundary", "rule-below")))
+    (w,) = _warns(res)
+    assert "rule-below" in w and "rule-inline" in w and "rule-above" in w and "requested: true" in w
+    assert Level.FAIL not in _levels(res)
+
+
+def test_rule_below_warns_even_without_a_banner() -> None:
+    (w,) = _warns(check_variation("#set page()\n", _meta(("boundary", "rule-below"))))
+    assert "requested: true" in w
+
+
+def test_rule_below_with_a_declared_request_is_silent() -> None:
+    res = check_variation(_v3(), _meta(("boundary", "rule-below"), ("boundary-requested", "true")))
+    assert not _warns(res)
+
+
+@pytest.mark.parametrize("value", ["rule-inline", "rule-above", "family", "bar", "none"])
+def test_the_other_boundaries_need_no_declaration(value: str) -> None:
+    assert not _warns(check_variation(_v3(), _meta(("boundary", value))))
