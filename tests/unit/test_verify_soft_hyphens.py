@@ -64,18 +64,19 @@ def test_pypdf_backend_sees_the_soft_hyphen_as_a_warn(tmp_path):
 
 @pytest.mark.typst
 @needs_poppler
-@pytest.mark.parametrize("body", ["conversa-?tions " * 30, "conversa#sym.hyph.soft;tions " * 30, "conversa\u00adtions " * 30])
+@pytest.mark.parametrize("body", ["conversa-?tions " * 30, "conversa#sym.hyph.soft;tions " * 30, "conversa\u00adtions " * 30,
+                                  "conversa\\u{ad}tions " * 30, "conversa\\u{00AD}tions " * 30])
 def test_source_soft_hyphens_are_named_even_with_hyphenate_false(tmp_path, body):
     (lvl, msg), = _soft_hyphens(_ctx(tmp_path, "false", "poppler", body))
     assert lvl == Level.FAIL
-    assert "the source writes soft hyphens itself" in msg and "remove them from the source" in msg
-    assert "hyphenate: false" not in msg
+    assert "the source seems to write soft hyphens itself" in msg and msg.index("remove them from the source") < msg.index("hyphenate: false")
 
 
 def test_source_branch_ignores_comments_and_hyphenate_branch_is_the_default():
     text = "conversa\u00ad\ntions"
     (_, commented), = check_soft_hyphens(text, "// a -? or sym.hyph.soft in a comment\n")
-    assert "hyphenate: false" in commented
+    assert "hyphenation is on" in commented
+    assert "hyphenate: false" in commented and "or remove soft hyphens" in commented   # both fixes, whichever branch
     (_, none), = check_soft_hyphens(text)
     assert "hyphenate: false" in none
 

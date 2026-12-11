@@ -17,11 +17,11 @@ PDFIUM_HYPHEN = "\ufffe"   # what pypdfium2 returns at a hyphenated line end (pd
 MARKERS = (SOFT_HYPHEN, PDFIUM_HYPHEN)
 MAX_EXAMPLES = 3
 _FRAGMENT = re.compile(r"\S*[\u00ad\ufffe]\S*")
-_SOURCE_SHY = re.compile(r"sym\.(?:shy|hyph\.soft)|-\?|\u00ad")
+_SOURCE_SHY = re.compile(r"sym\.(?:shy|hyph\.soft)|-\?|\u00ad|\\u\{0*ad\}", re.IGNORECASE)
 
 
 def source_has_soft_hyphens(src: str) -> bool:
-    """True when the Typst source (comments stripped) writes a soft hyphen itself: `-?`, `sym.hyph.soft` or a literal U+00AD."""
+    """True when the Typst source (comments stripped) writes a soft hyphen itself: `-?`, `sym.hyph.soft`, `\\u{ad}` or a literal U+00AD (a hint: not parsed, so a `-?` in a string still counts)."""
     return _SOURCE_SHY.search(strip_typst_comments(src)) is not None
 
 
@@ -38,10 +38,12 @@ def check_soft_hyphens(text: str, src: str = "") -> list[Finding]:
         if shown not in seen:
             seen.append(shown)
     sample = ", ".join(f'"{f}"' for f in seen[:MAX_EXAMPLES])
+    written = "`-?`, `sym.hyph.soft`, `\\u{ad}`, U+00AD"
     if source_has_soft_hyphens(src):
-        why = ("cause: the source writes soft hyphens itself (`-?`, `sym.hyph.soft` or a literal U+00AD): parsers that don't "
-               "dehyphenate split these words; fix: remove them from the source")
+        why = (f"cause: the source seems to write soft hyphens itself ({written}); parsers that don't dehyphenate split these "
+               f"words; fix: remove them from the source or its included files; if `hyphenate: true` is set, set it to "
+               f"`hyphenate: false` in `#set text(...)`")
     else:
-        why = ("cause: hyphenation is on: parsers that don't dehyphenate split these words; fix: set `hyphenate: false` "
-               "in `#set text(...)`")
+        why = ("cause: hyphenation is on: parsers that don't dehyphenate split these words; fix: set `hyphenate: false` in "
+               f"`#set text(...)`, or remove soft hyphens ({written}) written in the source or its included files")
     return [(Level.FAIL, f"soft hyphens: {count} in the PDF text layer ({sample}) — {why}")]

@@ -397,7 +397,7 @@ def test_gate_fails_on_soft_hyphens_in_the_layout_text_and_names_the_source_caus
     ok, msgs, _ = gate._run_gate(str(typ), toml)
     assert ok is False
     (flag, msg), = [m for m in msgs if m[1].startswith("soft hyphens:")]
-    assert flag is True and "the source writes soft hyphens itself" in msg
+    assert flag is True and "the source seems to write soft hyphens itself" in msg
 
 
 def test_gate_reports_ok_when_the_layout_text_has_no_soft_hyphen(stages):
