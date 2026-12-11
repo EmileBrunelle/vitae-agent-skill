@@ -9,7 +9,7 @@ import pytest
 import yaml
 from _paths import REPO_ROOT, ROOT, SKILL_MD
 
-pytestmark = [pytest.mark.lint]
+pytestmark = [pytest.mark.lint, pytest.mark.markdown]
 
 PLUGIN_JSON = ROOT / ".claude-plugin" / "plugin.json"
 MARKETPLACE_JSON = REPO_ROOT / ".claude-plugin" / "marketplace.json"
@@ -80,6 +80,45 @@ def test_codex_interface_respects_openai_limits() -> None:
         assert isinstance(value, str) and 0 < len(value) <= limit, field
     assert interface["category"]
     assert isinstance(interface["capabilities"], list)
+
+
+SKILL_CODEX_JSON = ROOT / ".codex-plugin" / "plugin.json"
+
+
+def test_skill_folder_codex_manifest_matches_the_root_one() -> None:
+    """Installers that take only skills/vitae/ read this copy; paths are relative to that folder."""
+    skill = json.loads(SKILL_CODEX_JSON.read_text(encoding="utf-8"))
+    root = _codex()
+    assert skill["version"] == _plugin()["version"]
+    root_interface = root["interface"]
+    assert isinstance(root_interface, dict)
+    interface = dict(root_interface)
+    interface.pop("screenshots")  # docs/assets/listing lies outside the plugin folder
+    assert {k: v for k, v in skill.items() if k not in ("skills", "interface")} == {
+        k: v for k, v in root.items() if k not in ("skills", "interface")}
+    skill_interface = dict(skill["interface"])
+    for key in ("composerIcon", "logo"):
+        assert (ROOT / skill_interface.pop(key)).is_file(), key
+        interface.pop(key)
+    assert skill_interface == interface
+    assert (ROOT / skill["skills"] / "SKILL.md").is_file()
+
+
+def test_skill_folder_cursor_manifest_follows_the_claude_plugin() -> None:
+    """Cursor's schema (cursor/plugins schemas/plugin.schema.json) is closed; paths are relative to the plugin folder."""
+    cursor = json.loads((ROOT / ".cursor-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    claude = _plugin()
+    for field in ("name", "version", "description", "license", "repository", "homepage", "keywords", "author"):
+        assert cursor[field] == claude[field], field
+    assert (ROOT / cursor["logo"]).is_file()
+    assert (ROOT / cursor["skills"] / "SKILL.md").is_file()
+
+
+def test_skill_folder_readme_is_substantial() -> None:
+    import re
+
+    text = re.sub(r"```.*?```", "", (ROOT / "README.md").read_text(encoding="utf-8"), flags=re.S)
+    assert len(text.split()) >= 40
 
 
 AGENT_PLUGIN_JSON = REPO_ROOT / "plugin.json"
