@@ -7,12 +7,15 @@ index-margin family), `skills-form` table, `languages-form` table; the
 exclusions are the draw's own tables (`NO_HEADING_AXES`, `INDEX_MARGIN_FAMILIES`). The review-record FAIL (step 7) is not the subject."""
 from __future__ import annotations
 
+import fcntl
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from verify_batch import split_sections
 from vitae.design.tables import FAMILIES as FAMILY_TABLE
 from vitae.variation import BOUNDARIES, FAMILIES, INDEX_MARGIN_FAMILIES, MARGIN_DROP, MARGINS, NO_HEADING_AXES, draw
 from vitae.variation_snippets import lib_code
@@ -118,18 +121,49 @@ def build(text: str, family: str, axis: str, value: str) -> tuple[str, str]:
     return before.replace(IMPORT, IMPORT + GROUPS + PAIRS) + "".join(blocks), lines[axis]
 
 
+BATCH = Path(__file__).with_name("verify_batch.py")
+
+
+def batch_output(scratch: Path, log_dir: Path, run_id: str, family: str) -> str:
+    """The output of ONE `verify_batch.py` process over every drawable variant of `family` (the per-process start-up and
+    preflight are paid once per family, not once per case). Under xdist the workers share the result through a file in
+    the log dir, named after the run (`testrunuid`) so a reused `--vitae-out` never serves a stale one: the first worker
+    to ask runs the batch in its own scratch copy under a lock, the others read the file. That keeps the global
+    `worksteal` scheduling (no `xdist_group`, which only `loadgroup` honours)."""
+    done = log_dir / f"drawn-batch-{run_id}-{family}.log"
+    with (log_dir / f"drawn-batch-{run_id}-{family}.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if done.is_file():
+            return done.read_text(encoding="utf-8")
+        fam = scratch / "templates" / "families" / family
+        base = (fam / "resume.typ").read_text(encoding="utf-8")
+        files: list[str] = []
+        for f, axis, value in DRAWABLE:
+            if f == family:
+                src = fam / f"drawn-{axis}-{value}.typ"      # beside the family file: the same ../../lib.typ, under templates/
+                src.write_text(build(base, family, axis, value)[0], encoding="utf-8")
+                files.append(str(src.relative_to(scratch)))
+        lo, hi = FAMILY_TABLE[family]["page"]["fill"].split("-")
+        v = subprocess.run([sys.executable, "-I", str(BATCH), "scripts", "1", lo, hi, *files], cwd=scratch,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False, timeout=1800)
+        tmp = done.with_suffix(".tmp")
+        tmp.write_text(v.stdout, encoding="utf-8")
+        tmp.replace(done)
+        return v.stdout
+
+
 @pytest.mark.parametrize(("family", "axis", "value"), DRAWABLE, ids=[f"{a}={v}-{f}" for f, a, v in DRAWABLE])
-def test_drawn_line_after_the_lib_import_passes_the_mechanical_gates(scratch: Path, request: pytest.FixtureRequest, family: str, axis: str, value: str) -> None:
+def test_drawn_line_after_the_lib_import_passes_the_mechanical_gates(scratch: Path, log_dir: Path, request: pytest.FixtureRequest, family: str, axis: str, value: str) -> None:
     if (family, f"{axis}={value}") in KNOWN:
         request.applymarker(pytest.mark.xfail(strict=True, reason="\n".join(KNOWN[family, f"{axis}={value}"])))
-    fam = scratch / "templates" / "families" / family
-    text, line = build((fam / "resume.typ").read_text(encoding="utf-8"), family, axis, value)
-    src = fam / f"drawn-{axis}-{value}.typ"          # beside the family file: the same ../../lib.typ, under templates/
-    src.write_text(text, encoding="utf-8")
-    lo, hi = FAMILY_TABLE[family]["page"]["fill"].split("-")
-    v = subprocess.run([sys.executable, "-I", "scripts/verify.py", str(src.relative_to(scratch)), "1", lo, hi,
-                        "--allow-placeholders"], cwd=scratch, capture_output=True, text=True, check=False, timeout=600)
-    out = v.stdout + v.stderr
+    workerinput = getattr(request.config, "workerinput", {})
+    run_id = str(workerinput.get("testrunuid", f"main-{os.getpid()}"))
+    whole = batch_output(scratch, log_dir, run_id, family)
+    name = f"templates/families/{family}/drawn-{axis}-{value}.typ"
+    sections = split_sections(whole, [name])
+    assert name in sections, f"{family} {axis}={value}: no section in the batch output\n--- tail ---\n{whole[-2000:]}"
+    out = sections[name]
+    line = build((scratch / "templates" / "families" / family / "resume.typ").read_text(encoding="utf-8"), family, axis, value)[1]
     # page count, fill and canyon depend on the content length and are tuned after the pick (step 5); what a pick must
     # never cause is a broken separation / proximity / overlap / extraction
     fails = [ln for ln in out.splitlines() if ln.startswith("FAIL") and not ln.startswith(RESIZED)]
