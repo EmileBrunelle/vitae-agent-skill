@@ -4,7 +4,7 @@ Thanks for helping. This project is bilingual (English and French).
 
 ## Layout
 
-The skill itself is `skills/vitae/` (`SKILL.md`, `references/`, `scripts/`, `templates/`, `assets/`, `LICENSE`): that folder, and only that folder, is what installers copy to users. It must stay self-contained (nothing in it may read a path outside it). Everything else at the root (`tests/`, `docs/`, `evals/`, the READMEs, `CHANGELOG.md`, the lint and CI config) is for contributors and is never shipped. `skills/vitae/LICENSE` is a copy of the root `LICENSE` (a unit test checks they are byte-identical); there is no root `SKILL.md` and no symlink. Paths below are relative to `skills/vitae/` unless they start with `tests/`, `docs/` or `evals/`.
+The skill itself is `skills/vitae/` (`SKILL.md`, `references/`, `scripts/`, `templates/`, `assets/`, `LICENSE`, `SECURITY.md`): that folder, and only that folder, is what installers copy to users. It must stay self-contained (nothing in it may read a path outside it). Everything else at the root (`tests/`, `docs/`, `evals/`, the READMEs, `CHANGELOG.md`, the lint and CI config) is for contributors and is never shipped. `skills/vitae/LICENSE` and `skills/vitae/SECURITY.md` are copies of the root files (unit tests check they are byte-identical); there is no root `SKILL.md` and no symlink. Paths below are relative to `skills/vitae/` unless they start with `tests/`, `docs/` or `evals/`.
 
 ## Language
 

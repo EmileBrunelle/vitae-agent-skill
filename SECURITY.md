@@ -6,7 +6,7 @@ Only the latest release gets fixes. vitae is in beta (0.x): upgrade to the newes
 
 ## Reporting a vulnerability
 
-Report it privately through GitHub: on the repository's **Security** tab, choose **Report a vulnerability**. Do not open a public issue for a security problem.
+Report it privately through GitHub: on the **Security** tab of https://github.com/EmileBrunelle/vitae-agent-skill, choose **Report a vulnerability**. Do not open a public issue for a security problem.
 
 Expect a first answer within 7 days. A confirmed problem gets a fix in a new release and a CHANGELOG entry crediting the reporter, unless they ask not to be named.
 

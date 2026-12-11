@@ -21,6 +21,11 @@ def test_shipped_license_is_the_root_license() -> None:
     assert (SKILL_ROOT / "LICENSE").read_bytes() == (REPO_ROOT / "LICENSE").read_bytes()
 
 
+def test_shipped_security_policy_is_the_root_one() -> None:
+    """Same reason as the licence: the reporting channel must reach users who only have skills/vitae/."""
+    assert (SKILL_ROOT / "SECURITY.md").read_bytes() == (REPO_ROOT / "SECURITY.md").read_bytes()
+
+
 def test_no_root_skill_md() -> None:
     """A root SKILL.md would shadow the real skill in the skills CLI."""
     assert not (REPO_ROOT / "SKILL.md").exists()
