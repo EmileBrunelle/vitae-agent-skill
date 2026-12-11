@@ -17,11 +17,10 @@
 Un skill d'agent (« agent skill ») pour construire des CV en [Typst](https://typst.app) qui passent les **deux** filtres : le tri automatisé (ATS — Applicant Tracking Systems, systèmes de suivi des candidatures — et les cribleurs IA) et le survol humain de 30 secondes.
 
 ```
-/plugin marketplace add EmileBrunelle/vitae-agent-skill
-/plugin install vitae@vitae-agent-skill
+npx skills add EmileBrunelle/vitae-agent-skill
 ```
 
-Autres agents (Codex, Cursor, opencode, Copilot CLI, Antigravity) : voir [Installation](#installation).
+Fonctionne avec Claude Code, Codex, Cursor, opencode et d'autres agents. Plugin Claude Code (recommandé), Copilot CLI, Kiro et les autres : voir [Installation](#installation).
 
 **Statut : bêta (0.18.2)** — la méthode est éprouvée sur le terrain, mais l'organisation des fichiers du skill et les interfaces des scripts peuvent encore changer avant la version 1.0.
 
@@ -90,12 +89,7 @@ Nécessite [Typst et Python 3.11+](#prérequis). Une fois installé, `python3 sk
 | claude.ai (téléversement) | Compressez le dossier `vitae/` lui-même, de sorte que `vitae/SKILL.md` soit à la racine de l'archive |
 | Autre agent | Copiez ou liez `skills/vitae/` vers `.agents/skills/vitae/` dans votre projet (le répertoire commun lu par Codex, Cursor, GitHub Copilot, OpenCode et la plupart des autres), ou vers le répertoire propre à l'agent ([liste par agent](https://github.com/vercel-labs/skills/blob/main/docs/agents.md)) ; ou pointez-le vers [`skills/vitae/SKILL.md`](skills/vitae/SKILL.md) |
 
-Équivalent en shell pour le plugin Claude Code :
-
-```
-claude plugin marketplace add EmileBrunelle/vitae-agent-skill
-claude plugin install vitae@vitae-agent-skill
-```
+En shell, les commandes du plugin Claude Code sont les mêmes, avec `claude plugin` à la place de `/plugin`.
 
 Le CLI skills trouve le skill sous `skills/` ; `--skill vitae` le nomme explicitement (`npx skills add EmileBrunelle/vitae-agent-skill --skill vitae`).
 
