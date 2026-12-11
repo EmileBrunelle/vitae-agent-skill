@@ -86,8 +86,23 @@
    "flags": [],
    "metavar": "",
    "values": [
-    1,
+    0,
     1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": null
+  },
+  {
+   "dest": "print_pins",
+   "flags": [
+    "--print-pins"
+   ],
+   "metavar": "",
+   "values": [
+    0,
+    0
    ],
    "choices": [],
    "typed": false,

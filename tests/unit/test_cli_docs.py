@@ -13,6 +13,7 @@ BY_SCRIPT = {c.script.removesuffix(".py"): c for c in CLIS}
 # options no doc shows as a command, with the reason (4): an option listed here needs no mention; a new one without a mention fails
 INTERNAL: dict[tuple[str, str], str] = {
     ("verify", "--profile"): "maintainers only: documented in CONTRIBUTING.md, not in the agent-facing docs",
+    ("harvest_icons", "--print-pins"): "maintainers only: regenerates the PINNED table in icons.py, noted in a comment there",
 }
 
 

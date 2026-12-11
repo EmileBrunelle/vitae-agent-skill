@@ -2,6 +2,13 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## Unreleased
+
+### Security
+
+- Icons: Iconify icon content (body and viewBox) is pinned by SHA-256; a mismatch marks the icon omitted, and `harvest_icons.py --print-pins` regenerates the table.
+- Fonts: the `@fontsource` route fetches an exact version verified against the registry integrity and records it as a `// FONTS-SRC:` banner line.
+
 ## 0.18.2 - 2026-12-11
 
 Gate fixes, the section rule inline on the title line, a list spacing rule, Codex and Agent Plugins manifests, a re-rendered gallery, new README examples and a mutation-tests lot.

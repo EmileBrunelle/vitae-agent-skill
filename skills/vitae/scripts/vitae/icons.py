@@ -1,11 +1,12 @@
 # CLI module behind scripts/harvest_icons.py. Run the script rather than reading this file to save context.
-# Usage: python3 scripts/harvest_icons.py <cv folder>   (writes <cv folder>/icons.typ)
+# Usage: python3 scripts/harvest_icons.py <cv folder> | --print-pins   (writes <cv folder>/icons.typ; --print-pins prints the PINNED table)
 """Fetch the contact/platform mark path data into a generated `icons.typ`.
 
 Run this at CV-BUILD time, in the folder that holds the `.typ` and its
 `lib.typ` copy, just before `typst compile`:
 
     python3 scripts/harvest_icons.py <folder>      # writes <folder>/icons.typ
+    python3 scripts/harvest_icons.py --print-pins  # regenerate the PINNED table (SHA-256 pins); writes nothing
 
 Why fetch instead of vendoring: the path data is third-party artwork (Bootstrap
 Icons, Tabler, Phosphor — all MIT). This repo ships none of it; it ships the
@@ -30,6 +31,7 @@ them. Prefer FILL-based sets (Tabler *-filled, Phosphor *-fill, Bootstrap
 """
 from __future__ import annotations
 
+import hashlib
 import http.client
 import json
 import os
@@ -63,6 +65,42 @@ ICONS: dict[str, str] = {
     "bi-globe": "bi:globe",
     "bi-telephone_fill": "bi:telephone-fill",
     "bi-geo_alt_fill": "bi:geo-alt-fill",
+}
+
+# SHA-256 (body, viewBox) per ICONS var, of the exact strings main() writes to
+# icons.typ. A harvested icon whose body or viewBox hashes differently, or whose
+# var is absent here, is rejected like an unusable body (the mark is omitted).
+# Regenerate after a deliberate upstream bump:
+#   python3 scripts/harvest_icons.py --print-pins   (paste the output below)
+PINNED: dict[str, tuple[str, str]] = {
+    "li": ("d00a9d15e3244ecbda6da8ce58abf583d936dfd31cf46ff06a2cf02b7adbcaf7",
+           "38a46f9089feb12e8cfb52354594610902578427590a908036c7e9d856217bbd"),
+    "gh": ("1489a0adc5ee5af79db6e7d4870011c7bf92b89f0deab69b6e001ce9e2f55a1d",
+           "38a46f9089feb12e8cfb52354594610902578427590a908036c7e9d856217bbd"),
+    "bi-envelope_fill": ("1a7b3ce84b4180a6cb818e24937d8c1906bb9a921fd1726e16e30cb2ae43533a",
+                         "38a46f9089feb12e8cfb52354594610902578427590a908036c7e9d856217bbd"),
+    "bi-globe": ("c1e7317e565f823edcdf9c65f16b73244381096ec43e12975e0354cb962b92b8",
+                 "38a46f9089feb12e8cfb52354594610902578427590a908036c7e9d856217bbd"),
+    "bi-telephone_fill": ("9aee8eaf026f640ba932ca350cde3bc12251efdfe386b8aac5e04373e13f07c1",
+                          "38a46f9089feb12e8cfb52354594610902578427590a908036c7e9d856217bbd"),
+    "bi-geo_alt_fill": ("f0fc1eb2239e791cd50140f877f371c7c215eab6580559152505c0a74affb3da",
+                        "38a46f9089feb12e8cfb52354594610902578427590a908036c7e9d856217bbd"),
+    "mail": ("2d551229969ab69896b269a9897ad3a5257f6900ff0fe7bc9cb96d9bf7fb0ea7",
+             "274a6512af0337eb5fd42283ef375e28851e749c899fdaadcc443ccf832da03e"),
+    "web": ("a91916aa37e34f952a004ae3e991674ae9d3aa32a055f39eb09b22016361d6a6",
+            "274a6512af0337eb5fd42283ef375e28851e749c899fdaadcc443ccf832da03e"),
+    "phone": ("c0d53f866c2321df82883896ebd4ad6ef3b29a3e1fcfd27a5174fc5c21ea2a53",
+              "274a6512af0337eb5fd42283ef375e28851e749c899fdaadcc443ccf832da03e"),
+    "pin": ("feca0b6f01aba42959c56db5c1b9e07509ece740820135c6ded53ed36016c977",
+            "274a6512af0337eb5fd42283ef375e28851e749c899fdaadcc443ccf832da03e"),
+    "ph-envelope_simple_fill": ("707d6a4f22f127f1b4cb745d463e313ba14c79569f3e3ea629be25941f08ed4d",
+                                "bb907cb5eaea23751042a034008fb1301e036b66d4c749b76bb58d6263625587"),
+    "ph-globe_fill": ("da942d448aab6f5ad575d9497236bc811b872fc633dd57e4226f2f245bceb8a0",
+                      "bb907cb5eaea23751042a034008fb1301e036b66d4c749b76bb58d6263625587"),
+    "ph-phone_fill": ("acbb68c736424b54a2a8afdcd11d6ed375bcc426ea6957b1e9e0d4f066c33b69",
+                      "bb907cb5eaea23751042a034008fb1301e036b66d4c749b76bb58d6263625587"),
+    "ph-map_pin_fill": ("8f1c39cb3df4bad6d0c4b3d1dfb73434e7a0c9919a0b0bc2e62a221e799af5a5",
+                        "bb907cb5eaea23751042a034008fb1301e036b66d4c749b76bb58d6263625587"),
 }
 
 # The kit `marks()` in templates/lib.typ uses by default (kit: "tabler"): the six
@@ -107,6 +145,20 @@ def typst_str(s: str) -> str:
         else:
             out.append(ch)
     return '"' + "".join(out) + '"'
+
+
+def sha256(s: str) -> str:
+    return hashlib.sha256(s.encode("utf-8")).hexdigest()
+
+
+def pinned(var: str, name: str, body: str, vb: str) -> bool:
+    """True when body and viewBox both match PINNED[var]; else a warning and False."""
+    pin = PINNED.get(var)
+    if pin is None or pin != (sha256(body), sha256(vb)):
+        print(f"WARN  ICONS: {var} ('{name}') content changed upstream; not pinned; omitted",
+              file=sys.stderr)
+        return False
+    return True
 
 
 def fetch_set(prefix: str, names: list[str]) -> tuple[dict[str, object], dict[str, object]]:
@@ -155,20 +207,26 @@ def usable(var: str, name: str, icon: object) -> str | None:
     return body
 
 
-# ponytail: no cache — every CV build spends 3 API round trips (one per set)
+# ponytail: no cache — every CV build spends 2 requests per set (/collections + /{prefix}.json)
 # and a build with no network gets no marks at all. Ceiling: fine at one CV per
 # session. If builds get frequent or offline-first matters, cache the last good
 # icons.typ under ~/.cache/vitae/ and copy it in when the fetch fails.
 def build_parser() -> Parser:
     ap = Parser(description="Write icons.typ (the icon set the templates import) into a folder.",
                                  epilog="a folder starting with '-' needs '--' before it", allow_abbrev=False)
-    ap.add_argument("folder", help="the folder icons.typ is written into")
+    ap.add_argument("folder", nargs="?", help="the folder icons.typ is written into (required unless --print-pins is given)")
+    ap.add_argument("--print-pins", action="store_true",
+                    help="fetch the icons and print the PINNED table (SHA-256 of each body and viewBox) "
+                         "to paste into icons.py; writes nothing")
     return ap
 
 
 def main() -> None:
-    args = build_parser().parse_intermixed_args()
-    out = args.folder.rstrip("/") + "/icons.typ"
+    ap = build_parser()
+    args = ap.parse_intermixed_args()
+    if not args.print_pins and args.folder is None:
+        ap.error("the following arguments are required: folder")
+    out = "" if args.folder is None else args.folder.rstrip("/") + "/icons.typ"
 
     by_prefix: dict[str, list[tuple[str, str]]] = {}
     for var, ref in ICONS.items():
@@ -181,6 +239,7 @@ def main() -> None:
              "// packages publish. An empty value means the fetch failed: the",
              "// mark is then simply not drawn.", ""]
     got = 0
+    pins: list[str] = []
     ok_vars: set[str] = set()
     for prefix, wanted in by_prefix.items():
         data, coll = fetch_set(prefix, [n for _, n in wanted])
@@ -207,11 +266,26 @@ def main() -> None:
                       file=sys.stderr)
                 lines += [f'#let {var}-body = ""', f'#let {var}-vb = ""']
                 continue
+            vb = f"0 0 {w} {h}"
+            if args.print_pins:
+                pins.append(f'    "{var}": ("{sha256(body)}",\n{" " * 4}{" " * (len(var) + 5)}"{sha256(vb)}"),')
+                continue
+            if not pinned(var, name, body, vb):
+                lines += [f'#let {var}-body = ""', f'#let {var}-vb = ""']
+                continue
             got += 1
             ok_vars.add(var)
             lines += [f'#let {var}-body = {typst_str(body)}',
-                      f'#let {var}-vb = {typst_str(f"0 0 {w} {h}")}']
+                      f'#let {var}-vb = {typst_str(vb)}']
         lines.append("")
+
+    if args.print_pins:
+        if len(pins) < len(ICONS):
+            have = {p.split('"')[1] for p in pins}
+            sys.exit(f"FAIL  ICONS: --print-pins got {len(pins)}/{len(ICONS)} icons; missing: "
+                     + ", ".join(v for v in ICONS if v not in have))
+        print("PINNED: dict[str, tuple[str, str]] = {\n" + "\n".join(pins) + "\n}")
+        return
 
     if os.path.islink(out):
         sys.exit(f"FAIL  ICONS: {out} is a symlink — refusing to write through it")

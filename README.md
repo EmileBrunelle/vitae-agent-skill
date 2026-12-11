@@ -171,7 +171,7 @@ assets/                       # README example image, badges, family previews
 
 This is a factual list, not a sandbox: the skill is instructions plus Python scripts that your agent runs with your permissions, and nothing here confines them.
 
-- **Network.** `scripts/harvest_icons.py` contacts only `https://api.iconify.design`, three requests per build, carrying icon names and no personal data; offline it writes empty marks (see Third-party below). `scripts/verify.py` makes no network call, and `--doctor` prints install commands without running them. No script sends personal data.
+- **Network.** `scripts/harvest_icons.py` contacts only `https://api.iconify.design`, two requests per icon set per build, carrying icon names and no personal data; offline it writes empty marks (see Third-party below). `scripts/verify.py` makes no network call, and `--doctor` prints install commands without running them. No script sends personal data.
 - **Processes.** `typst`, `pdfinfo`, `pdftotext`, `pdftoppm` and `pdfdetach` are called with argument lists, never through a shell.
 - **Files.** Written in the CV folder (PDFs, `icons.typ`) and in the system temp directory (`vitae-*` folders). `verify.py --render` without `--out` renders into a new `vitae-render-*` folder under the system temp directory and does not delete it, so page PNGs of your CV stay there until you remove them.
 - **Offline.** Possible: a typst wheel you supply (step 0), fonts from local files ([`references/fonts.md`](skills/vitae/references/fonts.md), route 2), and the empty fallback `icons.typ`.

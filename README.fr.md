@@ -171,7 +171,7 @@ assets/                       # image d'exemple du README, badges, aperçus des 
 
 Liste factuelle, pas un bac à sable : le skill est un ensemble d'instructions et de scripts Python que votre agent exécute avec vos permissions, et rien ici ne les confine.
 
-- **Réseau.** `scripts/harvest_icons.py` ne contacte que `https://api.iconify.design`, trois requêtes par build, avec des noms d'icônes et aucune donnée personnelle; hors ligne, il écrit des marques vides (voir Tiers plus bas). `scripts/verify.py` ne fait aucun appel réseau, et `--doctor` affiche les commandes d'installation sans les exécuter. Aucun script n'envoie de données personnelles.
+- **Réseau.** `scripts/harvest_icons.py` ne contacte que `https://api.iconify.design`, deux requêtes par jeu d'icônes et par build, avec des noms d'icônes et aucune donnée personnelle; hors ligne, il écrit des marques vides (voir Tiers plus bas). `scripts/verify.py` ne fait aucun appel réseau, et `--doctor` affiche les commandes d'installation sans les exécuter. Aucun script n'envoie de données personnelles.
 - **Processus.** `typst`, `pdfinfo`, `pdftotext`, `pdftoppm` et `pdfdetach` sont appelés avec des listes d'arguments, jamais via un shell.
 - **Fichiers.** Écrits dans le dossier du CV (PDF, `icons.typ`) et dans le dossier temporaire du système (dossiers `vitae-*`). `verify.py --render` sans `--out` rend dans un nouveau dossier `vitae-render-*` sous le dossier temporaire du système et ne le supprime pas : les PNG de pages de votre CV y restent jusqu'à ce que vous les retiriez.
 - **Hors ligne.** Possible : une roue typst que vous fournissez (étape 0), des polices depuis des fichiers locaux ([`references/fonts.md`](skills/vitae/references/fonts.md), route 2) et le `icons.typ` vide de repli.

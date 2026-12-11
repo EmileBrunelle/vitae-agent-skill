@@ -39,7 +39,7 @@ CASES: list[tuple[str, list[str], dict[str, object] | str]] = [
     ("icons", ["--", "-h"], {"folder": "-h"}),
     ("icons", ["x", "--"], {"folder": "x"}),
     ("icons", ["x", "--", "y"], "unrecognized arguments: y"),
-    ("icons", ["--"], "the following arguments are required: folder"),
+    ("icons", ["--"], {}),
     ("letter", ["a.typ", "--", "E", "-J"], {"typ": "a.typ", "employer": "E", "job_title": "-J"}),
     ("letter", ["a.typ", "E", "--", "J"], {"typ": "a.typ", "employer": "E", "job_title": "J"}),
     ("letter", ["a.typ", "E", "--"], "the following arguments are required: JOB_TITLE"),
