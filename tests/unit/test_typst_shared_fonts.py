@@ -1,11 +1,14 @@
 """The typst-py font store is built once per (module, TYPST_FONT_PATHS) and handed to every Compiler, so a Compiler
 does not rescan the system fonts (~40 ms each); a Fonts() that fails degrades to the plain `font_paths` list."""
 import types
+from pathlib import Path
 from collections.abc import Iterator
 from typing import ClassVar
 
 import pytest
 from vitae.core import env
+from vitae.verify import pdf
+from vitae.verify.groups import query
 
 
 class CountingFonts:
@@ -65,3 +68,57 @@ def test_failing_fonts_degrades_to_the_path_list(monkeypatch: pytest.MonkeyPatch
     assert env.typst_compiler_kw(mod) == {"font_paths": ["/some/fonts"]}
     with pytest.raises(RuntimeError):
         env.typst_fonts_store(mod)
+
+
+class OsErrorFonts:
+    def __init__(self, **_kw: object) -> None:
+        raise OSError("unreadable font dir")
+
+
+def test_oserror_and_missing_fonts_degrade_and_are_not_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TYPST_FONT_PATHS", "/some/fonts")
+    bad = _mod(OsErrorFonts)
+    assert env.typst_compiler_kw(bad) == {"font_paths": ["/some/fonts"]}
+    no_fonts = types.ModuleType("compile_only")   # a wheel without Fonts
+    assert env.typst_compiler_kw(no_fonts) == {"font_paths": ["/some/fonts"]}
+    assert env._FONT_STORES == {}
+
+
+class RecordingCompiler:
+    seen: ClassVar[list[dict[str, object]]] = []
+
+    def __init__(self, _src: str, **kw: object) -> None:
+        RecordingCompiler.seen.append(kw)
+
+    def compile_with_warnings(self, **_kw: object) -> tuple[bytes, list[str]]:
+        return b"%PDF", []
+
+    def query(self, *_a: object, **_k: object) -> str:
+        return "[1]"
+
+
+def _recording_mod() -> types.ModuleType:
+    RecordingCompiler.seen = []
+    mod = _mod(CountingFonts)
+    mod.__dict__["Compiler"] = RecordingCompiler
+    return mod
+
+
+def test_typst_compile_passes_the_shared_store(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    mod = _recording_mod()
+    monkeypatch.setattr(pdf, "typst_route", lambda: env.TypstRoute("api", "api", mod, env.TypstPyCaps()))
+    src = tmp_path / "a.typ"
+    src.write_text("x", encoding="utf-8")
+    ok, _ = pdf._typst_compile(str(src), str(tmp_path / "a.pdf"), fmt="pdf", standards=False)
+    assert ok
+    assert RecordingCompiler.seen[0]["font_paths"] is env.typst_fonts_store(mod)
+
+
+def test_values_py_passes_the_shared_store(monkeypatch: pytest.MonkeyPatch) -> None:
+    mod = _recording_mod()
+    monkeypatch.setattr(query, "typst_py", lambda: mod)
+    monkeypatch.setattr(query, "typst_route", lambda: env.TypstRoute("api", "api", mod, env.TypstPyCaps()))
+    for root in (None, "/r"):
+        RecordingCompiler.seen = []
+        query._values_py("a.typ", "<x>", root)
+        assert RecordingCompiler.seen[0]["font_paths"] is env.typst_fonts_store(mod)
