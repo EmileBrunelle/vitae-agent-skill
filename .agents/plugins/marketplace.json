@@ -1,0 +1,12 @@
+{
+  "name": "vitae-agent-skill",
+  "interface": { "displayName": "vitae" },
+  "plugins": [
+    {
+      "name": "vitae",
+      "source": { "source": "local", "path": "./" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

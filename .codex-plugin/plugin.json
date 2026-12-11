@@ -19,6 +19,8 @@
     "privacyPolicyURL": "https://github.com/EmileBrunelle/vitae-agent-skill/blob/main/PRIVACY.md",
     "termsOfServiceURL": "https://github.com/EmileBrunelle/vitae-agent-skill/blob/main/LICENSE",
     "composerIcon": "./skills/vitae/assets/icon.png",
-    "logo": "./skills/vitae/assets/icon.png"
+    "logo": "./skills/vitae/assets/icon.png",
+    "screenshots": ["./docs/assets/example-1page.webp", "./docs/assets/example-1page-fr.webp"],
+    "defaultPrompt": ["Build a one-page resume from my notes", "Tailor my CV to this job posting"]
   }
 }
