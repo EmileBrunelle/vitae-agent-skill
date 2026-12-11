@@ -60,7 +60,7 @@ Nécessite [Typst et Python 3.11+](#prérequis). Une fois installé, `python3 sk
 | Claude Code, Codex, Cursor, opencode et d'autres agents ([CLI skills](https://skills.sh)) | `npx skills add EmileBrunelle/vitae-agent-skill` |
 | Antigravity CLI (`agy`) | Copiez `skills/vitae` dans `~/.gemini/config/skills/vitae/` (utilisateur) ou `.agents/skills/vitae/` (espace de travail) |
 | claude.ai (téléversement) | Compressez le dossier `vitae/` lui-même, de sorte que `vitae/SKILL.md` soit à la racine de l'archive |
-| Autre agent | Copiez ou liez `skills/vitae/` dans son répertoire de skills, ou pointez-le vers [`skills/vitae/SKILL.md`](skills/vitae/SKILL.md) |
+| Autre agent | Copiez ou liez `skills/vitae/` vers `.agents/skills/vitae/` dans votre projet (le répertoire commun lu par Codex, Cursor, GitHub Copilot, OpenCode et la plupart des autres), ou vers le répertoire propre à l'agent ([liste par agent](https://github.com/vercel-labs/skills/blob/main/docs/agents.md)) ; ou pointez-le vers [`skills/vitae/SKILL.md`](skills/vitae/SKILL.md) |
 
 Équivalent en shell pour le plugin Claude Code :
 
