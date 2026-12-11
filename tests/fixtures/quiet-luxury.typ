@@ -33,7 +33,7 @@
 // PDF/UA-1 needs a document title: the person's name. Fill it once here; the header below reuses it.
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
-#set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
+#set text(font: bodyf, size: 10.75pt, lang: "en", fill: dark, hyphenate: false)
 #set par(justify: false, leading: 0.508em, spacing: 0.678em)
 
 // device: the title, then a SHORT hairline tick on its own baseline-centre —

@@ -98,7 +98,7 @@
 // PDF/UA-1 needs a document title: the person's name. Fill it once here; the header below reuses it.
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
-#set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
+#set text(font: bodyf, size: 10.75pt, lang: "en", fill: dark, hyphenate: false)
 #set par(justify: false, leading: 0.534em, spacing: 0.699em)
 
 // DEVICE: a GUTTER RAIL. Each section carries a 0.9pt hue-A rule running down

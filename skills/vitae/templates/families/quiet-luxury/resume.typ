@@ -32,7 +32,7 @@
 // PDF/UA-1 needs a document title: the person's name. Fill it once here; the header below reuses it.
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
-#set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
+#set text(font: bodyf, size: 10.75pt, lang: "en", fill: dark, hyphenate: false)
 #set par(justify: false, leading: 0.508em, spacing: 0.678em)
 
 // device: the title, then a SHORT hairline tick on its own baseline-centre —
@@ -126,7 +126,7 @@
 // ---------- Education: same entry shape as the jobs (dates right-flush) ----------
 #section("Education")[
 #job("[Credential, as printed]", "[Institution]", "[Mon YYYY or YYYY, as stated] – [Mon YYYY or YYYY, as stated]",
-  "[City, Region] · [one fact the facts give: course, mention or grade — or ask] · [second fact the facts give, if any], [third fact the facts give, if any]")
+  "[City, Region] · [course, mention or grade — or ask] · [second fact, if any]")
 ]
 
 // ---------- Skills: a few rows, one per category the facts support, items as the facts word them (no gloss, no expansion); fewer rows when facts are thin ----------

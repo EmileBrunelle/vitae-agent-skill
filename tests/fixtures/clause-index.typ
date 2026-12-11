@@ -6,7 +6,7 @@
 // mark+value box, platform marks, generic icon sets, specialities line).
 #import "../../skills/vitae/templates/lib.typ": *
 // vertical rhythm: 1.000 as designed; a tuner stretches every pt gap through it
-#let rhythm = 0.990
+#let rhythm = 0.978
 #let accent = rgb("#1d4ed8")    // cobalt — the clause numbers and the section hairline, nothing else
 #let pal = derive(accent)
 #let soft = pal.soft
@@ -41,7 +41,7 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.517em, spacing: 0.683em)
+#set par(justify: false, leading: 0.517em, spacing: 0.677em)
 
 // DEVICE: an OUTDENTED CLAUSE NUMBER. The numbering-of-divisions convention of
 // technical standards (ISO 2145, DIN 1421): the division number hangs in a
@@ -85,7 +85,7 @@
 #let job(role, org, dates, note, expected: false) = entry(role, org, dates, note, expected: expected,
   date-st: it => text(size: 9pt, fill: muted, weight: "bold",
     number-width: "tabular", it),
-  note-st: it => text(fill: muted, it), rhythm: rhythm)
+  note-st: it => text(fill: muted, it), above: 12.5pt * rhythm, rhythm: rhythm)
 
 // skills: a SUB-CLAUSE number. The row carries the section's own clause number
 // with a sub-index ("2.1", "2.2" …) in the accent, then the label in bold, then
@@ -96,7 +96,7 @@
       sub.step(); clause.display(); [.]; sub.display() }] ]#text(weight: "bold")[#cat]], items)
 
 #set list(marker: list-marker("dash", accent, bold: true), indent: 10pt,
-  spacing: 0.683em, body-indent: 6pt)
+  spacing: 0.677em, body-indent: 6pt)
 
 // HEADER: NAME ROW, then title | contact. The name sits on its own row (header-two-row: the contact block never
 // shares a y-band with it; OCR, y-sorting and grid extractors merge lines that do). The right cell is the contact
