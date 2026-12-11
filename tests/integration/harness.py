@@ -52,7 +52,7 @@ def run_check(name: str, argv: Sequence[str | int | os.PathLike[str]], cwd: Path
               timeout: float = 600) -> CheckResult:
     """Run `argv` in `cwd` (stdout+stderr merged, written to `log_dir/<name>.log`). `env` is added to os.environ
     (the doctor simulations pass a PATH with shims here). A timeout is a failed check, not a hang."""
-    full_env = dict(os.environ)
+    full_env = {k: v for k, v in os.environ.items() if k != "VITAE_TYPST"}   # a developer's export must not pick the route; `env` may
     if env:
         full_env.update(env)
     try:

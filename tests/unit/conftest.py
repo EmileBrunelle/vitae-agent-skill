@@ -32,6 +32,15 @@ def _no_forced_typst_route():
         os.environ["VITAE_TYPST"] = saved
 
 
+@pytest.fixture(autouse=True)
+def _api_not_hung():
+    """`proc.call_bounded` remembers a typst-py timeout for the rest of the process: every test starts without it."""
+    from vitae.core import proc
+    proc._API_HUNG.clear()
+    yield
+    proc._API_HUNG.clear()
+
+
 @pytest.fixture
 def template_fonts():
     """Skip when the shipped resume.typ's fonts are not visible to Typst the way the gate resolves them (`typst fonts` /

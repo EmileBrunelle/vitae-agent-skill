@@ -20,6 +20,12 @@ from harness import REPO_ROOT, ROOT, SCRIPTS, CheckResult, Template, discover_te
 if str(SCRIPTS) not in sys.path:
     sys.path.append(str(SCRIPTS))
 
+@pytest.fixture(autouse=True)
+def _no_inherited_typst_route(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A developer's exported VITAE_TYPST decides no test's route (the `runs` fixture of test_spawn_and_memory sets it on purpose)."""
+    monkeypatch.delenv("VITAE_TYPST", raising=False)
+
+
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     if "template" in metafunc.fixturenames:
         ts = discover_templates()

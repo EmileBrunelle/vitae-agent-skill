@@ -105,3 +105,15 @@ def test_a_missing_source_reads_as_the_cli_says_it(fake_typst, tmp_path):
     fake_typst(api=_Typst("typst"))
     ok, err = pdf.typst_compile(str(tmp_path / "nope.typ"), str(tmp_path / "a.pdf"), standards=True)
     assert not ok and err == f"error: input file not found (searched at {tmp_path / 'nope.typ'})\n"
+
+
+def test_after_one_timeout_later_api_calls_fail_at_once(slow_api, tmp_path):
+    typ = _typ(tmp_path)
+    with pytest.raises(proc.ToolTimeout):
+        pdf.typst_compile(typ, str(tmp_path / "a.pdf"), standards=True)
+    started = time.monotonic()
+    with pytest.raises(proc.ApiHung, match=r"typst-py hung earlier.*VITAE_TYPST=cli"):
+        pdf.typst_compile(typ, str(tmp_path / "b.pdf"), standards=True)
+    with pytest.raises(proc.ApiHung):
+        query.typst_values(typ, "<m>")
+    assert time.monotonic() - started < LIMIT   # no second wait of the limit

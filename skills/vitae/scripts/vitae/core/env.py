@@ -524,15 +524,33 @@ def typst_fonts_store(mod: ModuleType) -> TypstFonts:
     return hit[1]
 
 
+def typst_env_kw() -> dict[str, object]:
+    """Constructor keywords for the variables the typst CLI reads itself and typst-py does not: TYPST_PACKAGE_PATH as
+    `package_path`, TYPST_PACKAGE_CACHE_PATH as `package_cache_path`. Only the ones that are set."""
+    out: dict[str, object] = {}
+    for var, kw in (("TYPST_PACKAGE_PATH", "package_path"), ("TYPST_PACKAGE_CACHE_PATH", "package_cache_path")):
+        if os.environ.get(var):
+            out[kw] = os.environ[var]
+    return out
+
+
+def typst_compile_env_kw() -> dict[str, object]:
+    """Per-compile keyword for SOURCE_DATE_EPOCH (the CLI reads it itself): `timestamp` in UNIX seconds. Absent when
+    the variable is unset or not an integer (the CLI refuses a bad value; here the compile just keeps the clock)."""
+    raw = os.environ.get("SOURCE_DATE_EPOCH", "").strip()
+    return {"timestamp": int(raw)} if raw.isdecimal() else {}
+
+
 def typst_compiler_kw(mod: ModuleType) -> dict[str, object]:
-    """Font keyword of `mod.Compiler(...)`: the shared store, so a Compiler does not rescan the fonts. When the
-    store cannot be built, the plain `font_paths` list: the Compiler then scans (and reports) as it always did."""
+    """Keywords of `mod.Compiler(...)`: the shared font store (so a Compiler does not rescan the fonts; when it cannot
+    be built, the plain `font_paths` list: the Compiler then scans and reports as it always did) and the package
+    paths from the environment (`typst_env_kw`)."""
     if not hasattr(mod, "Fonts"):   # a compile-only wheel: no store to share
-        return dict(typst_font_kw())
+        return {**typst_font_kw(), **typst_env_kw()}
     try:
-        return {"font_paths": typst_fonts_store(mod)}
+        return {"font_paths": typst_fonts_store(mod), **typst_env_kw()}
     except (RuntimeError, OSError):
-        return dict(typst_font_kw())
+        return {**typst_font_kw(), **typst_env_kw()}
 
 
 def _ver_tuple(v: str) -> tuple[int, int]:
@@ -664,8 +682,9 @@ def forced_unavailable() -> str:
     route = typst_route()
     if want not in ("cli", "api"):
         return f"{TYPST_ENV}={want} is not `cli` or `api`, so it is ignored (the route is chosen automatically)"
-    if want == "cli" and route.compile != "cli" and route.query != "cli":
-        return f"{TYPST_ENV}=cli forces the typst CLI, which is not usable here, so the route is chosen automatically"
+    if want == "cli" and (route.compile != "cli" or route.query != "cli"):
+        return (f"{TYPST_ENV}=cli forces the typst CLI, which is not usable here (missing, hung, or older than 0.14, "
+                f"which cannot write PDF/UA-1), so the route is chosen automatically")
     if want == "api" and route.api is None:
         return f"{TYPST_ENV}=api forces the typst Python package, which is not usable here, so the route is chosen automatically"
     return ""

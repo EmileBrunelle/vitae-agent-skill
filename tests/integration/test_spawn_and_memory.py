@@ -125,6 +125,8 @@ def runs(tmp_path_factory: pytest.TempPathFactory) -> Generator[Callable[[str], 
         return d
 
     def measure(name: str) -> Run:
+        os.environ["VITAE_TYPST"] = "cli"   # (the autouse fixture of conftest clears it around each test)
+        env.typst_route.cache_clear()
         if not _WARM[0]:
             rel, pages, fill = CASES["resume-1page"]
             _gate(copy("warmup"), rel, pages, fill)
@@ -133,10 +135,8 @@ def runs(tmp_path_factory: pytest.TempPathFactory) -> Generator[Callable[[str], 
             case = CASES[name]
             _RUNS[name] = _gate_academic(copy(name), case[0]) if name == "academic" else _gate(copy(name), *case)
         return _RUNS[name]
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setenv("VITAE_TYPST", "cli")
-        env.typst_route.cache_clear()
-        yield measure
+    yield measure
+    os.environ.pop("VITAE_TYPST", None)
     env.typst_route.cache_clear()
 
 

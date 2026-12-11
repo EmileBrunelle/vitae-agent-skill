@@ -198,7 +198,8 @@ FORCED = {
     "cli-forced-with-both": (("cli", "0.15.0", API, True), ("cli", "cli", False)),
     "api-forced-with-both": (("api", "0.15.0", API, True), ("api", "api", False)),
     "cli-forced-no-cli": (("cli", None, API, True), ("api", "api", True)),
-    "cli-forced-old-cli": (("cli", "0.13.1", API, True), ("api", "cli", False)),   # old CLI: still serves query, never compiles
+    "cli-forced-old-cli": (("cli", "0.13.1", API, True), ("api", "cli", True)),    # old CLI cannot compile: the doctor says so
+    "cli-forced-old-cli-compile-only-api": (("cli", "0.13.1", API, False), ("api", "cli", True)),   # it still serves query
     "api-forced-no-api": (("api", "0.15.0", None, True), ("cli", "cli", True)),
     "api-forced-compile-only": (("api", "0.15.0", API, False), ("api", "cli", False)),
     "unknown-value": (("pdf", "0.15.0", API, True), ("api", "api", True)),

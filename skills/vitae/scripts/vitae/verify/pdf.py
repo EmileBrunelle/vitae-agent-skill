@@ -25,7 +25,15 @@ from PIL import Image
 
 from vitae.core import proc
 from vitae.core.base import HIDDEN_PPI, Box, WordBox
-from vitae.core.env import PDF_STANDARDS, PdfBackend, importable, pdf_backend, typst_compiler_kw, typst_route
+from vitae.core.env import (
+    PDF_STANDARDS,
+    PdfBackend,
+    importable,
+    pdf_backend,
+    typst_compile_env_kw,
+    typst_compiler_kw,
+    typst_route,
+)
 from vitae.core.narrow import is_object_list, is_object_tuple
 from vitae.core.pdfium import PdfiumDoc, PdfiumPage, PdfiumTextPage
 from vitae.core.typst_source import strip_typst_comments
@@ -170,7 +178,7 @@ def _typst_compile(src: str, out: str, *, fmt: Literal["pdf", "png"], standards:
         return False, _NO_TYPST
     if not os.path.isfile(src):   # typst-py says only "No such file or directory": say what the CLI says, so the route does not change the message
         return False, f"error: input file not found (searched at {os.path.abspath(src)})\n"
-    options: dict[str, object] = {"output": out, "format": fmt}
+    options: dict[str, object] = {"output": out, "format": fmt, **typst_compile_env_kw()}
     if standards:
         options["pdf_standards"] = list(PDF_STANDARDS)
     if ppi is not None and route.caps.ppi:
