@@ -11,7 +11,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 
 ### Added
 
-- `skills/vitae/README.md` and `skills/vitae/.codex-plugin/plugin.json` and `skills/vitae/.cursor-plugin/plugin.json` (Cursor's closed plugin schema), so the plugin folder the Claude marketplace points to carries its own README and Codex manifest (the plugin-directory pre-flight blocked on these). The folder copy of the manifest sets `skills` to `./` and leaves out `screenshots`, which live outside the folder; the root manifest stays for codex-marketplace.com. `tests/unit/test_plugin_manifest.py` checks its version and fields against the root one.
+- `skills/vitae/README.md`, with usage, requirements and configuration, so the plugin folder the Claude marketplace and Cursor point at carries its own README (the plugin-directory pre-flight blocked on it).
+- `skills/vitae/.codex-plugin/plugin.json`, the Codex manifest for the plugin folder (the pre-flight blocked on its absence). It sets `skills` to `./` and leaves out `screenshots`, which live outside the folder; the root manifest stays for codex-marketplace.com.
+- `skills/vitae/.cursor-plugin/plugin.json`, a manifest following Cursor's closed plugin schema, for the same folder.
+- `tests/unit/test_plugin_manifest.py` checks both new manifests against the Claude one (version, metadata, paths) and that their `skills` path holds exactly one `SKILL.md`.
 - Directory listing links in the Claude Code manifest (`skills/vitae/.claude-plugin/plugin.json`): `documentationUrl`, `supportUrl` (GitHub issues), `privacyPolicyUrl` (`PRIVACY.md`) and `termsOfServiceUrl` (`LICENSE`), the fields Anthropic's plugin directory reads; Claude Code ignores them at load time. The root `plugin.json` (Agent Plugins schema, no extra keys allowed) and the marketplace entries stay as they are.
 
 ## 0.19.1 - 2026-12-11

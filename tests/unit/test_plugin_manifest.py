@@ -4,6 +4,7 @@
 repeat it (Claude Code lets plugin.json win silently, and `claude plugin validate` flags a mismatch).
 """
 import json
+from pathlib import Path
 
 import pytest
 import yaml
@@ -85,6 +86,25 @@ def test_codex_interface_respects_openai_limits() -> None:
 SKILL_CODEX_JSON = ROOT / ".codex-plugin" / "plugin.json"
 
 
+# Top-level properties of cursor/plugins schemas/plugin.schema.json (additionalProperties: false), read 2026-12-11.
+CURSOR_MANIFEST_KEYS = {"agents", "author", "category", "commands", "description", "displayName", "homepage", "hooks",
+                        "keywords", "license", "logo", "mcpServers", "minClientVersions", "name", "publisher",
+                        "repository", "rules", "skills", "tags", "variables", "version"}
+
+
+def _discovered_skills(skills_path: object) -> list[Path]:
+    """Every SKILL.md under the manifest's `skills` path, hidden directories pruned.
+
+    Codex discovers recursively (openai/codex, codex-rs/ext/skills/src/loader/discovery.rs `discover_skills`: any
+    SKILL.md at any depth), so `./` would register every SKILL.md of the folder. Cursor's loader is closed source;
+    its schema only says "Glob pattern(s) or path(s) to skill files", so the same walk is an unverified assumption.
+    """
+    assert isinstance(skills_path, str)
+    base = (ROOT / skills_path).resolve()
+    return sorted(p for p in base.rglob("SKILL.md")
+                  if not any(part.startswith(".") for part in p.relative_to(base).parts))
+
+
 def test_skill_folder_codex_manifest_matches_the_root_one() -> None:
     """Installers that take only skills/vitae/ read this copy; paths are relative to that folder."""
     skill = json.loads(SKILL_CODEX_JSON.read_text(encoding="utf-8"))
@@ -101,7 +121,7 @@ def test_skill_folder_codex_manifest_matches_the_root_one() -> None:
         assert (ROOT / skill_interface.pop(key)).is_file(), key
         interface.pop(key)
     assert skill_interface == interface
-    assert (ROOT / skill["skills"] / "SKILL.md").is_file()
+    assert _discovered_skills(skill["skills"]) == [SKILL_MD]
 
 
 def test_skill_folder_cursor_manifest_follows_the_claude_plugin() -> None:
@@ -111,14 +131,20 @@ def test_skill_folder_cursor_manifest_follows_the_claude_plugin() -> None:
     for field in ("name", "version", "description", "license", "repository", "homepage", "keywords", "author"):
         assert cursor[field] == claude[field], field
     assert (ROOT / cursor["logo"]).is_file()
-    assert (ROOT / cursor["skills"] / "SKILL.md").is_file()
+    assert set(cursor) <= CURSOR_MANIFEST_KEYS
+    assert _discovered_skills(cursor["skills"]) == [SKILL_MD]
 
 
-def test_skill_folder_readme_is_substantial() -> None:
+def test_skill_folder_readme_documents_usage_and_configuration() -> None:
     import re
 
-    text = re.sub(r"```.*?```", "", (ROOT / "README.md").read_text(encoding="utf-8"), flags=re.S)
-    assert len(text.split()) >= 40
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    text = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
+    headings = {h.strip().lower() for h in re.findall(r"^#+ (.*)$", text, flags=re.MULTILINE)}
+    assert {"usage", "configuration"} <= headings
+    prose = re.sub(r"`[^`]*`", "", text)
+    words = re.findall(r"[^\W\d_][\w'-]*", prose)
+    assert len(words) >= 40
 
 
 AGENT_PLUGIN_JSON = REPO_ROOT / "plugin.json"
