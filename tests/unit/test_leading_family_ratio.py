@@ -173,7 +173,7 @@ class TestListGapWarn:
     def test_shipped_templates_clean(self):
         from vitae.verify.cv import _list_gap_warn
         root = Path(__file__).resolve().parents[2] / "skills" / "vitae" / "templates"
-        files = list(root.glob("families/*/*.typ")) + [root / "resume.typ"]
+        files = [*root.glob("families/*/*.typ"), root / "resume.typ"]
         assert files
         assert [str(f) for f in files if _list_gap_warn(str(f))] == []
 
@@ -198,5 +198,9 @@ class TestTuneKeepsItemGapUnderParSpacing:
         t = "#let rhythm = 1.0\n" + self._text(0.841, 0.841)
         out = T._with_gap_scale(t, 0.922)
         lead, lsp = doc_par_list(out)
-        assert lsp is not None and lsp <= T.read_par(out)[1] + 1e-9
+        assert lead is not None, "leading missing"
+        assert lsp is not None, "list spacing missing"
+        par = T.read_par(out)
+        assert par is not None, "par spacing missing"
+        assert lsp <= par[1] + 1e-9
         assert lsp - lead >= T.LIST_GAP_FLOOR - 1e-9

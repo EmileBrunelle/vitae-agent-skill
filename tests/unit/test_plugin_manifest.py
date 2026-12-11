@@ -123,4 +123,6 @@ def test_agent_plugin_metadata_matches_claude_and_codex() -> None:
 
 def test_agent_plugin_skill_is_where_the_spec_looks() -> None:
     # Spec: each immediate child of <root>/skills/ holding SKILL.md is a skill; no deeper search.
-    assert SKILL_MD.is_file() and SKILL_MD.parent == REPO_ROOT / "skills" / _agent()["name"]
+    name = _agent()["name"]
+    assert isinstance(name, str)
+    assert SKILL_MD.is_file() and SKILL_MD.parent == REPO_ROOT / "skills" / name
