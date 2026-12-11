@@ -43,7 +43,7 @@
 #let lib-section = section   // lib.typ: placement, case, hang, rhythm, axes; this family keeps its device
 #let section(t, body, airy: false, boundary: auto, heading-case: "normal", heading-place: "above") = {
   lib-section(t, body,
-    above: if airy { 20pt } else { 15pt }, below: 8pt, rhythm: rhythm, accent: accent,
+    above: if airy { 20pt } else { 16.8pt }, below: 8pt, rhythm: rhythm, accent: accent,
     title-st: it => text(font: dispf, size: 13pt, weight: "bold", fill: dark, it),
     boundary: boundary, heading-case: heading-case, heading-place: heading-place,
     device: (title, acc, h) => [
@@ -57,7 +57,7 @@
 #let job(role, org, dates, note, expected: false) = entry(role, org, dates, note, expected: expected,
   date-st: it => text(size: 9pt, fill: muted, weight: "bold", it),
   note-st: it => text(fill: muted, it),
-  role-st: it => text(font: dispf, size: 11.5pt, weight: "bold", it), rhythm: rhythm)
+  role-st: it => text(font: dispf, size: 11.5pt, weight: "bold", it), above: 11.2pt * rhythm, rhythm: rhythm)
 
 // skills: serif bold label, thin accent tick (vector), sans items
 #let skill(cat, items) = srow([#text(font: dispf, size: 11pt, weight: "bold")[#cat] #box(width: 3pt, height: 3pt, fill: accent, baseline: -2pt)], items)
