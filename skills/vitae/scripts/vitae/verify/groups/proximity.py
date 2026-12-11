@@ -218,8 +218,8 @@ def _section_rows(heads: list[HeadMark], secs: list[SecMark], pages: list[PageIn
                   gap_fn: GapFn, page_starts: dict[int, list[float]]) -> tuple[list[SecMeasure], int, int]:
     """(rows, skipped, unmeasured): previous block's last line -> title (bar) vs title -> first line; `skipped` counts
     the titles whose page or text could not be located, `unmeasured` those located but left without a line above or
-    below in their column (a rail title beside the body is by design, not counted). `page_starts`: each page's
-    column edges (the shared column model)."""
+    below in their column (a rail title beside the body, or a title that opens its page or column, is by design,
+    not counted). `page_starts`: each page's column edges (the shared column model)."""
     rows: list[SecMeasure] = []
     skipped = 0
     unmeasured = 0
@@ -259,7 +259,9 @@ def _section_rows(heads: list[HeadMark], secs: list[SecMark], pages: list[PageIn
         left = col - 2 if col is not None and col > bx + _COLUMN_DX else bx - 2
         lines = idx.lines(left, None if right is None else right - _EDGE)
         i = lines.line_index(srun)
-        if i is None or i < 1 or i + 1 >= len(lines.lines):
+        if i is not None and i < 1:
+            continue                       # first line of its page / column: nothing above to measure, by construction
+        if i is None or i + 1 >= len(lines.lines):
             unmeasured += 1
             continue
         up, t, lo = _box(lines.lines[i - 1]), _box(lines.lines[i]), _box(lines.lines[i + 1])

@@ -155,6 +155,7 @@ def _hold_list_gap(before: str, after: str) -> str:
 
 
 _SET_BOUNDARY_INLINE = re.compile(r'(#set-boundary\(\s*")rule-inline(")')
+_SET_BOUNDARY_CALL = re.compile(r"^\s*#set-boundary\(", re.MULTILINE)
 _RULE_INLINE_ARG = re.compile(r'(\brule:\s*")inline(")')
 _BANNER_BOUNDARY_INLINE = re.compile(r"^(\s*//\s*VARIATION:.*?\bboundary=)rule-inline\b", re.MULTILINE)
 
@@ -168,7 +169,7 @@ def with_rule_above(text: str) -> str | None:
     if _SET_BOUNDARY_INLINE.search(text):
         out = _SET_BOUNDARY_INLINE.sub(r"\g<1>rule-above\g<2>", text)
         return _BANNER_BOUNDARY_INLINE.sub(r"\g<1>rule-above", out)
-    if "device:" not in text and "#set-boundary(" not in text and _RULE_INLINE_ARG.search(text):
+    if "device:" not in text and not _SET_BOUNDARY_CALL.search(text) and _RULE_INLINE_ARG.search(text):
         return _RULE_INLINE_ARG.sub(r"\g<1>above\g<2>", text)
     return None
 

@@ -128,3 +128,7 @@ def test_the_phase_is_not_applied_when_set_boundary_overrides_the_rule(tmp_path:
     _, report = T.tune(str(p), T.FillTarget(1, 94, 96))
     assert all(k == "inline" for k, _ in log)
     assert "rule above" not in str(report)
+
+
+def test_a_commented_set_boundary_does_not_block_the_rewrite() -> None:
+    assert T.with_rule_above('// #set-boundary("bar")\n' + OWN_RULE) is not None

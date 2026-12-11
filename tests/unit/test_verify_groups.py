@@ -4,11 +4,15 @@ FAIL/WARN thresholds), entry records, date adjacency in reading order, duplicate
 Everything runs on small synthetic word lists and marks (the shapes lib.typ's markers and the PDF word
 extraction give), so no PDF or Typst is needed."""
 import math
+import shutil
+import subprocess
 from collections.abc import Sequence
+from pathlib import Path
 from typing import ClassVar
 
 import pytest
 from _marks import revised
+from _paths import ROOT
 from vitae.core.base import DetailRow, EntryRecord, GroupMeasure, HeadMark, Mark, Measure, SecMeasure, TextLine, WordBox
 from vitae.core.level import Level
 from vitae.verify import groups
@@ -597,6 +601,12 @@ class TestCheckGroupProximity:
         out = self._with_sections([sec("Ghost", 200)])
         assert any(lv is Level.WARN and "1 of 1 section title(s) not found" in m for lv, m in out)
 
+    def test_a_title_opening_its_page_is_not_applicable_not_unmeasured(self):
+        words = [line("EDU", 0), line("Item", 12), line("Item2", 24), line("Next", 60)]
+        out = groups.check_group_proximity("", "", heads=[head("Item", 12), head("Next", 60)],
+                                           secs=[sec("EDU", 0)], pages=[words])
+        assert not [m for lv, m in out if lv is Level.WARN and "section proximity not measured" in m]
+
     def test_every_title_measured_adds_no_section_warning(self):
         out = self._with_sections([sec("EDU", 40)])
         assert not [m for lv, m in out if lv is Level.WARN and "section proximity not measured" in m]
@@ -1016,3 +1026,22 @@ class TestMarkValidation:
         placed = Mark(kind="entry", text="b", page=1, x=0.0, y=0.0)
         recs = groups.entry_records([unplaced, placed])
         assert [r.head["text"] for r in recs] == ["b"]
+
+
+@pytest.mark.typst
+@pytest.mark.skipif(not all(shutil.which(t) for t in ("typst", "pdftotext")), reason="typst CLI / poppler missing")
+def test_a_compiled_two_page_cv_with_a_section_opening_page_two_has_no_not_measured_warning(tmp_path: Path):
+    for f in ("lib.typ", "icons.typ"):
+        shutil.copy(ROOT / "templates" / f, tmp_path / f)
+    typ, pdf = tmp_path / "cv.typ", tmp_path / "cv.pdf"
+    typ.write_text(
+        '#import "lib.typ": *\n#set page(width: 12cm, height: 7cm, margin: 1cm)\n#set text(size: 10pt)\n'
+        '#section("Experience")[\n#entry("Role A", "Org A", "2018 – 2022", "Cork")\n'
+        '#entry("Role B", "Org B", "2016 – 2018", "Cork")\n]\n#pagebreak()\n'
+        '#section("Education")[\n#entry("BSc", "UCC", "2012 – 2016", "Cork")\n'
+        '#entry("MSc", "UCC", "2010 – 2012", "Cork")\n]\n',
+        encoding="utf-8",
+    )
+    subprocess.run(["typst", "compile", str(typ), str(pdf)], check=True, capture_output=True, text=True)
+    out = groups.check_group_proximity(str(typ), str(pdf))
+    assert not [m for lv, m in out if lv is Level.WARN and "not measured" in m], out

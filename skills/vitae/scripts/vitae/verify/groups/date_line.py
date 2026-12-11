@@ -139,8 +139,8 @@ def check_date_line(
 ) -> list[str]:
     """FAIL messages: the inline date of a dated entry (date after the role or in the meta line) must sit on the
     head's row or on the FIRST line under the head, within 2pt; a meta line wrapped to a second line before the date
-    fails; an offset of 2 to 3pt or a head that cannot be matched is a note. `warns` collects "not measured" notes (an entry that could not be located is a note, never a FAIL);
-    `stats` receives `measured` / `unmeasured` counts. Date places other than inline (right-flushed, gutter) are
+    fails; an offset of 2 to 3pt or a head that cannot be matched is a note. `warns` collects "not measured"
+    notes (an entry that could not be located is a note, never a FAIL); `stats` receives `measured` / `unmeasured` counts. Date places other than inline (right-flushed, gutter) are
     not concerned."""
     marks = typst_query(typ, ENTRY_MARKS, root) if marks is None else marks
     out: list[str] = []
