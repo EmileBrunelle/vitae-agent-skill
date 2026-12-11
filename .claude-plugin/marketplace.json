@@ -1,7 +1,7 @@
 {
   "name": "vitae-agent-skill",
   "description": "The vitae Agent Skill: résumés and CVs in Typst.",
-  "owner": { "name": "EmileBrunelle" },
+  "owner": { "name": "Émile Brunelle" },
   "plugins": [
     {
       "name": "vitae",
