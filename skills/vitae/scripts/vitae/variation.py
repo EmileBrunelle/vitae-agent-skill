@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import sys
 import unicodedata
@@ -190,10 +191,10 @@ class _Digest:
         d1 = hashlib.sha256(key).digest()
         self.seed12 = d1.hex()[:12]
         self.conservative = conservative
-        material = d1   # every slot takes 4 bytes; sha256 blocks are chained until they cover all of them
-        while len(material) < 4 * len(SLOTS):
-            material += hashlib.sha256(material[-32:] + bytes([len(material) // 32])).digest()
-        self.material = material
+        blocks = [d1]   # every slot takes 4 bytes; sha256 blocks are chained (a fixed count, no open loop) to cover them all
+        for n in range(1, math.ceil(4 * len(SLOTS) / 32)):
+            blocks.append(hashlib.sha256(blocks[-1] + bytes([n])).digest())
+        self.material = b"".join(blocks)
 
     def take(self, axis: str, left: Sequence[T]) -> T:
         assert left, f"empty draw set for axis {axis}"
