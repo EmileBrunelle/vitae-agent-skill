@@ -19,12 +19,12 @@ def check_label_bullets(marks: list[Mark] | None) -> list[str]:
             label, own_head = m, True
         elif k == "entry" and own_head:
             own_head = False
-        elif k == "entry" or ("kind" not in m and "page" in m):
+        elif k in ("entry", "heading") or ("kind" not in m and "page" in m):
             label = None
         elif k == "bullet" and label is not None and "x" in m and m.get("page") == label.get("page"):
             edge = float(label["x"]) + float(label["colw"])
             if float(m["x"]) < edge - 1.5:
-                out.append(f'degree label "{label.get("text", "")}": a list item starts at x={float(m["x"]):.0f}pt, left of the '
+                out.append(f'degree label "{label.get("ltxt", "")}": a list item starts at x={float(m["x"]):.0f}pt, left of the '
                            f'institution column (x={edge:.0f}pt); the bullets were set after the entry instead of in '
                            "`entry(body: list[...])`: move them into `body:` so they line up under the entry")
                 label = None

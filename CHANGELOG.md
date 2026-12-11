@@ -6,6 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 
 ### Added
 
+- Degree label column for Education entries, inspired by RenderCV (reimplemented): `entry(label: "PhD")` puts the abbreviation in a left column (width auto from the widest label, `set-label-width` overrides), lines and `body:` indented under the institution; the label is emitted before the school. New `verify` gate `degree-label` FAILs bullets set outside `body:`.
 - Icons: 28 more platform brand marks for contact lines (design: Behance, Dribbble, ArtStation, Instagram; music: Bandcamp, Spotify, Apple Music, SoundCloud; photography, research, writing, code, journalism and streaming platforms), from Bootstrap Icons (MIT) and Simple Icons (CC0), each pinned by SHA-256; an empty harvest falls back to the globe.
 - README: install through openskills (`npx openskills install`, then `npx openskills sync`).
 

@@ -7,9 +7,16 @@ from pathlib import Path
 import pytest
 from harness import ROOT
 from vitae.core.base import WordBox
-from vitae.verify.groups import ENTRY_MARKS, check_date_adjacency, typst_query
+from vitae.verify.groups import (
+    ENTRY_MARKS,
+    HEADING_SELECTOR,
+    check_date_adjacency,
+    typst_marks_and_contact,
+    typst_query,
+)
 from vitae.verify.pdf import typst_compile, word_boxes
 
+CONTEXT = ENTRY_MARKS + ".or(<vitae-sec>).or(" + HEADING_SELECTOR + ")"
 HEAD = ('#import "lib.typ": *\n#set page(width: 14cm, height: 9cm, margin: 1.5cm)\n#set text(size: 10pt)\n')
 PHD = ('entry("Doctor of Philosophy, Physics", "Princeton University with a Very Long Institution Name for Wrapping Tests",'
        ' "2015 – 2019", "Princeton, NJ", sep: [ · ], entry-order: "org-first", label: "PhD",'
@@ -117,8 +124,22 @@ def test_bullets_outside_body_fail_verify(doc: tuple[Path, list[WordBox]], tmp_p
     wsrc, ok, err = build(tmp_path, "#set list(marker: bullet-marked[•])\n" + wrong)
     assert ok, err
     bad = check_label_bullets(typst_query(str(wsrc), ENTRY_MARKS))
-    assert len(bad) == 1 and "body:" in bad[0]
+    assert len(bad) == 1 and "body:" in bad[0] and 'degree label "PhD"' in bad[0]
     good = f'#{{ {PHD} }}'
     gsrc, ok, err = build(tmp_path, "#set list(marker: bullet-marked[•])\n" + good)
     assert ok, err
     assert check_label_bullets(typst_query(str(gsrc), ENTRY_MARKS)) == []
+
+
+def test_native_heading_ends_the_labelled_entry(toolchain: str, tmp_path: Path) -> None:
+    from vitae.verify.groups.degree_label import check_label_bullets
+    src, ok, err = build(tmp_path, "#set list(marker: bullet-marked[•])\n= Education\n#" + BS + "\n= Awards\n#list[Award]")
+    assert ok, err
+    marks, _note, _contact = typst_marks_and_contact(str(src), CONTEXT, None)
+    assert marks is not None and any(m.get("kind") == "heading" for m in marks)
+    assert check_label_bullets(marks) == []
+
+
+def test_label_width_is_range_checked(toolchain: str, tmp_path: Path) -> None:
+    _src, ok, err = build(tmp_path, '#entry("R", "O", "2015 – 2019", none, label: "BS", label-width: 5cm)')
+    assert not ok and "0.8cm and 3cm" in err

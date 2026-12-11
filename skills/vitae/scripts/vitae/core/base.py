@@ -33,6 +33,7 @@ class _MarkExtras(TypedDict, total=False):
     first: ReadOnly[str]          # heads whose first visual line differs from `text` (date-place "above" / entry-order "org-first")
     w: ReadOnly[float]            # measured cell width (parts)
     h: ReadOnly[float]            # measured cell height (parts)
+    ltxt: ReadOnly[str]           # ... and its label text
     colw: ReadOnly[float]         # degree label parts (kind "label"): the label column width
     dated: ReadOnly[bool]         # entry heads of a lib that tags them: given a date?
     anchor: ReadOnly[bool]        # entry heads of a lib that tags them: date anchor present

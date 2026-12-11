@@ -833,6 +833,8 @@
   assert(label == none or date-place != "gutter" and (date-place != auto or date-place-state.get() != "gutter"),
     message: "entry: label (degree column) cannot be combined with date-place \"gutter\": two left columns")
   assert(label == none or type(label) in (str, content), message: "entry: label is a short string or content")
+  assert(label-width == auto or type(label-width) == length and label-width >= 0.8cm and label-width <= 3cm,
+    message: "entry: label-width is auto or a length between 0.8cm and 3cm")
   assert(date-place == auto or date-place in ("right", "inline", "meta", "above", "gutter"),
     message: "entry: date-place must be auto, \"right\", \"inline\", \"meta\", \"above\" or \"gutter\"")
   assert(entry-order == auto or entry-order in entry-orders, message: "entry: entry-order must be auto, \"role-first\" or \"org-first\"")
@@ -1039,7 +1041,7 @@
     let dy = first-cap - cap(lst)
     block(above: ab, below: below, sticky: true,
       grid(columns: (lw, 1fr), column-gutter: 0pt, align: (left + top, left + top),
-        [#metadata(ltxt) <vitae-degree-label>#part-mark("label", box(width: lw), extra: (colw: lw.pt()))#move(dy: if dy > 0pt { dy } else { 0pt }, lst(label))],
+        [#metadata(ltxt) <vitae-degree-label>#part-mark("label", box(width: lw), extra: (colw: lw.pt(), ltxt: ltxt))#move(dy: if dy > 0pt { dy } else { 0pt }, lst(label))],
         { inner; if body != none and not alt { body } }))
   }
   if not workday { if label != none { labelled(if alt { alt-block } else { plain }) } else if alt { alt-block } else if body != none { plain; body } else { plain } } else {
