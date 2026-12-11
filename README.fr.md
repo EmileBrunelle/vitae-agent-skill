@@ -86,10 +86,6 @@ cp -r vitae-agent-skill/skills/vitae <skills-dir>/vitae     # ou un lien symboli
 - **Plugin Claude Code** : les marketplaces tierces ne se mettent pas à jour automatiquement (désactivé par défaut ; activable par marketplace dans `/plugin`, onglet Marketplaces). Pour mettre à jour, lancez `/plugin marketplace update vitae-agent-skill`, puis, dans `/plugin`, onglet Installed, choisissez « Update now ». Ou en shell : `claude plugin update vitae@vitae-agent-skill`. La nouvelle version se charge après `/reload-plugins` ou au prochain lancement.
 - **Copie manuelle** : `git pull` si vous avez utilisé un lien symbolique ; sinon, recopiez le dossier.
 
-### Mise à niveau depuis une version antérieure à 0.18.1
-
-Depuis la 0.18.1, le skill vit dans `skills/vitae/`. `npx skills update` le déplace, sinon supprimez-le et ajoutez-le de nouveau. Si vous aviez copié ou lié la racine du dépôt, pointez désormais vers `skills/vitae`.
-
 ## Utilisation
 
 Demandez simplement, naturellement — le skill se déclenche sur tout travail de CV :
