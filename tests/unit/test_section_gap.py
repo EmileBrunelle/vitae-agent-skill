@@ -9,6 +9,7 @@ from vitae.core.base import SecMeasure
 from vitae.core.level import Level
 from vitae.verify import groups, tune
 from vitae.verify.groups.section_gap import SECTION_BELOW_MAX_EM, SECTION_GAP_MAX_EM, section_gap_finding
+from vitae.verify.typst import body_size_span, doc_body_size, doc_par_list_size
 
 
 def row(after: float, text: str = "Experience") -> SecMeasure:
@@ -46,9 +47,38 @@ def test_message_gives_the_cause_and_the_fix() -> None:
     assert "lower `below` in section(), or let --tune scale `above` rather than `below`" in got[1]
 
 
-@pytest.mark.parametrize("rows, size", [([], 10.0), ([row(30.0)], None), ([row(30.0)], 0.0)])
-def test_nothing_to_compare_gives_no_finding(rows: list[SecMeasure], size: float | None) -> None:
-    assert section_gap_finding(rows, size) is None
+def test_no_title_gives_no_finding() -> None:
+    assert section_gap_finding([], 10.0) is None
+
+
+@pytest.mark.parametrize("size", [None, 0.0])
+def test_unknown_body_size_says_not_measured(size: float | None) -> None:
+    got = section_gap_finding([row(30.0)], size)
+    assert got is not None and got[0] is Level.WARN
+    assert got[1].startswith("section gap not measured: body size unknown")
+
+
+def test_a_root_assert_before_the_size_does_not_hide_the_body_size(tmp_path: Path) -> None:
+    src = '#let k = 1\n#assert(k == 1, message: "k")\n#set text(size: 10.5pt)\n#set par(leading: 0.5em)\nBody\n'
+    assert doc_body_size(src) == 10.5 and body_size_span(src) is not None
+    assert doc_par_list_size(src)[0] == 0.5
+    multi = '#assert(\n  true,\n  message: "x",\n)\n#set text(size: 9pt)\nBody\n'
+    assert doc_body_size(multi) == 9.0
+
+
+def test_real_content_still_ends_the_preamble() -> None:
+    assert doc_body_size("#assert(true)\nBody\n#set text(size: 9pt)\n") is None
+
+
+def test_clause_index_body_size_is_read() -> None:
+    text = (SKILL_ROOT / "templates/families/clause-index/resume.typ").read_text(encoding="utf-8")
+    assert doc_body_size(text) == 10.5
+
+
+def test_a_cv_without_a_readable_body_size_warns_through_the_gate(tmp_path: Path) -> None:
+    src = _cv(tmp_path, "plain\n")
+    out = groups.check_group_proximity(src, "", heads=[head("Role", 0)], secs=[sec("EDU", 50)], pages=[_page(8)])
+    assert _levels(out, "section gap not measured: body size unknown") == [Level.WARN]
 
 
 # ---------------------------------------------------------------- through check_group_proximity

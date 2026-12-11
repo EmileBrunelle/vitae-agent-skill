@@ -19,11 +19,14 @@ SECTION_BELOW_MAX_EM = 1.5
 
 def section_gap_finding(rows: Sequence[Measure], body_size: float | None) -> Finding | None:
     """WARN when a title sits further above its first line than the body size allows (the family's `below`, stretched
-    by rhythm: a title floating between two blocks); OK when it does not; None when there is no title or the body size
-    is unknown (the text sets none explicitly)."""
+    by rhythm: a title floating between two blocks); OK when it does not; None when there is no title. A title with no
+    usable body size (the text sets none the reader can see) is a WARN "not measured", never silence."""
     sec = [r for r in rows if isinstance(r, SecMeasure)]
-    if not sec or body_size is None or body_size <= 0:
+    if not sec:
         return None
+    if body_size is None or body_size <= 0:
+        return (Level.WARN, "section gap not measured: body size unknown (no top-level `#set text(size: ..pt)` the "
+                "gate can read)")
     limit = SECTION_GAP_MAX_EM * body_size
     worst = max(sec, key=lambda r: r.after)
     over = [r for r in sec if not r.after <= limit]

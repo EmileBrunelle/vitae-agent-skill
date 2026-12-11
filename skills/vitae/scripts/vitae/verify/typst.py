@@ -183,6 +183,9 @@ def par_scope(text: str) -> int:
 
 
 # The set rules doc_par_list_size reads; only at column 0, so a rule inside a #let or #show body never counts.
+# Column-0 lines that come before the body without being content: a `#assert` (a family's input check, as in
+# clause-index) emits nothing, so it must not end the preamble the readers below scan.
+_PRELUDE_LINE = re.compile(r"#(set|show|import|let|assert)\b")
 _SET_RE = re.compile(r"^#set\s+(par|text|list|enum)\(")
 # The number is `[0-9]*\.?[0-9]+` written without the nested quantifiers (backtracking over a run of digits took
 # quadratic time): the same strings, the same captured text.
@@ -223,7 +226,7 @@ def scale_list_spacing(text: str, factor: float, after: int = 0) -> str:
         j = n if j < 0 else j
         line = masked[i:j]
         m = _SET_RE.match(line) if depth == 0 else None
-        if depth == 0 and not m and line.strip() and not re.match(r"#(set|show|import|let)\b", line):
+        if depth == 0 and not m and line.strip() and not _PRELUDE_LINE.match(line):
             break
         if m and m.group(1) == "list":
             k, d = i + m.end(), 1
@@ -275,7 +278,7 @@ def doc_par_list_size(text: str) -> tuple[float | None, float | None, float | No
         j = n if j < 0 else j
         line = masked[i:j]
         m = _SET_RE.match(line) if depth == 0 else None
-        if depth == 0 and not m and line.strip() and not re.match(r"#(set|show|import|let)\b", line):
+        if depth == 0 and not m and line.strip() and not _PRELUDE_LINE.match(line):
             break                                # first top-level content: the body starts
         if m:
             k, d = i + m.end(), 1                # balanced scan of the call's arguments
@@ -319,7 +322,7 @@ def body_size_span(text: str) -> tuple[int, int] | None:
         j = n if j < 0 else j
         line = masked[i:j]
         m = _SET_RE.match(line) if depth == 0 else None
-        if depth == 0 and not m and line.strip() and not re.match(r"#(set|show|import|let)\b", line):
+        if depth == 0 and not m and line.strip() and not _PRELUDE_LINE.match(line):
             break
         if m:
             k, d = i + m.end(), 1
@@ -387,7 +390,7 @@ def list_rules(text: str) -> list[ListRule]:
         j = n if j < 0 else j
         line = masked[i:j]
         m = _SET_RE.match(line) if depth == 0 else None
-        if depth == 0 and not m and line.strip() and not re.match(r"#(set|show|import|let)\b", line):
+        if depth == 0 and not m and line.strip() and not _PRELUDE_LINE.match(line):
             break
         if m:
             k, d = i + m.end(), 1
