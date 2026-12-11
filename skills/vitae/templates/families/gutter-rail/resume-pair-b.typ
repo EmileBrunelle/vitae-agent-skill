@@ -23,7 +23,7 @@
 // ---------- Shared mechanics (templates/lib.typ) ----------
 #import "../../lib.typ": *
 // vertical rhythm: 1.000 as designed; a tuner stretches every pt gap through it
-#let rhythm = 1.000
+#let rhythm = 0.993
 // SUPPORT DE DESTINATION (core.md § The destination support): the PRINT-SAFE
 // build below is the CANONICAL one and it is the one that ships — nobody
 // controls what a recipient does with a PDF, and a photocopier is the worst
@@ -98,7 +98,7 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.538em, spacing: 0.628em)
+#set par(justify: false, leading: 0.538em, spacing: 0.703em)
 
 // DEVICE: a GUTTER RAIL. Each section carries a 0.9pt hue-A rule running down
 // the margin beside it, for exactly the height of that section and no further —
@@ -183,7 +183,7 @@
 // vocabulary instead of inventing a second one). Emits no text. The roster's
 // other drawn markers are a filled square, an outlined square and a circle.
 #set list(marker: bullet-marked(box(width: 1.5pt, height: 5.4pt, fill: accent2,
-    baseline: -0.6pt)), indent: 10pt, spacing: 0.717em, body-indent: 7pt)
+    baseline: -0.6pt)), indent: 10pt, spacing: 0.703em, body-indent: 7pt)
 
 // HEADER: a STATUSLINE STRIP first, then the identity. The contacts ride the top
 // of the page as a run of discrete segments — the bar of a themed desktop, or

@@ -34,7 +34,7 @@
 // failed, leaving the URL as plain text.
 #import "../../lib.typ": contact-sep, marks, nb, contact, ghost, drawn-marker, list-marker, workday, wd-section, section as lib-section, wd-page, entry as wd-entry, srow, masthead
 // vertical rhythm: 1.000 as designed; a tuner stretches every pt gap through it
-#let rhythm = 0.978
+#let rhythm = 0.962
 #let mk = marks(ic-col)
 // the hand-drawn pin/phone follow the marks' all-or-nothing rule (no mixed row)
 #let ic-on(g) = if mk.mail == none { ghost } else { g }
@@ -45,7 +45,7 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.569em, spacing: 0.605em)
+#set par(justify: false, leading: 0.569em, spacing: 0.729em)
 
 // device: heading reversed out of a solid accent bar, no rules at all
 #let section(t, body, airy: false, boundary: auto, heading-case: "normal", heading-place: "above") = {
@@ -72,7 +72,7 @@
   brk: true, brk-gap: 2pt * rhythm, above: auto, below: 0pt)
 
 #set list(marker: list-marker("dot", accent2, bold: true), indent: 10pt,
-  spacing: 0.741em, body-indent: 6pt)
+  spacing: 0.729em, body-indent: 6pt)
 
 // header: full-width accent band (page 1 only) — lib.typ `masthead` grows with the text
 #masthead(accent, rhythm: rhythm)[

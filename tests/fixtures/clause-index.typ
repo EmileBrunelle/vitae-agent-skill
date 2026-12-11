@@ -6,7 +6,7 @@
 // mark+value box, platform marks, generic icon sets, specialities line).
 #import "../../skills/vitae/templates/lib.typ": *
 // vertical rhythm: 1.000 as designed; a tuner stretches every pt gap through it
-#let rhythm = 0.993
+#let rhythm = 0.990
 #let accent = rgb("#1d4ed8")    // cobalt — the clause numbers and the section hairline, nothing else
 #let pal = derive(accent)
 #let soft = pal.soft
@@ -41,7 +41,7 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.517em, spacing: 0.597em)
+#set par(justify: false, leading: 0.517em, spacing: 0.683em)
 
 // DEVICE: an OUTDENTED CLAUSE NUMBER. The numbering-of-divisions convention of
 // technical standards (ISO 2145, DIN 1421): the division number hangs in a
@@ -96,7 +96,7 @@
       sub.step(); clause.display(); [.]; sub.display() }] ]#text(weight: "bold")[#cat]], items)
 
 #set list(marker: list-marker("dash", accent, bold: true), indent: 10pt,
-  spacing: 0.685em, body-indent: 6pt)
+  spacing: 0.683em, body-indent: 6pt)
 
 // HEADER: NAME ROW, then title | contact. The name sits on its own row (header-two-row: the contact block never
 // shares a y-band with it; OCR, y-sorting and grid extractors merge lines that do). The right cell is the contact

@@ -68,7 +68,7 @@
 // jump does the separating (nobody else uses italic as the skills device)
 #let skill(cat, items) = srow(text(style: "italic")[#cat], items)
 
-#set list(marker: list-marker("emdash", accent), indent: 9pt, spacing: 0.912em, body-indent: 6pt)
+#set list(marker: list-marker("emdash", accent), indent: 9pt, spacing: 0.865em, body-indent: 6pt)
 
 // header: name and role, contacts on one line under it; the margin column stays empty here (extraction keeps the name
 // first, and it is the photo slot when a market asks for one)

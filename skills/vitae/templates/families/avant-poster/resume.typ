@@ -39,7 +39,7 @@
 #let doc-name = "Firstname Lastname"
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 10.5pt, lang: "en", fill: dark, hyphenate: false)
-#set par(justify: false, leading: 0.552em, spacing: 0.642em)
+#set par(justify: false, leading: 0.552em, spacing: 0.719em)
 
 // DEVICE: a heavy hue-A BAR THAT BLEEDS OFF THE LEFT PAGE EDGE and stops at the
 // section title, with the title set on the bar's OWN LINE, to its right. Not a

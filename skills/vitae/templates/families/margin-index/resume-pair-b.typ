@@ -5,7 +5,7 @@
 // mark+value box, platform marks, generic icon sets).
 #import "../../lib.typ": *
 // vertical rhythm: 1.000 as designed; a tuner stretches every pt gap through it
-#let rhythm = 1.000
+#let rhythm = 1.063
 #let accent = rgb("#4a2f10")
 #let pal = derive(accent)
 #let soft = pal.soft
@@ -31,7 +31,7 @@
 #set document(title: doc-name, author: doc-name)
 #set text(font: bodyf, size: 11pt, lang: "en", fill: dark, hyphenate: false,
   number-type: "old-style", number-width: "proportional")
-#set par(justify: false, leading: 0.718em, spacing: 0.958em)
+#set par(justify: false, leading: 0.718em, spacing: 1.018em)
 
 // device: the title sits ABOVE its content (a title hanging beside its first line is read AFTER that line by
 // pdftotext: reading-order gate); a short accent rule in the left margin column, level with the title, marks each section.
@@ -67,7 +67,7 @@
 // jump does the separating (nobody else uses italic as the skills device)
 #let skill(cat, items) = srow(text(style: "italic")[#cat], items)
 
-#set list(marker: list-marker("emdash", accent), indent: 9pt, spacing: 0.949em, body-indent: 6pt)
+#set list(marker: list-marker("emdash", accent), indent: 9pt, spacing: 0.944em, body-indent: 6pt)
 
 // header: name and role, contacts on one line under it; the margin column stays empty here (extraction keeps the name
 // first, and it is the photo slot when a market asks for one)

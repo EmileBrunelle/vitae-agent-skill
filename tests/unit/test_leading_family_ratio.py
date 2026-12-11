@@ -139,3 +139,64 @@ class TestTuneScalesList:
     def test_scale_helper_multiplies_and_keeps_unit(self):
         out = scale_list_spacing("#set list(indent: 1pt, spacing: 0.4em)\nbody spacing: 0.4em\n", 1.5)
         assert "spacing: 0.600em)" in out and "body spacing: 0.4em" in out
+
+
+class TestListGapWarn:
+    """A list item gap above the paragraph spacing inverts proximity: the bullets of one group sit farther apart
+    than separate blocks (cv._list_gap_warn)."""
+
+    @staticmethod
+    def _cv(tmp_path, par_sp, lsp):
+        p = tmp_path / "cv.typ"
+        p.write_text(f"#set par(leading: 0.5em, spacing: {par_sp!r}em)\n#set list(spacing: {lsp!r}em)\nbody\n",
+                     encoding="utf-8")
+        return str(p)
+
+    @pytest.mark.parametrize("par_sp,lsp,warns", [
+        (0.70, 0.70, False),      # equal: allowed
+        (0.80, 0.70, False),
+        (0.70, 0.71, True),       # one step above the paragraph spacing
+        (0.60, 1.04, True)])      # the airy case: item gap far above the paragraph gap
+    def test_flags_item_gap_above_par_spacing(self, tmp_path, par_sp, lsp, warns):
+        from vitae.verify.cv import _list_gap_warn
+        out = _list_gap_warn(self._cv(tmp_path, par_sp, lsp))
+        assert bool(out) == warns, out
+        if warns:
+            assert out.startswith("WARN") and f"{lsp:.3f}em" in out and f"{par_sp:.3f}em" in out
+
+    def test_silent_without_numeric_list_spacing(self, tmp_path):
+        from vitae.verify.cv import _list_gap_warn
+        p = tmp_path / "cv.typ"
+        p.write_text("#set par(leading: 0.5em, spacing: 0.6em)\n#set list(spacing: auto)\nbody\n", encoding="utf-8")
+        assert _list_gap_warn(str(p)) == ""
+
+    def test_shipped_templates_clean(self):
+        from vitae.verify.cv import _list_gap_warn
+        root = Path(__file__).resolve().parents[2] / "skills" / "vitae" / "templates"
+        files = list(root.glob("families/*/*.typ")) + [root / "resume.typ"]
+        assert files
+        assert [str(f) for f in files if _list_gap_warn(str(f))] == []
+
+
+class TestTuneKeepsItemGapUnderParSpacing:
+    """The tuner's list gap floor may raise the item gap above leading + 0.16em; the paragraph spacing follows it."""
+
+    def _text(self, par_sp, lsp):
+        return f"#set par(leading: 0.671em, spacing: {par_sp}em)\n#set list(spacing: {lsp}em)\nbody\n"
+
+    def test_par_spacing_follows_floored_list_gap(self):
+        out = T._hold_par_over_list(self._text(0.821, 0.832))
+        assert doc_par_list(out) == (0.671, 0.832)
+        assert T.read_par(out) == (0.671, 0.832)
+
+    def test_untouched_when_item_gap_not_above(self):
+        for sp, li in ((0.821, 0.821), (0.9, 0.821)):
+            t = self._text(sp, li)
+            assert T._hold_par_over_list(t) == t
+
+    def test_rhythm_scaling_keeps_order(self):
+        t = "#let rhythm = 1.0\n" + self._text(0.841, 0.841)
+        out = T._with_gap_scale(t, 0.922)
+        lead, lsp = doc_par_list(out)
+        assert lsp is not None and lsp <= T.read_par(out)[1] + 1e-9
+        assert lsp - lead >= T.LIST_GAP_FLOOR - 1e-9
