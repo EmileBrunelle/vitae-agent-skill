@@ -303,6 +303,32 @@ def test_complete_bullet_far_above_the_bottom_with_a_small_bottom_margin_is_not_
 
 
 @pytest.mark.typst
+def test_runt_is_found_with_a_big_bottom_margin_and_no_other_full_page(tmp_path):
+    """Top 20, bottom 60, no page reaching the content bottom but the bullet's own: the bottom is the marker's,
+    not a guess from the next page's top margin."""
+    page = "width: 330pt, height: 160pt, margin: (top: 20pt, bottom: 60pt, x: 20pt)"
+    for room in range(90):
+        typ, out_pdf, src = _write_doc(tmp_path, f"mb{room}", page,
+                                       f"#v({room}pt)\n- {LATIN_FIRST} \\ {LATIN_FIRST} \\ ms.\n")
+        if _ms_on_page(out_pdf, 2, 2):
+            out = _bullet_runts(_context(typ, out_pdf, src))
+            assert [lvl for lvl, _ in out] == [Level.FAIL], (room, out)
+            return
+    pytest.fail("no room made the bullet break across pages")
+
+
+@pytest.mark.typst
+def test_complete_bullet_with_a_small_bottom_margin_and_no_other_full_page_is_not_a_runt(tmp_path):
+    """Top 60, bottom 20, a complete bullet ending on page 1 and a short line starting page 2."""
+    page = "width: 330pt, height: 160pt, margin: (top: 60pt, bottom: 20pt, x: 20pt)"
+    for room in range(0, 16, 4):
+        body = (f"#v({room}pt)\n- {LATIN_FIRST} more words to wrap the line ok.\n"
+                "#pagebreak()\n#pad(left: 9.6pt)[2021]\n")
+        ctx = _compile_doc(tmp_path, f"sb{room}", page, body)
+        assert _bullet_runts(ctx) == [], room
+
+
+@pytest.mark.typst
 def test_next_bullet_with_a_lowered_inline_element_does_not_hide_the_runt(tmp_path):
     body = f"- {LATIN_FIRST} \\ ms.\n- Cut floor area by #box(baseline: 4pt)[30] m2 across sites.\n"
     ctx = _compile_doc(tmp_path, "low", "width: 330pt, height: 200pt, margin: 20pt", body)

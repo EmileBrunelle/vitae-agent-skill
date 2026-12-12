@@ -536,13 +536,38 @@
   if kids.len() == 0 { none } else { kids.join() }
 }
 #let has-text(c) = { let t = if c == none { none } else { head-plain(c) }; type(t) == str and t.trim() != "" }
-// `bullet-marked` tags a list marker (<vitae-bullet>): the page and the x/y where the
-// bullet starts. verify.py finds each bullet's lines by position from it, to FAIL a
+// `page-margin(k, odd)` — the resolved margin `k` ("left", "right", "top" or "bottom") of the page in force at the
+// call (call it inside a `context`): auto -> Typst's 2.5/21 x shorter side; ratios against the page size;
+// inside/outside by page parity (`odd`: the page number is odd). workday: a continuous page (height auto) is as tall as wide.
+#let page-margin(k, odd) = {
+  let pw = page.width
+  let ph = if page.height == auto { pw } else { page.height }
+  let dflt = 2.5 / 21 * calc.min(pw, ph)
+  let res(v, full) = if v == auto { dflt }
+    else if type(v) == ratio { v * full }
+    else if type(v) == relative { v.length.to-absolute() + v.ratio * full }
+    else { v.to-absolute() }
+  let m = page.margin
+  let full = if k in ("top", "bottom") { ph } else { pw }
+  if type(m) != dictionary { return res(m, full) }
+  let alt = if k == "left" { if odd { "inside" } else { "outside" } }
+    else if k == "right" { if odd { "outside" } else { "inside" } } else { none }
+  let ax = if k in ("left", "right") { "x" } else { "y" }
+  for key in (k, alt, ax, "rest") {
+    if key != none and key in m { return res(m.at(key), full) }
+  }
+  dflt
+}
+// `bullet-marked` tags a list marker (<vitae-bullet>): the page, the x/y where the
+// bullet starts and `bottom`, the y of the content bottom of that page (page height minus its bottom margin; absent on a
+// continuous page), which tells verify.py where a bullet may go on at the next page. verify.py finds each bullet's lines by position from it, to FAIL a
 // wrapped bullet whose last line is a few characters alone. `list-marker` carries it (only for
 // `#set list(marker: ..)`); a family drawing its own list marker wraps it: `marker: bullet-marked(box(..))`.
 // `drawn-marker` itself is untagged: it is also the inline separator dot of contact and Languages lines.
 #let bullet-marked(c) = [#context [#metadata((text: "", kind: "bullet",
-  page: here().position().page, x: here().position().x.pt(), y: here().position().y.pt())) <vitae-bullet>]#c]
+  page: here().position().page, x: here().position().x.pt(), y: here().position().y.pt())
+  + if page.height == auto { (:) } else {
+    (bottom: (page.height - page-margin("bottom", calc.odd(here().page()))).pt()) }) <vitae-bullet>]#c]
 // `summary: true` (a `section` argument, see wd-section) declares the section as the summary / profile: the mark
 // then carries `summary`, and verify.py WARNs a figure of it repeated in a bullet.
 #let sec-mark(t, summary: false) = context [#metadata((
@@ -1704,26 +1729,8 @@
 // and the next block's own `above`). Both are explicit, so ambient
 // `set block(spacing: ..)` does not change them.
 #let masthead(fill, body, bottom: 8pt, gap: 8pt, rhythm: 1.0) = context {
-  let pw = page.width
-  let ph = if page.height == auto { pw } else { page.height }   // workday: continuous page
-  let dflt = 2.5 / 21 * calc.min(pw, ph)
-  let res(v, full) = if v == auto { dflt }
-    else if type(v) == ratio { v * full }
-    else if type(v) == relative { v.length.to-absolute() + v.ratio * full }
-    else { v.to-absolute() }
   let odd = calc.odd(here().page())
-  let side(k) = {
-    let m = page.margin
-    if type(m) != dictionary { return res(m, if k in ("top", "bottom") { ph } else { pw }) }
-    let full = if k in ("top", "bottom") { ph } else { pw }
-    let alt = if k == "left" { if odd { "inside" } else { "outside" } }
-      else if k == "right" { if odd { "outside" } else { "inside" } } else { none }
-    let ax = if k in ("left", "right") { "x" } else { "y" }
-    for key in (k, alt, ax, "rest") {
-      if key != none and key in m { return res(m.at(key), full) }
-    }
-    dflt
-  }
+  let side(k) = page-margin(k, odd)
   let ml = side("left")
   let mr = side("right")
   let mt = side("top")

@@ -40,6 +40,7 @@ class _MarkExtras(TypedDict, total=False):
     inline: ReadOnly[bool]        # date parts: set inline after the role
     expected: ReadOnly[bool | str]  # entry heads declared `expected: true` or `"YYYY-MM"`: the date is a planned one
     dates: ReadOnly[str]          # ... and then its date text
+    bottom: ReadOnly[float]       # bullet marks: the y of the content bottom of the page (page height minus bottom margin)
     summary: ReadOnly[bool]       # section titles declared `summary: true`: the summary / profile section
     level: ReadOnly[int]          # native headings (kind "heading"): the `= ` depth
     num: ReadOnly[str | None]     # ... and its displayed numbering (Typst's own `numbering`), None when unnumbered or not plain text
@@ -237,10 +238,12 @@ class Extent:
 
 @dataclass(frozen=True)
 class Pos:
-    """Where a bullet starts: its marker's page, x and y."""
+    """Where a bullet starts: its marker's page, x and y, and `bottom`, the y of that page's content bottom (None
+    when the lib did not say: an older lib, or a continuous page)."""
     page: int
     x: float
     y: float
+    bottom: float | None = None
 
 
 @dataclass(frozen=True)

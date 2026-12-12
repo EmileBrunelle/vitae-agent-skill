@@ -59,7 +59,7 @@ def _extent(words: list[Word]) -> Extent:
 
 def _positions(marks: list[Mark]) -> list[Pos]:
     placed: list[HeadMark] = [m for m in marks if is_placed(m)]
-    return [Pos(m["page"], m["x"], m["y"]) for m in placed if m.get("kind") == "bullet"]
+    return [Pos(m["page"], m["x"], m["y"], m.get("bottom")) for m in placed if m.get("kind") == "bullet"]
 
 
 class _Window:
@@ -247,14 +247,18 @@ class _Document:
         return [max((b[3] for b, _ in page if _in_col(b[0], b[2], col)), default=float("-inf"))
                 for page in self.pages]
 
-    def at_bottom(self, pg: int, col: tuple[float, float], last: BulletLine, page_h: float | None) -> bool:
+    def at_bottom(self, pg: int, col: tuple[float, float], last: BulletLine, page_h: float | None,
+                  bottom: float | None = None) -> bool:
         """True when the bullet's last line (on page `pg`, 1-based) sits where its column's content ends, so the
         next line would not have fitted: within _BOTTOM_LINES line heights (widow/orphan control moves two lines
-        together) of the content bottom. The bottom is read from the document: the lowest text of the column's x
+        together) of the content bottom. When the marker carries it (`bottom`: lib.typ writes the page height minus the
+        bottom margin), that is the content bottom. Otherwise it is read from the document: the lowest text of the column's x
         band on any page; it counts only when another page reaches about as low as this one (else the bullet is its own
         only evidence). Alone, the bottom margin is taken as large as the next page's top margin (its topmost text),
         which is a guess for unequal margins. A footer inside the column band raises the bottom: a split can be
         missed there, never invented."""
+        if bottom is not None:
+            return last.y1 >= bottom - _BOTTOM_LINES * last.height
         lowest = self._lowest.get(col)
         if lowest is None:
             lowest = self._lowest[col] = self._lowest_per_page(col)
@@ -313,7 +317,8 @@ def located_bullets(marks: list[Mark], pages: list[list[WordBox]],
         nxt = min(_next_marker(bullets, i, m), _next_head(doc.heads_on.get(pg, ()), pg, m.y + 1, col))
         at_end = _follow(win, j + 1, _Track(edge, ltr, nxt, pg), got, lines[j])
         following = doc.page(pg + 1) if at_end else None
-        if following is not None and doc.at_bottom(pg, col, got[-1], heights[pg - 1] if heights else None):
+        if following is not None and doc.at_bottom(pg, col, got[-1], heights[pg - 1] if heights else None,
+                                                             m.bottom):
             # ran to the bottom of the column: the bullet may go on at the top of the next page, same column
             nxt = min((b.y for b in doc.bullets_on.get(pg + 1, ()) if abs(b.x - m.x) <= _EDGE_SLACK),
                       default=float("inf"))

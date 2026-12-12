@@ -18,6 +18,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 - `tests/unit/test_plugin_manifest.py` checks both new manifests against the Claude one (version, metadata, paths) and that their `skills` path holds exactly one `SKILL.md`.
 - Directory listing links in the Claude Code manifest (`skills/vitae/.claude-plugin/plugin.json`): `documentationUrl`, `supportUrl` (GitHub issues), `privacyPolicyUrl` (`PRIVACY.md`) and `termsOfServiceUrl` (`LICENSE`), the fields Anthropic's plugin directory reads; Claude Code ignores them at load time. The root `plugin.json` (Agent Plugins schema, no extra keys allowed) and the marketplace entries stay as they are.
 
+### Fixed
+
+- The bullet-runts gate misjudged a bullet at a page break when the page's top and bottom margins differ and no other page reaches as low as the bullet: with top 20 / bottom 60 a real runt ("ms." alone on page 2) was missed, and with top 60 / bottom 20 a complete bullet ending on page 1 failed as a runt (`last line of a 3-line bullet is "2021"`). The gate guessed the content bottom as the page height minus the next page's top margin, which is wrong whenever the two margins differ. `lib.typ` now writes the true content bottom (page height minus the resolved bottom margin, shared with `masthead` in `page-margin`) in each `<vitae-bullet>` mark, and the gate reads it; a document whose marks carry none keeps the old guess.
+
 ## 0.19.1 - 2026-12-11
 
 ### Added
