@@ -401,3 +401,46 @@ def test_check_runts_levels(width, level):
     marks, layout = _marks_layout(width)
     got = check_runts(marks, layout, fail=lambda m: (Level.FAIL, m))
     assert [lvl for lvl, _ in got] == ([] if level is None else [level])
+
+
+@pytest.mark.typst
+def test_runt_is_found_in_a_column_that_always_ends_above_the_margin(tmp_path):
+    """A breakable block with a bottom inset: every page's content ends 30pt above the bottom margin, so the marker's
+    bottom alone (more than two line pitches below) would miss it; the other page's text is the evidence."""
+    page = "width: 330pt, height: 160pt, margin: 20pt"
+    for room in range(90):
+        body = ("#block(inset: (bottom: 30pt))[#block(height: 100%, align(bottom)[Filled.])\\\n"
+                f"#v({room}pt)\\\n- {LATIN_FIRST} \\ {LATIN_FIRST} \\ ms.]\n")
+        typ, out_pdf, src = _write_doc(tmp_path, f"in{room}", page, body)
+        if _ms_on_page(out_pdf, 3, 3) or _ms_on_page(out_pdf, 2, 2):
+            out = _bullet_runts(_context(typ, out_pdf, src))
+            assert [lvl for lvl, _ in out] == [Level.FAIL], (room, out)
+            return
+    pytest.fail("no room made the bullet break across pages")
+
+
+@pytest.mark.typst
+def test_runt_is_found_on_a_flipped_page(tmp_path):
+    """`#set page(flipped: true)`: page.height stays the unflipped one, the marker's bottom is read from the page as laid out."""
+    page = "width: 160pt, height: 330pt, flipped: true, margin: (top: 20pt, bottom: 60pt, x: 20pt)"
+    for room in range(90):
+        typ, out_pdf, src = _write_doc(tmp_path, f"fl{room}", page,
+                                       f"#v({room}pt)\n- {LATIN_FIRST} \\ {LATIN_FIRST} \\ ms.\n")
+        if _ms_on_page(out_pdf, 2, 2):
+            assert pypdfium2.PdfDocument(out_pdf)[0].get_size() == (330.0, 160.0)
+            ctx = _context(typ, out_pdf, src)
+            assert all(m["bottom"] == 100.0 for m in ctx.marks or [] if m.get("kind") == "bullet")
+            assert [lvl for lvl, _ in _bullet_runts(ctx)] == [Level.FAIL]
+            return
+    pytest.fail("no room made the bullet break across pages")
+
+
+@pytest.mark.typst
+def test_auto_width_page_compiles_and_is_verified_without_a_bottom(tmp_path):
+    """`width: auto` with a fixed height: the content bottom is unknown, the bullets are still tagged and compile."""
+    typ, out_pdf, src = _write_doc(tmp_path, "aw", "width: auto, height: 297mm, margin: 20pt", f"- {LATIN_FIRST}\n")
+    ctx = _context(typ, out_pdf, src)
+    bullets = [m for m in ctx.marks or [] if m.get("kind") == "bullet"]
+    assert bullets
+    assert all("bottom" not in m for m in bullets)
+    assert _bullet_runts(ctx) is not None

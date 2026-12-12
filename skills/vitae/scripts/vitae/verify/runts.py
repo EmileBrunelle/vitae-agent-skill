@@ -251,14 +251,12 @@ class _Document:
                   bottom: float | None = None) -> bool:
         """True when the bullet's last line (on page `pg`, 1-based) sits where its column's content ends, so the
         next line would not have fitted: within _BOTTOM_LINES line heights (widow/orphan control moves two lines
-        together) of the content bottom. When the marker carries it (`bottom`: lib.typ writes the page height minus the
-        bottom margin), that is the content bottom. Otherwise it is read from the document: the lowest text of the column's x
-        band on any page; it counts only when another page reaches about as low as this one (else the bullet is its own
-        only evidence). Alone, the bottom margin is taken as large as the next page's top margin (its topmost text),
-        which is a guess for unequal margins. A footer inside the column band raises the bottom: a split can be
+        together) of the content bottom. It is read from the document: the lowest text of the column's x band on any
+        page; it counts only when another page reaches about as low as this one (else the bullet is its own only
+        evidence; a column that always ends above the margin is then judged here too). Alone, the content bottom is
+        the marker's (`bottom`: lib.typ writes the page height minus the bottom margin) or, without it, the page height
+        minus the next page's top margin (its topmost text), which is a guess for unequal margins. A footer inside the column band raises the bottom: a split can be
         missed there, never invented."""
-        if bottom is not None:
-            return last.y1 >= bottom - _BOTTOM_LINES * last.height
         lowest = self._lowest.get(col)
         if lowest is None:
             lowest = self._lowest[col] = self._lowest_per_page(col)
@@ -266,6 +264,8 @@ class _Document:
         others = max((v for i, v in enumerate(lowest) if i != pg - 1), default=float("-inf"))
         if others >= last.y1 - last.height:
             return last.y1 >= max(others, lowest[pg - 1]) - window
+        if bottom is not None:
+            return last.y1 >= bottom - window
         if page_h is None:
             return last.y1 >= lowest[pg - 1] - 0.5
         top = self._top.get(pg)

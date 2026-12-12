@@ -47,7 +47,7 @@ _MARK_FIELDS: tuple[tuple[str, Callable[[object], bool]], ...] = (
     ("kind", lambda v: isinstance(v, str)), ("org", lambda v: isinstance(v, str)),
     ("first", lambda v: isinstance(v, str)),
     ("page", lambda v: isinstance(v, int) and not isinstance(v, bool)),
-    ("x", is_num), ("y", is_num), ("w", is_num), ("h", is_num),
+    ("x", is_num), ("y", is_num), ("w", is_num), ("h", is_num), ("bottom", is_num),
     ("dated", lambda v: isinstance(v, bool)), ("anchor", lambda v: isinstance(v, bool)),
     ("inline", lambda v: isinstance(v, bool)),
     ("level", lambda v: isinstance(v, int) and not isinstance(v, bool)),

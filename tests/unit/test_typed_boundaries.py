@@ -87,6 +87,11 @@ class TestMarkNarrowing:
         assert not _is_mark({"text": 3})
         assert not _is_mark(["text"])
 
+    @pytest.mark.parametrize("bottom", ["700pt", None, True])
+    def test_bullet_bottom_must_be_a_number(self, bottom):
+        assert _is_mark({"text": "", "kind": "bullet", "page": 1, "bottom": 700.5})
+        assert not _is_mark({"text": "", "kind": "bullet", "page": 1, "bottom": bottom})
+
 
 class TestAudacity:
     @pytest.mark.parametrize("v", ["sober", "expressive", "bold"])

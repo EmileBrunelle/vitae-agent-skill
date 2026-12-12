@@ -540,10 +540,13 @@
 // call (call it inside a `context`): auto -> Typst's 2.5/21 x shorter side; ratios against the page size;
 // inside/outside by page parity (`odd`: the page number is odd). workday: a continuous page (height auto) is as tall as wide.
 #let page-margin(k, odd) = {
-  let pw = page.width
-  let ph = if page.height == auto { pw } else { page.height }
-  let dflt = 2.5 / 21 * calc.min(pw, ph)
-  let res(v, full) = if v == auto { dflt }
+  // `page.width`/`page.height` stay as set under `flipped: true`: swap them to the page as laid out. A side set to
+  // auto takes the other's value (both auto: A4's width), so the ratio arithmetic below never meets `auto`.
+  let (sw, sh) = if page.flipped { (page.height, page.width) } else { (page.width, page.height) }
+  let pw = if sw == auto { if sh == auto { 210mm } else { sh } } else { sw }
+  let ph = if sh == auto { pw } else { sh }
+  let dflt() = 2.5 / 21 * calc.min(pw, ph)
+  let res(v, full) = if v == auto { dflt() }
     else if type(v) == ratio { v * full }
     else if type(v) == relative { v.length.to-absolute() + v.ratio * full }
     else { v.to-absolute() }
@@ -556,7 +559,7 @@
   for key in (k, alt, ax, "rest") {
     if key != none and key in m { return res(m.at(key), full) }
   }
-  dflt
+  dflt()
 }
 // `bullet-marked` tags a list marker (<vitae-bullet>): the page, the x/y where the
 // bullet starts and `bottom`, the y of the content bottom of that page (page height minus its bottom margin; absent on a
@@ -566,8 +569,9 @@
 // `drawn-marker` itself is untagged: it is also the inline separator dot of contact and Languages lines.
 #let bullet-marked(c) = [#context [#metadata((text: "", kind: "bullet",
   page: here().position().page, x: here().position().x.pt(), y: here().position().y.pt())
-  + if page.height == auto { (:) } else {
-    (bottom: (page.height - page-margin("bottom", calc.odd(here().page()))).pt()) }) <vitae-bullet>]#c]
+  + if page.width == auto or page.height == auto { (:) } else {
+    let ph = if page.flipped { page.width } else { page.height }
+    (bottom: (ph - page-margin("bottom", calc.odd(here().page()))).pt()) }) <vitae-bullet>]#c]
 // `summary: true` (a `section` argument, see wd-section) declares the section as the summary / profile: the mark
 // then carries `summary`, and verify.py WARNs a figure of it repeated in a bullet.
 #let sec-mark(t, summary: false) = context [#metadata((
