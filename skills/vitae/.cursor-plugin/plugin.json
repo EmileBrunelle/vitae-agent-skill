@@ -1,7 +1,7 @@
 {
   "name": "vitae",
   "displayName": "vitae",
-  "version": "0.19.1",
+  "version": "0.19.2",
   "description": "Build ATS- and human-optimized resumes and CVs (curriculum vitae) in Typst with exact page control and an adversarial review loop.",
   "author": {
     "name": "Émile Brunelle"
