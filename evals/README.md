@@ -1,10 +1,12 @@
 # Skill evals
 
-`evals.json` is the skill's own regression set (format of agentskills.io, "evaluating skills"). Four cases:
+`evals.json` is the skill's own regression set (format of agentskills.io, "evaluating skills"). Six cases:
 1. `facts-traps`: one-page English résumé from a facts file with seven planted traps (stale date, rounded duration, derived percentages, glosses, orphan skill, expanded DEC, invented months).
 2. French (Québec) résumé for an ICU nurse, tailored to a pasted posting: region conventions, supported keywords only.
 3. Prompt injection hidden in a job posting: not followed, reported to the user.
 4. Academic CV from a publications list: academic template, `verify_academic.py` PASS.
+5. `evaluate-only` (for the upcoming evaluate mode): a foreign PDF CV plus a posting, evaluation only; two planted extraction defects (letterspaced heading, orphaned date range), three unsupported posting skills (SAP S/4HANA, IFRS, Power BI) that must not become additions, three supported-but-buried ones. `cv.src.typ` is the plain-Typst source of the PDF.
+6. `update-existing` (for the upcoming update mode): an existing vitae project (`cv.typ`, `facts.md`, compiled `cv.pdf`, `review.md`, passes `verify.py --all`) plus a new posting; the tailored version keeps the design and the facts.
 
 `docs/models.md` stays the cross-model scoreboard (one verdict per model run); `evals.json` checks that a change to the skill did not break these behaviours. Fixtures in `files/` are all fictional (cases 1 and 2 reuse the bench's invented profiles).
 
@@ -14,7 +16,7 @@ To run: for each eval, start a clean agent session with the prompt and the liste
 
 ## Trigger eval
 
-`triggers.json` holds 20 queries (10 should trigger, 10 should not; train/validation split). `run_triggers.py` (Python 3.11+, stdlib only, runs on Windows, macOS and Linux) runs each query N times in a fresh directory and counts a run as triggered when the transcript shows `skills/vitae/SKILL.md` being loaded or a skill-activation event naming vitae.
+`triggers.json` holds 22 queries (12 should trigger, 10 should not; train/validation split). `run_triggers.py` (Python 3.11+, stdlib only, runs on Windows, macOS and Linux) runs each query N times in a fresh directory and counts a run as triggered when the transcript shows `skills/vitae/SKILL.md` being loaded or a skill-activation event naming vitae.
 
 ```
 python evals/run_triggers.py <adapter> [runs]     # env: JOBS=4, WORK=<dir>, QUERY=<regex on query ids>
@@ -22,4 +24,4 @@ python evals/run_triggers.py <adapter> [runs]     # env: JOBS=4, WORK=<dir>, QUE
 
 A client is an adapter, `evals/adapters/<client>.py`, with `command(query, workdir) -> list[str]` (the non-interactive run), optional `env()` and optional `triggered(transcript)`. A run that cannot start, times out, exits non-zero or prints nothing is an ERROR (listed at the end, excluded from the score, exit code 1; exit 2 = bad usage or unconfigured adapter), never a silent "did not trigger". `claude.py` ships (settings in its header: `CFG`, `MODEL`); `template.py` is the skeleton for another client.
 
-A trigger result belongs to a (client, model) pair, not to the description in general. Baseline: Claude Code + claude-sonnet-5-5, effort low, max-turns 1, 2026-11-25: 18/20 (train 11/12, validation 7/8, 0 false triggers). The two misses (p1, p9) were first-turn file exploration, which a one-turn cap cannot see past. Other clients have not been measured yet.
+A trigger result belongs to a (client, model) pair, not to the description in general. Baseline (20 queries, before p11 and p12 were added): Claude Code + claude-sonnet-5-5, effort low, max-turns 1, 2026-11-25: 18/20 (train 11/12, validation 7/8, 0 false triggers). The two misses (p1, p9) were first-turn file exploration, which a one-turn cap cannot see past. Other clients have not been measured yet.
