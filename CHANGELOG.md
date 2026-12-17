@@ -2,6 +2,18 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## Unreleased
+
+### Changed
+
+- CI toolchain pins bumped: pyyaml 6.0.5, mypy 2.5.0, ruff 0.17.7, pytest-xdist 3.9.0, hypothesis 6.177.1 (`ci` and `test` groups); `requirements-ci.txt` regenerated (pypdf 7.4.0). Runtime floors in the PEP 723 headers are unchanged.
+
+### Added
+
+- `.github/dependabot.yml`: GitHub Actions only, monthly, one grouped pull request at a time (the pinned action SHAs go stale; vitae merges that PR locally).
+- Test guard that the Codex marketplace entry resolves to a plugin whose `skills` path Codex accepts (not `./`) and that contains a `SKILL.md`.
+- CI `hol-scan` job: runs `hashgraph-online/ai-plugin-scanner-action` (SHA-pinned) with `min_score: 70`, a floor under the current HOL score; no SARIF upload, no reporting to HOL, no publish hint, read-only.
+
 ## 0.19.2 - 2026-12-11
 
 ### Changed

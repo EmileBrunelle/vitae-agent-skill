@@ -191,3 +191,21 @@ def test_agent_plugin_skill_is_where_the_spec_looks() -> None:
     name = _agent()["name"]
     assert isinstance(name, str)
     assert SKILL_MD.is_file() and SKILL_MD.parent == REPO_ROOT / "skills" / name
+
+
+def test_codex_marketplace_entry_resolves_to_a_plugin_codex_accepts() -> None:
+    # Mirrors Codex's `resolve_manifest_path` (rejects "./" and ".." components) and its default skill
+    # root discovery in `default_skill_roots` (a plugin with no usable `skills` path gets zero skills).
+    marketplace = json.loads((REPO_ROOT / ".agents" / "plugins" / "marketplace.json").read_text(encoding="utf-8"))
+    entries = [p for p in marketplace["plugins"] if p["name"] == _plugin()["name"]]
+    assert len(entries) == 1
+    source = entries[0]["source"]
+    assert source["source"] == "local"
+    plugin_root = (REPO_ROOT / source["path"]).resolve()
+    manifest = json.loads((plugin_root / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    skills = manifest["skills"]
+    assert isinstance(skills, str)
+    assert skills.startswith("./")
+    assert skills != "./"
+    assert ".." not in Path(skills).parts
+    assert list((plugin_root / skills).glob("*/SKILL.md"))

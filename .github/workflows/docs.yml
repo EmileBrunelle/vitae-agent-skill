@@ -37,7 +37,7 @@ jobs:
         # (typst-py and pypdfium2 are wheels, no CLI); the marked tests themselves need pyyaml + hypothesis.
         # skills-ref (tests/unit/test_skill_spec.py) is deliberately unpinned: the check follows the latest Agent Skills spec.
         run: |
-          pip install Pillow pypdf pyyaml==6.0.4 pytest==9.2.0 pytest-xdist==3.8.0 hypothesis==6.170.34 pypdfium2 "typst==0.15.2"
+          pip install Pillow pypdf pyyaml==6.0.5 pytest==9.2.0 pytest-xdist==3.9.0 hypothesis==6.177.1 pypdfium2 "typst==0.15.2"
           pip install --upgrade skills-ref
 
       - name: Markdown tests
