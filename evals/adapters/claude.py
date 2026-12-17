@@ -3,6 +3,8 @@
 Env: CFG   (required) isolated CLAUDE_CONFIG_DIR containing skills/vitae and credentials
      MODEL (default claude-sonnet-5-5)
 Fixed: --effort low --max-turns 1 (a one-turn cap cannot see past first-turn file exploration).
+With that cap, a first turn that ends on a tool call exits 1 with a result event of subtype
+`error_max_turns`: the run completed, so `completed()` accepts exactly that exit.
 """
 
 import json
@@ -27,6 +29,22 @@ def env() -> dict[str, str | None]:
         "CLAUDE_EFFORT": None,
         "CLAUDE_CODE_EFFORT_LEVEL": None,
     }
+
+
+def completed(returncode: int, transcript: str) -> bool:
+    """Exit 0, or exit 1 whose last result event is `error_max_turns` (the turn cap was reached)."""
+    if returncode == 0:
+        return True
+    if returncode != 1:
+        return False
+    for line in reversed(transcript.splitlines()):
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict) and event.get("type") == "result":
+            return event.get("subtype") == "error_max_turns"
+    return False
 
 
 def triggered(transcript: str) -> bool:

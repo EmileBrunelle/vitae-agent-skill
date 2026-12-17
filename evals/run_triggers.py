@@ -5,6 +5,8 @@ Usage: python evals/run_triggers.py ADAPTER [RUNS=3]
       command(query, workdir) -> list[str]   argv of one non-interactive run (required)
       env() -> dict[str, str | None]         child env overrides, None unsets (optional)
       triggered(transcript) -> bool          custom detection (optional)
+      completed(returncode, transcript) -> bool  True if a non-zero exit still left a usable
+                                             transcript (optional; default: returncode == 0)
   A run that cannot start, times out, exits non-zero or prints nothing is an ERROR: reported
   apart from PASS/FAIL, excluded from the score, listed at the end, exit code 1 (2 = bad usage/config).
   env vars: WORK=scratch dir (finished runs are reused), JOBS=4, QUERY=regex on query ids.
@@ -44,6 +46,14 @@ def _text(data: str | bytes | None) -> str:
     return data or ""
 
 
+def _completed(adapter: ModuleType, returncode: int, transcript: str) -> bool:
+    """The run finished and its transcript is usable (the adapter may accept a known non-zero exit)."""
+    if not transcript.strip():
+        return False
+    hook = getattr(adapter, "completed", None)
+    return returncode == 0 or bool(hook and hook(returncode, transcript))
+
+
 def run_one(adapter: ModuleType, workdir: Path, query: str) -> str | None:
     """Run one query. Returns None on success, else a one-line error (the run is not a result)."""
     out = workdir / "out.txt"
@@ -76,7 +86,7 @@ def run_one(adapter: ModuleType, workdir: Path, query: str) -> str | None:
         (workdir / "err.txt").write_text(str(exc), encoding="utf-8")
         return f"cannot start client: {exc}"
     (workdir / "err.txt").write_text(done.stderr, encoding="utf-8")
-    if done.returncode != 0 or not done.stdout.strip():
+    if not _completed(adapter, done.returncode, done.stdout):
         (workdir / "out.partial.txt").write_text(done.stdout, encoding="utf-8")
         why = f"exit code {done.returncode}" if done.returncode else "empty output"
         return f"{why} (see err.txt)"

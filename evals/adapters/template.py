@@ -27,6 +27,13 @@ def env() -> dict[str, str | None]:
     return {}
 
 
+def completed(returncode: int, transcript: str) -> bool:
+    """Optional: True if a non-zero exit still left a usable transcript (for example a client
+    that exits 1 when it reaches its turn cap). Default without it: returncode == 0. Accept only
+    that exact, documented case: any other non-zero exit must stay an ERROR."""
+    return returncode == 0
+
+
 def triggered(transcript: str) -> bool:
     """Optional: custom detection. Without it the core looks for skills/vitae/SKILL.md
     (either path separator) or a skill-activation event naming vitae."""

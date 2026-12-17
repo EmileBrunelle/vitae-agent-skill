@@ -78,7 +78,7 @@ max-statements = 50     # ruff default
 python-version = "3.11"
 project-includes = ["skills/vitae/scripts", "tests"]
 # skills/vitae/scripts/ on the import path the way tests/conftest.py puts it there (`vitae` and the façades); the unit and integration tests import their helpers (`_paths`, `harness`) by bare name.
-search-path = ["skills/vitae/scripts", "tests/unit", "tests/integration"]
+search-path = ["skills/vitae/scripts", "tests/unit", "tests/integration", "evals"]
 # Containers keep the type of their annotation or first literal (no inference from later uses): 9 false positives otherwise, none fixed.
 infer-with-first-use = false
 
