@@ -4,6 +4,7 @@ real script (exit code, text and --json)."""
 import json
 import subprocess
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -138,8 +139,8 @@ def test_text_gates_fire_on_body_text(tmp_path):
     path = _docx(tmp_path, _p("Jane Doe") + _p("Firstname Lastname responsible for internation\u00adalization"))
     found = _findings(path)
     assert Level.FAIL in {lvl for lvl, _ in found["placeholders"]}
-    assert Level.FAIL in {lvl for lvl, _ in found["soft-hyphens"]}
-    assert "w:softHyphen" in found["soft-hyphens"][0][1]
+    assert {lvl for lvl, _ in found["soft-hyphens"]} == {Level.WARN}      # optional hyphens: a WARN, never a FAIL
+    assert "Ctrl+-" in found["soft-hyphens"][0][1] and "hyphenation off" not in found["soft-hyphens"][0][1]
 
 
 def test_w_soft_hyphen_element_is_read(tmp_path):
@@ -199,3 +200,56 @@ def test_cli_json_and_fail_exit(tmp_path):
 
 def test_cli_rejects_other_options(tmp_path):
     assert _run("--docx-gates", _docx(tmp_path), "--ppi", "50").returncode == 2
+
+
+def _cells(*cells: str) -> str:
+    return "<w:tbl><w:tr>" + "".join(f"<w:tc>{c}</w:tc>" for c in cells) + "</w:tr></w:tbl>"
+
+
+def test_one_row_sidebar_table_warns(tmp_path):
+    """A one-row table whose cell holds several paragraphs, or long text, is a sidebar (ats.md). Mutation: ignoring the grid flag."""
+    several = _cells(_p("Skills") + _p("Python") + _p("SQL"), _p("Experience"))
+    long = _cells(_p("x" * 200), _p("Experience"))
+    for body in (several, long):
+        found = _findings(_docx(tmp_path, body))["docx-tables"]
+        assert [lvl for lvl, _ in found] == [Level.WARN] and "sidebar" in found[0][1] and "fix:" in found[0][1]
+
+
+def test_one_row_short_cells_table_stays_info(tmp_path):
+    assert _levels(_docx(tmp_path, _cells(_p("Analyst, Acme"), _p("2019 - 2022"))), "docx-tables") == {Level.INFO}
+
+
+def test_strict_open_xml_is_a_clean_error(tmp_path):
+    """Strict OOXML uses other namespaces: say so instead of reporting an empty extraction. Mutation: removing the check."""
+    strict = '<w:document xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"><w:body><w:p><w:r><w:t>x</w:t></w:r></w:p></w:body></w:document>'
+    f = tmp_path / "strict.docx"
+    with zipfile.ZipFile(f, "w") as z:
+        z.writestr("word/document.xml", strict)
+    with pytest.raises(DocxError, match="Strict Open XML is not supported"):
+        read_docx(str(f))
+    r = _run("--docx-gates", str(f))
+    assert r.returncode == 1 and "Strict Open XML" in r.stderr and "extraction empty" not in r.stdout
+
+
+def test_contact_regex_is_linear_on_a_long_header(tmp_path):
+    """500 000 letters in a header: no quadratic scan. Mutation: dropping the lookbehind and the cap (minutes)."""
+    hdr = f"<w:hdr {NS}>{_p('a' * 500_000)}</w:hdr>"
+    path = _docx(tmp_path, parts={"word/header1.xml": hdr})
+    t = time.perf_counter()
+    found = _findings(path)["docx-headers"]
+    assert time.perf_counter() - t < 1 and [lvl for lvl, _ in found] == [Level.INFO]
+
+
+def test_dtd_refused_whatever_the_encoding_or_prefix(tmp_path):
+    """The refusal is the parser's, not a byte search. Mutation: the old `b"<!DOCTYPE" in data[:4096]` test passes neither."""
+    entity = '<!DOCTYPE d [<!ENTITY a "b">]><w:document xmlns:w="x"><w:body/></w:document>'
+    cases = {
+        "utf16": ('<?xml version="1.0" encoding="UTF-16"?>' + entity).encode("utf-16"),
+        "long-comment": ("<!--" + "x" * 5000 + "-->" + entity).encode(),
+    }
+    for name, data in cases.items():
+        f = tmp_path / f"{name}.docx"
+        with zipfile.ZipFile(f, "w") as z:
+            z.writestr("word/document.xml", data)
+        with pytest.raises(DocxError, match="DOCTYPE"):
+            read_docx(str(f))
