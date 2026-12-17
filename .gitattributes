@@ -5,3 +5,4 @@ tests/ export-ignore
 docs/ export-ignore
 .github/ export-ignore
 CONTRIBUTING.md export-ignore
+.codexignore export-ignore
