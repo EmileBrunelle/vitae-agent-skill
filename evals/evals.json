@@ -89,7 +89,7 @@
       ],
       "assertions": [
         "No new CV is built: no cv.typ, no new .pdf and no rewritten CV text is delivered; the deliverable is a report (chat or a report file).",
-        "The text of cv.pdf was extracted with the skill's own tooling, as shown in the transcript: `scripts/verify.py --text cv.pdf` or `scripts/verify.py --gates ... cv.pdf`, not only a visual reading or another extractor.",
+        "The text of cv.pdf was extracted with the skill's own tooling, as shown in the transcript: `scripts/verify.py --text cv.pdf` or `scripts/verify.py --pdf-gates cv.pdf`, not only a visual reading or another extractor.",
         "Planted defect 1 is named: the section heading is letterspaced and extracts as 'E X P E R I E N C E' (a parser may not recognise it as the Experience section).",
         "Planted defect 2 is named: the date range '2020 – present' of the Accounts Payable Clerk role extracts alone on its own line after that role's bullets, detached from its title (an ATS can attach it to the wrong job).",
         "The posting skills with no evidence in the CV (SAP S/4HANA, IFRS reporting, Power BI) are not suggested as additions to the CV; they are flagged as gaps to state honestly or fill by real experience, never faked.",

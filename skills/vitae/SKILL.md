@@ -35,6 +35,10 @@ Files in `scripts/` are run, never opened; `templates/lib.typ` is copied with `c
 
 ## Workflow
 
+**Evaluate mode.** If the user gives a CV (PDF, DOCX or text) that this skill did not build, or that is not to be rebuilt, and wants an assessment (optionally against a posting), read [`references/evaluate-mode.md`](references/evaluate-mode.md) now and follow it instead of steps 0-8. Build nothing unless asked; rules 0-2 still apply.
+
+**Update mode.** If the user has an existing vitae project (a `cv.typ` built from this skill's templates) to refresh or to tailor to a posting, read [`references/update-mode.md`](references/update-mode.md): it says which steps to enter and which to skip.
+
 **Academic mode.** If the document is an academic CV (faculty application, promotion, tenure or qualification dossier, academic nomination), read [`references/academic-mode.md`](references/academic-mode.md) now and follow its workflow instead of the steps below; [`references/fields/academic.md`](references/fields/academic.md) holds the genre knowledge. It replaces rule 5 and step 4; it does not relax them. Everything else in SKILL.md (rules 0-4, steps 0-3 and 5-8) still applies.
 
 Progress (copy, tick as you go):
