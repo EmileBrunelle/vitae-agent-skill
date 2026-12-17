@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 from collections.abc import Iterator
+from urllib.parse import unquote
 from xml.parsers import expat
 
 MAX_UNCOMPRESSED = 50 * 1024 * 1024     # sum of ZipInfo.file_size over the archive
@@ -132,7 +133,8 @@ def read_part(zf: zipfile.ZipFile, name: str) -> ET.Element:
 
 def resolve(base: str, target: str) -> str:
     """A relationship target as a zip member name: relative to `base` (the part's folder), or from the root when it starts
-    with "/"; a target climbing out of the zip root is refused."""
+    with "/"; a target climbing out of the zip root is refused. A Target is a URI: percent-decoded first."""
+    target = unquote(target)
     path = posixpath.normpath(target[1:] if target.startswith("/") else posixpath.join(base, target))
     if path == ".." or path.startswith(("../", "/")):
         raise DocxError(f"relationship target {target!r} leaves the package: refused")

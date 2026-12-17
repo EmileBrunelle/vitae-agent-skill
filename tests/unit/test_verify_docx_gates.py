@@ -362,3 +362,66 @@ def test_style_letter_spacing_is_followed(tmp_path):
 def test_negative_spacing_is_not_letter_tracking(tmp_path):
     run = '<w:p><w:r><w:rPr><w:spacing w:val="-10"/></w:rPr><w:t>CONDENSED</w:t></w:r></w:p>'
     assert read_docx(_docx(tmp_path, run)).tracked == ()
+
+
+def test_percent_encoded_rels_target_is_decoded(tmp_path):
+    """Relationship Targets are URIs: "header%201.xml" is the member "word/header 1.xml". Mutation: no unquote (header lost)."""
+    pkg = "http://schemas.openxmlformats.org/package/2006/relationships"
+    ot = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    root = f'<Relationships xmlns="{pkg}"><Relationship Id="r" Type="{ot}/officeDocument" Target="word/document.xml"/></Relationships>'
+    rels = (f'<Relationships xmlns="{pkg}"><Relationship Id="h" Type="{ot}/header" Target="header%201.xml"/>'
+            f'<Relationship Id="x" Type="{ot}/header" Target="http://x.test/h.xml" TargetMode="External"/></Relationships>')
+    f = _zip_with(tmp_path / "u.docx", {"_rels/.rels": root, "word/document.xml": _doc(CLEAN), "word/_rels/document.xml.rels": rels,
+                                        "word/header 1.xml": f"<w:hdr {NS}>{_p('jane@mail.test')}</w:hdr>"})
+    found = _findings(f)["docx-headers"]
+    assert [(lvl, m.split(":")[0]) for lvl, m in found] == [(Level.WARN, "word/header 1.xml")]
+
+
+def _styled(tmp_path, styles: str, body: str, default: str = "") -> str:
+    xml = f'<w:styles {NS}>{default}{styles}</w:styles>'
+    return _docx(tmp_path, body, parts={"word/styles.xml": xml})
+
+
+def _sty(sid: str, spacing: int | None = None, based: str | None = None, kind: str = "paragraph") -> str:
+    rpr = "" if spacing is None else f'<w:rPr><w:spacing w:val="{spacing}"/></w:rPr>'
+    b = "" if based is None else f'<w:basedOn w:val="{based}"/>'
+    return f'<w:style w:type="{kind}" w:styleId="{sid}">{b}{rpr}</w:style>'
+
+
+def _pst(sid: str, run_rpr: str = "", text: str = "HEADING") -> str:
+    return f'<w:p><w:pPr><w:pStyle w:val="{sid}"/></w:pPr><w:r>{run_rpr}<w:t>{text}</w:t></w:r></w:p>'
+
+
+def test_based_on_chain_is_followed_and_cycles_terminate(tmp_path):
+    """C basedOn B (spacing 40): WARN. A <-> B cycle with no spacing: terminates, OK. Mutation: no basedOn walk, or no visited set (hang)."""
+    chain = _sty("B", 40) + _sty("C", None, "B")
+    assert read_docx(_styled(tmp_path, chain, _pst("C"))).tracked == (("HEADING", 40),)
+    cycle = _sty("A", None, "B") + _sty("B", None, "A")
+    assert read_docx(_styled(tmp_path, cycle, _pst("A"))).tracked == ()
+    char = _sty("W1", 20, None, "character") + _sty("W2", None, "W1", "character")
+    assert read_docx(_styled(tmp_path, char, _pst("Normal", '<w:rPr><w:rStyle w:val="W2"/></w:rPr>'))).tracked == (("HEADING", 20),)
+
+
+def test_run_override_beats_paragraph_style(tmp_path):
+    """pStyle B (40) with run spacing 0: Normal. Without the override: WARN. Mutation: skipping the run loop / truthy test."""
+    styles = _sty("B", 40)
+    off = _pst("B", '<w:rPr><w:spacing w:val="0"/></w:rPr>')
+    neg = _pst("B", '<w:rPr><w:spacing w:val="-5"/></w:rPr>')
+    assert read_docx(_styled(tmp_path, styles, off + neg)).tracked == ()
+    assert read_docx(_styled(tmp_path, styles, _pst("B"))).tracked == (("HEADING", 40),)
+
+
+def test_character_style_beats_paragraph_style(tmp_path):
+    styles = _sty("B", 40) + _sty("Zero", 0, None, "character")
+    body = _pst("B", '<w:rPr><w:rStyle w:val="Zero"/></w:rPr>')
+    assert read_docx(_styled(tmp_path, styles, body)).tracked == ()
+
+
+def test_doc_defaults_and_default_paragraph_style_apply(tmp_path):
+    """docDefaults spacing 20 with no override: WARN; the default paragraph style (w:default) is used when no pStyle.
+    Mutation: ignoring rPrDefault."""
+    dd = '<w:docDefaults><w:rPrDefault><w:rPr><w:spacing w:val="20"/></w:rPr></w:rPrDefault></w:docDefaults>'
+    assert read_docx(_styled(tmp_path, "", _p("plain"), dd)).tracked == (("plain", 20),)
+    assert read_docx(_styled(tmp_path, "", _p("plain") + _pst("Z", '<w:rPr><w:spacing w:val="0"/></w:rPr>'), dd)).tracked == (("plain", 20),)
+    normal = '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:rPr><w:spacing w:val="30"/></w:rPr></w:style>'
+    assert read_docx(_styled(tmp_path, normal, _p("plain"), dd)).tracked == (("plain", 30),)

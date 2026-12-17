@@ -80,35 +80,86 @@ def _tables(root: ET.Element) -> Iterator[tuple[str, int, int, int, bool]]:
         stack.extend((t, depth + 1) for t in reversed(list(outer(tbl, W + "tbl", fallback))))
 
 
-def _spacing(rpr: ET.Element | None) -> int:
-    """The character spacing of a w:rPr in twentieths of a point (0: Normal, absent, condensed or not a number)."""
+def _spacing(rpr: ET.Element | None) -> int | None:
+    """The character spacing a w:rPr sets, in twentieths of a point: None when it sets none; 0 or negative IS a setting."""
     sp = None if rpr is None else rpr.find(W + "spacing")
     v = "" if sp is None else (sp.get(W + "val") or "")
-    return int(v) if v.isdigit() else 0
+    try:
+        return int(v)
+    except ValueError:
+        return None
 
 
-def _tracked(doc: ET.Element, styles: list[ET.Element]) -> tuple[tuple[str, int], ...]:
-    """Runs and paragraphs with positive character spacing, directly (w:r/w:rPr/w:spacing) or through a style in styles.xml
-    (w:style/w:rPr/w:spacing, used by w:rStyle or w:pStyle). w:pPr/w:spacing (space before/after) is another thing."""
-    by_style = {sid: v for st in styles for e in st.iter(W + "style") if (sid := e.get(W + "styleId")) and (v := _spacing(e.find(W + "rPr")))}
+_CHAIN_MAX = 50     # w:basedOn hops followed before giving up (a cycle is caught earlier, by the visited set)
+
+
+@dataclass(frozen=True)
+class _Styles:
+    own: dict[str, int | None]        # styleId -> spacing set by the style itself
+    parent: dict[str, str]            # styleId -> basedOn
+    default_para: str                 # the default paragraph style ("" when none)
+    defaults: int | None              # w:docDefaults/w:rPrDefault
+
+    def chain(self, sid: str | None) -> int | None:
+        """The spacing `sid` sets or inherits through w:basedOn (nearest wins); None when none does."""
+        seen: set[str] = set()
+        while sid and sid not in seen and len(seen) < _CHAIN_MAX:
+            seen.add(sid)
+            if (v := self.own.get(sid)) is not None:
+                return v
+            sid = self.parent.get(sid)
+        return None
+
+
+def _styles(roots: list[ET.Element]) -> _Styles:
+    own: dict[str, int | None] = {}
+    parent: dict[str, str] = {}
+    default_para, defaults = "", None
+    for root in roots:
+        for st in root.iter(W + "style"):
+            if not (sid := st.get(W + "styleId")):
+                continue
+            own[sid] = _spacing(st.find(W + "rPr"))
+            if (b := st.find(W + "basedOn")) is not None and (bv := b.get(W + "val")):
+                parent[sid] = bv
+            if st.get(W + "type") == "paragraph" and st.get(W + "default") in ("1", "true"):
+                default_para = sid
+        for rd in root.iter(W + "rPrDefault"):
+            defaults = _spacing(rd.find(W + "rPr"))
+    return _Styles(own, parent, default_para, defaults)
+
+
+def _val(parent: ET.Element | None, tag: str) -> str | None:
+    e = None if parent is None else parent.find(W + tag)
+    return None if e is None else e.get(W + "val")
+
+
+def _tracked(doc: ET.Element, roots: list[ET.Element]) -> tuple[tuple[str, int], ...]:
+    """Text whose effective character spacing is above Normal, per paragraph. Per run, the first setting wins: the run's own
+    w:rPr/w:spacing (an explicit 0 or negative value is Normal), its character style, the paragraph style (each followed
+    through w:basedOn), then w:docDefaults. w:pPr/w:spacing (space before/after) is another thing."""
+    st = _styles(roots)
     out: list[tuple[str, int]] = []
     for p in walk(doc, {MC + "Fallback"}):
         if p.tag != W + "p":
             continue
-        ppr = p.find(W + "pPr")
-        ps = None if ppr is None else ppr.find(W + "pStyle")
-        if ps is not None and (v := by_style.get(ps.get(W + "val") or "", 0)):
-            if t := para(p, SKIP_BODY).strip():
-                out.append((t, v))
-            continue
+        pv = st.chain(_val(p.find(W + "pPr"), "pStyle") or st.default_para)
+        texts: list[str] = []
+        first = 0
         for r in walk(p, SKIP_BODY):
             if r.tag != W + "r":
                 continue
             rpr = r.find(W + "rPr")
-            rs = None if rpr is None else rpr.find(W + "rStyle")
-            v = _spacing(rpr) or by_style.get((None if rs is None else rs.get(W + "val")) or "", 0)
-            if v and (t := para(r, SKIP_BODY).strip()):
-                out.append((t, v))
+            v = _spacing(rpr)
+            for cand in (() if v is not None else (st.chain(_val(rpr, "rStyle")), pv, st.defaults)):
+                if cand is not None:
+                    v = cand
+                    break
+            if v and v > 0 and (t := para(r, SKIP_BODY)).strip():
+                texts.append(t)
+                first = first or v
+        if texts:
+            out.append(("".join(texts).strip(), first))
     return tuple(out)
 
 
@@ -224,7 +275,7 @@ def _spacing_gate(d: Docx) -> list[Finding]:
     if not d.tracked:
         return [(Level.OK, "letter spacing: Normal everywhere")]
     where = "; ".join(f'"{t[:40]}" (+{v / 20:g} pt)' for t, v in d.tracked[:6]) + (f" (+{len(d.tracked) - 6} more)" if len(d.tracked) > 6 else "")
-    return [(Level.WARN, f"letter spacing: {_plural(len(d.tracked), 'run')} with character spacing above Normal — {where}. cause: the text stays "
+    return [(Level.WARN, f"letter spacing: {_plural(len(d.tracked), 'passage')} with character spacing above Normal — {where}. cause: the text stays "
                          f"unspaced in the file, but a PDF exported from it extracts as spaced letters (see --pdf-gates letterspacing); "
                          f"fix: set character spacing to Normal (Font > Advanced)")]
 
