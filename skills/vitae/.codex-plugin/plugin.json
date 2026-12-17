@@ -1,6 +1,6 @@
 {
   "name": "vitae",
-  "version": "0.20.0",
+  "version": "0.20.1",
   "description": "Build ATS- and human-optimized resumes and CVs (curriculum vitae) in Typst with exact page control and an adversarial review loop.",
   "author": {
     "name": "Émile Brunelle"
@@ -32,6 +32,11 @@
     "termsOfServiceURL": "https://github.com/EmileBrunelle/vitae-agent-skill/blob/main/LICENSE",
     "composerIcon": "./assets/icon.png",
     "logo": "./assets/icon.png",
+    "screenshots": [
+      "./assets/families/editorial-serif.webp",
+      "./assets/families/color-band.webp",
+      "./assets/families/gutter-rail.webp"
+    ],
     "defaultPrompt": [
       "Build a one-page resume from my notes",
       "Tailor my CV to this job posting"

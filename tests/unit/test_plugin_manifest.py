@@ -117,6 +117,12 @@ def test_skill_folder_codex_manifest_matches_the_root_one() -> None:
     assert {k: v for k, v in skill.items() if k not in ("skills", "interface")} == {
         k: v for k, v in root.items() if k not in ("skills", "interface")}
     skill_interface = dict(skill["interface"])
+    # Codex validators require screenshots; the skill's own family renders ship anyway (no added bytes).
+    shots = skill_interface.pop("screenshots")
+    assert isinstance(shots, list) and shots
+    for shot in shots:
+        assert isinstance(shot, str) and shot.startswith("./assets/"), shot
+        assert (ROOT / shot).is_file(), shot
     for key in ("composerIcon", "logo"):
         assert (ROOT / skill_interface.pop(key)).is_file(), key
         interface.pop(key)

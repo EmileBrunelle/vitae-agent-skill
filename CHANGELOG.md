@@ -2,6 +2,17 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## 0.20.1 - 2026-12-17
+
+### Changed
+
+- The skill folder's Codex manifest (`skills/vitae/.codex-plugin/plugin.json`) now declares `interface.screenshots`, pointing at three family renders already shipped in `assets/families` (no added bytes); Codex and HOL manifest validation requires screenshots. A test checks they exist.
+
+### Fixed
+
+- Empty `.codexignore` in the skill folder (the HOL scanner also checks it there).
+- HOL scan nit: a comment in `test_spawn_and_memory.py` no longer reads as a direct `eval (` call to the scanner's pattern.
+
 ## 0.20.0 - 2026-12-17
 
 ### Changed
