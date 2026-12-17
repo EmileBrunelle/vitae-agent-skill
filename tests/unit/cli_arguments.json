@@ -682,6 +682,21 @@
    "group": 0
   },
   {
+   "dest": "pdf_gates",
+   "flags": [
+    "--pdf-gates"
+   ],
+   "metavar": "cv.pdf",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": 0
+  },
+  {
    "dest": "render",
    "flags": [
     "--render"

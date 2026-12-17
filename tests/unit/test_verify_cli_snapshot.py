@@ -39,6 +39,8 @@ CASES: list[tuple[str, list[str], bool]] = [
     ("gate-dashdash", ["--allow-placeholders", "--", CVR, "1"], True),
     # other modes
     ("text", ["--text", PDF], False),
+    ("pdf-gates", ["--pdf-gates", PDF], False),
+    ("pdf-gates-json", ["--pdf-gates", PDF, "--json"], False),
     ("render", ["--render", PDF, "--out", f"{T}/png", "--ppi", "40"], False),
     ("render-crops", ["--render", PDF, "--out", f"{T}/png2", "--ppi", "40", "--crops"], False),
     ("render-tmp", ["--render", PDF, "--ppi", "40"], False),
@@ -69,6 +71,8 @@ CASES: list[tuple[str, list[str], bool]] = [
     ("err-render-ppi", ["--render", PDF, "--ppi", "1"], False),
     ("err-render-ppi-word", ["--render", PDF, "--ppi", "x"], False),
     ("err-render-missing", ["--render", f"{T}/nope.pdf"], False),
+    ("err-pdf-gates-none", ["--pdf-gates"], False),
+    ("err-pdf-gates-missing", ["--pdf-gates", f"{T}/nope.pdf"], False),
     ("err-text-none", ["--text"], False),
     ("err-text-missing", ["--text", f"{T}/nope.pdf"], False),
     ("err-tune-few", ["--tune", CV, "1"], False),
@@ -87,6 +91,7 @@ CASES: list[tuple[str, list[str], bool]] = [
     ("unk-doctor", ["--doctor", "extra"], False),
     ("unk-render", ["--render", PDF, "--bogus"], False),
     ("unk-render-extra", ["--render", PDF, "extra"], False),
+    ("unk-pdf-gates-extra", ["--pdf-gates", PDF, "extra"], False),
     ("unk-text-extra", ["--text", PDF, "extra"], False),
     ("unk-gates-extra", ["--gates", CV, PDF, "extra"], False),
     ("unk-tune-extra", ["--tune", CV, "1", "94", "96", "1", "2", "3"], False),
@@ -164,7 +169,7 @@ def _deps(out: dict[str, object]) -> dict[str, object]:
 # text and its order) that pdftotext and pypdfium2 report differently, so without poppler (the pure-python CI job) only their
 # exit code is compared. The other cases (usage errors, --help, --doctor) are compared whole, the doctor's tool lines masked.
 PDF_READING = frozenset(
-    "all all-flags err-fill-one err-missing-typ err-pages-word err-tune-fill gate-1p gate-dashdash gate-facts gate-fill gate-flag-first gate-json gate-json-first gate-rebuild gate-wrong-pages gates gates-noroot text tune tune-bounds".split())
+    "all all-flags err-fill-one err-missing-typ err-pages-word err-tune-fill gate-1p gate-dashdash gate-facts gate-fill gate-flag-first gate-json gate-json-first gate-rebuild gate-wrong-pages gates gates-noroot pdf-gates pdf-gates-json text tune tune-bounds".split())
 
 
 def _run(args: list[str], work: Path, skill: Path) -> dict[str, object]:

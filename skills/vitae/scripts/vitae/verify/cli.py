@@ -89,6 +89,7 @@ from vitae.core.base import FOOTER_GATE, HIDDEN_PPI, DetailRow
 from vitae.core.cliargs import Parser
 from vitae.core.env import pdf_backend, preflight
 from vitae.verify.cv import ALLOW_REFUSED, PageTarget, check_all, check_cv, placeholders_allowed, refuse_academic
+from vitae.verify.foreign import PDF_GATES, PDF_GATES_NOTE
 from vitae.verify.gates import LAYOUT_GATES, make_context
 from vitae.verify.pdf import extract_text, pdf_unreadable, render_crops, render_pages
 from vitae.verify.registry import run_gates
@@ -107,11 +108,12 @@ class _Parser(Parser):
 
 
 # the mode flags, and per mode the other options it accepts: anything else given is a usage error, not ignored
-_MODES = ("all", "gates", "render", "text", "doctor", "tune")
+_MODES = ("all", "gates", "pdf_gates", "render", "text", "doctor", "tune")
 _ACCEPTS: dict[str, frozenset[str]] = {
     "gate": frozenset({"typ", "pages", "fill_min", "fill_max", "facts", "allow_placeholders", "rebuild", "json"}),
     "all": frozenset({"allow_placeholders", "rebuild", "json"}),
     "gates": frozenset({"root", "json"}),
+    "pdf_gates": frozenset({"json"}),
     "render": frozenset({"out", "ppi", "crops", "json"}),
     "text": frozenset({"json"}),
     "doctor": frozenset({"json"}),
@@ -146,6 +148,8 @@ def build_parser() -> Parser:
     modes.add_argument("--all", metavar="DIR", help="check every deliverable .typ in DIR")
     modes.add_argument("--gates", nargs=2, metavar=("cv.typ", "cv.pdf"),
                        help="the typst-query layout gates only, on a compiled PDF")
+    modes.add_argument("--pdf-gates", metavar="cv.pdf",
+                       help="the extraction gates that need no source, on a PDF vitae did not build (an existing CV to evaluate)")
     modes.add_argument("--render", metavar="cv.pdf", help="one PNG per page, <stem>-p<N>.png")
     modes.add_argument("--text", metavar="cv.pdf", help="print the text the gates read")
     modes.add_argument("--doctor", action="store_true", help="diagnose the dependencies, read-only")
@@ -222,14 +226,24 @@ def _run(ns: argparse.Namespace, mode: str) -> tuple[int, str | None]:
                                                   root=ns.root, detail=rows))
         print("DETAIL " + json.dumps(rows))
         return rc, FOOTER_GATE
-    if mode in ("render", "text"):
+    if mode in ("render", "text", "pdf_gates"):
         # agent-facing look/read helpers, so no instruction has to name pdftoppm or pdftotext
-        pdf = ns.render if mode == "render" else ns.text
+        pdf = {"render": ns.render, "text": ns.text, "pdf_gates": ns.pdf_gates}[mode]
+        flag = "--" + mode.replace("_", "-")
         limits.check_size(pdf, limits.MAX_PDF_BYTES)
         if not os.path.isfile(pdf):
-            sys.exit(f"FAIL  --{mode}: cannot read {pdf}")
+            sys.exit(f"FAIL  {flag}: cannot read {pdf}")
         if pdf_unreadable(pdf):
-            sys.exit(f"FAIL  --{mode}: {pdf} is not a readable PDF (corrupt or not a PDF)")
+            sys.exit(f"FAIL  {flag}: {pdf} is not a readable PDF (corrupt or not a PDF)")
+        if mode == "pdf_gates":
+            backend = pdf_backend()
+            if backend is None:
+                sys.exit("FAIL  --pdf-gates: no PDF reader (install poppler-utils, or `pip install pypdfium2`)")
+            print(PDF_GATES_NOTE)
+            rc = run_gates(PDF_GATES, make_context("", pdf, extract_text(pdf, backend), "", backend, can_query=False))
+            if not rc:
+                print("PASS  the extraction checks found no defect (mechanical checks only)")
+            return rc, None
         if mode == "text":
             backend = pdf_backend()
             if backend is None:

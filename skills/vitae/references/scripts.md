@@ -15,6 +15,7 @@ The options `SKILL.md` and the step files do not already show, one line each (`<
 - `verify.py cv.typ PAGES --rebuild`: skip only the review-record check, for a candidate's own `rebuild.py`; never the agent's final run.
 - Environment `VITAE_TYPST=cli|api`: force the typst route (default: the Python package first, the CLI on PATH as fallback); a route that is not available is ignored and `--doctor` says so.
 - `verify.py --gates cv.typ cv.pdf --root <repo folder>`: the typst-query layout gates alone, on an already compiled PDF; `--root` is the Typst root when the CV imports the repo's templates.
+- `verify.py --pdf-gates cv.pdf`: the objective extraction checks alone, on a PDF vitae did not build (no `.typ`; an existing CV to evaluate): empty or scanned text, letterspacing, soft hyphens, template placeholders, a date alone at a page foot (WARN), text a reader cannot see. The gates that read a source (sections, reading order, facts, layout marks) are not run, so a PASS is not a verdict on the whole CV. `--json` is honoured; exit 0 PASS, 1 FAIL, 2 usage error.
 - `verify.py --render cv.pdf --out <dir> --ppi 90 --crops`: one PNG per page at 90 ppi (10 to 600); `--crops` adds 300 ppi crops of the fills and icons.
 - `verify_academic.py --doctor`: check the dependencies only, no files needed.
 - `verify_academic.py cv.typ data.toml --rebuild`: skip the review-record check, for the candidate's own `rebuild.py`.
