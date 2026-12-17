@@ -14,6 +14,9 @@ from xml.parsers import expat
 MAX_UNCOMPRESSED = 50 * 1024 * 1024     # sum of ZipInfo.file_size over the archive
 MAX_PART = 16 * 1024 * 1024             # one XML part, measured on the bytes actually read
 MAX_PARTS = 5000                        # archive members
+# Element nesting refused above this. Measured on 18 real Word files (every word/*.xml): deepest 17 (tables, sdt, drawings).
+# Nested tables add 3 levels each, a text box ~12: 256 leaves a wide margin and bounds the walks (which re-read subtrees).
+MAX_XML_DEPTH = 256
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
@@ -104,15 +107,37 @@ def first_text(elem: ET.Element) -> str:
     return ""
 
 
+def int_attr(value: str | None) -> int | None:
+    """An attribute as an int, None when it is absent or not a number (a superscript digit, an overlong run of digits)."""
+    try:
+        return int(value) if value is not None else None
+    except ValueError:
+        return None
+
+
 def refuse_dtd(name: str, data: bytes) -> None:
     """Expat itself reports a DOCTYPE or an entity declaration (whatever the encoding or what precedes it): refused before any
     entity can be expanded. A real .docx has neither."""
     def bad(*_args: object) -> None:
         raise DocxError(f"{name} declares a DOCTYPE or an entity (never in a real .docx): refused")
 
+    depth = 0
+
+    def start(*_args: object) -> None:
+        nonlocal depth
+        depth += 1
+        if depth > MAX_XML_DEPTH:
+            raise DocxError(f"{name}: element nesting deeper than {MAX_XML_DEPTH} (a real Word file stays under 40): refused")
+
+    def end(_tag: str) -> None:
+        nonlocal depth
+        depth -= 1
+
     parser = expat.ParserCreate()
     parser.StartDoctypeDeclHandler = bad
     parser.EntityDeclHandler = bad
+    parser.StartElementHandler = start
+    parser.EndElementHandler = end
     try:
         parser.Parse(data, True)
     except expat.ExpatError as e:

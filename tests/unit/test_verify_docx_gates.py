@@ -288,17 +288,23 @@ def test_unsupported_compression_is_a_clean_error(tmp_path):
         read_docx(str(f))
 
 
-def test_deep_nesting_has_no_recursion_error(tmp_path):
-    """5000 nested runs and 3000 nested tables: a result or a DocxError, never RecursionError.
-    Mutation: a recursive walk."""
-    n = 5000
-    body = "<w:p>" + "<w:r>" * n + "<w:t>deep</w:t>" + "</w:r>" * n + "</w:p>"
-    tbl = "<w:tbl><w:tr><w:tc>" * 3000 + _p("x") + "</w:tc></w:tr></w:tbl>" * 3000
-    try:
-        d = read_docx(_docx(tmp_path, body + tbl))
-    except DocxError:
-        return
-    assert "deep" in d.text and len(d.tables) == 3000
+def test_nesting_under_the_cap_completes_quickly(tmp_path):
+    """Runs 200 deep and tables 60 deep (3 levels each), both under MAX_XML_DEPTH: a result in under a second.
+    Mutation: raising the cap (or removing it) lets the 4000-deep test below run the quadratic walks."""
+    body = "<w:p>" + "<w:r>" * 200 + "<w:t>deep</w:t>" + "</w:r>" * 200 + "</w:p>"
+    tbl = "<w:tbl><w:tr><w:tc>" * 60 + _p("x") + "</w:tc></w:tr></w:tbl>" * 60
+    path = _docx(tmp_path, body + tbl)
+    t = time.perf_counter()
+    d = read_docx(path)
+    assert time.perf_counter() - t < 1 and "deep" in d.text and len(d.tables) == 60
+
+
+@pytest.mark.parametrize("inner, outer", [("<w:p>" * 4000, "</w:p>" * 4000), ("<w:r>" * 300, "</w:r>" * 300)], ids=["p-4000", "run-300"])
+def test_nesting_over_the_cap_is_a_clean_error(tmp_path, inner, outer):
+    t = time.perf_counter()
+    with pytest.raises(DocxError, match="nesting deeper than 256"):
+        read_docx(_docx(tmp_path, inner + "<w:t>x</w:t>" + outer))
+    assert time.perf_counter() - t < 1
 
 
 def test_rows_inside_sdt_are_counted(tmp_path):
@@ -425,3 +431,27 @@ def test_doc_defaults_and_default_paragraph_style_apply(tmp_path):
     assert read_docx(_styled(tmp_path, "", _p("plain") + _pst("Z", '<w:rPr><w:spacing w:val="0"/></w:rPr>'), dd)).tracked == (("plain", 20),)
     normal = '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:rPr><w:spacing w:val="30"/></w:rPr></w:style>'
     assert read_docx(_styled(tmp_path, normal, _p("plain"), dd)).tracked == (("plain", 30),)
+
+
+def test_superscript_digit_columns_value_is_skipped(tmp_path):
+    """w:num="\u00b2" passes str.isdigit() but not int(): no traceback. Mutation: back to isdigit()+int()."""
+    assert read_docx(_docx(tmp_path, sect='<w:cols w:num="\u00b2"/>')).columns == ()
+    run = '<w:p><w:r><w:rPr><w:spacing w:val="\u00b2"/></w:rPr><w:t>X</w:t></w:r></w:p>'
+    assert read_docx(_docx(tmp_path, run)).tracked == ()
+
+
+@pytest.mark.parametrize("text, warns", [("2019-2023", False), ("12.03.2024", False), ("2024-12-17", False),
+                                         ("01.02.2020 - 03.04.2021", False), ("514-555-0199", True), ("+33 6 12 34 56 78", True),
+                                         ("(514) 555-2019", True), ("12 34 56 78", False), ("Ref 123-456-78", False)])
+def test_header_dates_are_not_phone_numbers(tmp_path, text, warns):
+    """Mutation: dropping the digit count (dates warn) or the date-range exclusion."""
+    hdr = f"<w:hdr {NS}>{_p('Resume ' + text)}</w:hdr>"
+    lvl = {lvl for lvl, _ in _findings(_docx(tmp_path, parts={"word/header1.xml": hdr}))["docx-headers"]}
+    assert lvl == ({Level.WARN} if warns else {Level.INFO})
+
+
+def test_json_banner_of_a_docx_with_a_warning_has_summary(tmp_path):
+    """Mutation: the banner without "mechanical checks" (--json drops `summary`)."""
+    r = _run("--docx-gates", _docx(tmp_path, sect='<w:cols w:num="2"/>'), "--json")
+    out = json.loads(r.stdout)
+    assert out["verdict"] == "PASS" and out["summary"].startswith("PASS with 1 warning")

@@ -29,6 +29,7 @@ from vitae.verify.docx_xml import (
     W,
     first_text,
     gist,
+    int_attr,
     outer,
     para,
     read_part,
@@ -41,7 +42,11 @@ from vitae.verify.foreign import _BY_NAME, _retold
 from vitae.verify.registry import FnGate
 
 _HEADER_FOOTER = re.compile(r"word/(?:header|footer)\d*\.xml")
-_CONTACT = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+|https?://\S+|www\.\S+|(?:linkedin|github)\.com\S*|(?<!\d)\+?\d[\d ().-]{7,}\d(?!\d)")
+_CONTACT = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+|https?://\S+|www\.\S+|(?:linkedin|github)\.com\S*")
+_PHONE = re.compile(r"(?<!\d)\+?\d[\d ().-]{7,}\d(?!\d)")
+_DATE = r"(?:\d{1,2}[./-]\d{1,2}[./-])?(?:19|20)\d{2}(?:[./-]\d{1,2}[./-]\d{1,2})?"
+_DATES = re.compile(rf"{_DATE}(?:\s*[-–/]\s*{_DATE})*")     # a date, or a range of dates: not a phone number
+PHONE_MIN_DIGITS = 9
 _SCAN_MAX = 100_000        # characters of one header/footer searched for contact details (bounds the regex work)
 CELL_MAX_CHARS = 60        # a one-row table is an alignment grid (role | date) only if every cell is ONE paragraph of at most this
 STRICT_NS = "http://purl.oclc.org/ooxml/"
@@ -80,14 +85,19 @@ def _tables(root: ET.Element) -> Iterator[tuple[str, int, int, int, bool]]:
         stack.extend((t, depth + 1) for t in reversed(list(outer(tbl, W + "tbl", fallback))))
 
 
+def _contact_like(text: str) -> bool:
+    """An email, link or phone number. A phone candidate needs PHONE_MIN_DIGITS digits and must not be a date or year range
+    (candidates over 40 characters are runs of digits and separators, never a number)."""
+    if _CONTACT.search(text):
+        return True
+    return any(len(g := m.group()) <= 40 and sum(c.isdecimal() for c in g) >= PHONE_MIN_DIGITS and not _DATES.fullmatch(g)
+               for m in _PHONE.finditer(text))
+
+
 def _spacing(rpr: ET.Element | None) -> int | None:
     """The character spacing a w:rPr sets, in twentieths of a point: None when it sets none; 0 or negative IS a setting."""
     sp = None if rpr is None else rpr.find(W + "spacing")
-    v = "" if sp is None else (sp.get(W + "val") or "")
-    try:
-        return int(v)
-    except ValueError:
-        return None
+    return None if sp is None else int_attr(sp.get(W + "val"))
 
 
 _CHAIN_MAX = 50     # w:basedOn hops followed before giving up (a cycle is caught earlier, by the visited set)
@@ -208,7 +218,7 @@ def read_docx(path: str) -> Docx:
         textboxes=tuple((f"near {gist(first_text(t))}", len("".join(text_of(t, {MC + 'Fallback'}).split())))
                         for t in outer(doc, W + "txbxContent", {MC + "Fallback"})),
         headers=tuple(headers),
-        columns=tuple((i, int(n)) for i, c in enumerate(sects, 1) if (n := c.get(W + "num", "1")).isdigit() and int(n) > 1),
+        columns=tuple((i, n) for i, c in enumerate(sects, 1) if (n := int_attr(c.get(W + "num"))) is not None and n > 1),
         images=sum(n.startswith("word/media/") and not n.endswith("/") for n in names),
         fonts=tuple(dict.fromkeys(f for f in fonts if f)),
         embedded=tuple(sorted(n for n in names if n.startswith("word/fonts/") and not n.endswith("/"))),
@@ -254,7 +264,7 @@ def _headers_gate(d: Docx) -> list[Finding]:
     out: list[Finding] = []
     for name, text in d.headers:
         shown = gist(text)
-        if _CONTACT.search(text[:_SCAN_MAX]):
+        if _contact_like(text[:_SCAN_MAX]):
             out.append((Level.WARN, f"{name}: {len(text)} characters {shown} look like contact information (email, phone or link). "
                                     f"cause: many parsers skip header and footer regions entirely, so the contact details are lost "
                                     f"({_ATS}); fix: put the contact line in the body, under the name"))

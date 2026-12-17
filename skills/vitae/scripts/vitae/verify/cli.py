@@ -228,7 +228,7 @@ def _docx_gates(path: str) -> tuple[int, None]:
     fails, warns = run_gates_tally(docx_gates(docx), make_context("", "", docx.text, "", "pdfium", can_query=False))
     if not fails:
         print("PASS  the text checks found no defect (mechanical checks only)" if not warns else
-              f"PASS with {warns} warning(s): read them (facts about the file, not verified ATS failures)")
+              f"PASS with {warns} warning(s): read them (mechanical checks only; a WARN is a fact about the file, not a verified ATS failure)")
     return int(fails > 0), None
 
 
