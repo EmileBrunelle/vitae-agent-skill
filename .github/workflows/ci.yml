@@ -184,4 +184,6 @@ jobs:
           min_score: "70"
           upload_sarif: "false"
           report_to_hol: "false"
+          # HOL's hosted scan runs Cisco's skill scanner; mirror it here (hash-locked runtime).
+          install_cisco: "true"
           publish_hint: "false"
