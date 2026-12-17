@@ -41,7 +41,7 @@ from vitae.verify.marker_ink import check_marker_ink
 from vitae.verify.name_line import check_name_line
 from vitae.verify.pdf import bbox_pages
 from vitae.verify.placeholders import check_placeholders
-from vitae.verify.reading_order import layout_text, measure, raw_text, reading_order_defect
+from vitae.verify.reading_order import layout_text, measure, raw_text, reading_order_defect, reading_order_warning
 from vitae.verify.registry import FnGate
 from vitae.verify.review_record import read_asked
 from vitae.verify.rhythm import check_rhythm
@@ -177,6 +177,8 @@ def _reading_order(ctx: VerifyContext) -> list[Finding]:
                                  f"{mode} mode (and no other section could be judged)")]
         if (msg := reading_order_defect(got, mode)) is not None:
             out.append((Level.FAIL, msg))
+        elif (msg := reading_order_warning(got, mode)) is not None:
+            out.append((Level.WARN, msg))
     return out
 
 

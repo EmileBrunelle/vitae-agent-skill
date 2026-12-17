@@ -566,7 +566,10 @@
 // continuous page), which tells verify.py where a bullet may go on at the next page. verify.py finds each bullet's lines by position from it, to FAIL a
 // wrapped bullet whose last line is a few characters alone. `list-marker` carries it (only for
 // `#set list(marker: ..)`); a family drawing its own list marker wraps it: `marker: bullet-marked(box(..))`.
-// `drawn-marker` itself is untagged: it is also the inline separator dot of contact and Languages lines.
+// `drawn-marker` itself is untagged: it is also the inline separator dot of contact lines. A separator BETWEEN two items
+// of a line that is followed by more text is a real glyph (`languages` inline: "•" with 0.5em either side), not a drawn
+// shape: poppler's default `pdftotext` (geometric block sort) cuts a line at a glyph-less gap wider than about 0.35em
+// and reads the right-hand piece after the next heading; a glyph in the gap keeps it one line up to 0.7em either side.
 #let bullet-marked(c) = [#context [#metadata((text: "", kind: "bullet",
   page: here().position().page, x: here().position().x.pt(), y: here().position().y.pt())
   + if page.width == auto or page.height == auto { (:) } else {
@@ -1700,7 +1703,7 @@
     if items.len() > 0 { items.at(0) = [#note-axis("languages-form", form)#items.at(0)] }
     (label, items)
   } else if form == "inline" {
-    [#note-axis("languages-form", form)#pairs.map(p => box(_lang-item(p))).join([#h(8pt)#drawn-marker("dot", auto)#h(8pt)])]
+    [#note-axis("languages-form", form)#pairs.map(p => box(_lang-item(p))).join([#h(0.5em)#text("•")#h(0.5em)])]
   } else if form == "lines" {
     [#note-axis("languages-form", form)#context {
       let es = entry-sep-state.get()

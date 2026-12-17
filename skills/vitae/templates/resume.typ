@@ -169,7 +169,7 @@ with the field's key terms in *bold*.]
 // ---------- Languages: as the facts state them; "Bilingual" only if two are fluent/native. Keep only if the facts list a language beyond the CV's own, or the market/posting asks; else delete the section ----------
 // Optional section: keep it only per the Languages rule in references/steps/4-draft.md, otherwise delete it.
 #section("Languages")[
-[Language] ([level as stated]) #h(8pt)#drawn-marker("dot", accent)#h(8pt) [Language] ([level as stated])
+[Language] ([level as stated]) #h(0.5em)#text(fill: accent)[•]#h(0.5em) [Language] ([level as stated])
 ]
 
 // ---------- 2-page version recipe ----------

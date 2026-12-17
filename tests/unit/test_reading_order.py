@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import pytest
-from vitae.verify.reading_order import ReadingOrder, measure, reading_order_defect
+from vitae.verify.reading_order import ReadingOrder, measure, reading_order_defect, reading_order_warning
 
 TITLES = ["Experience", "Skills", "Education"]
 RAW = ("Ada Lovelace\nEngineer\nExperience\nBuilt engines at Acme\nLed the analytical team\nSkills\nPython\nRust\nGo\n"
@@ -39,6 +39,50 @@ def test_headings_out_of_order_are_a_defect_even_with_few_lines() -> None:
 def test_one_stray_line_is_not_a_defect() -> None:
     default = RAW.replace("Rust\nGo\nEducation\nMaster of Arts, Oxford\n", "Go\nEducation\nMaster of Arts, Oxford\nRust\n")
     assert defect(RAW, default) is None
+
+
+def test_one_stray_line_is_a_warning_naming_the_line_the_heading_it_lands_under_the_cause_and_the_fix() -> None:
+    default = RAW.replace("Rust\nGo\nEducation\nMaster of Arts, Oxford\n", "Go\nEducation\nMaster of Arts, Oxford\nRust\n")
+    got = measure(RAW, default, TITLES)
+    assert reading_order_warning(got, "default") == (
+        "reading order: 1 line read outside its own section in pdftotext's default mode "
+        '("Rust" belongs to Skills but reads under "Education") — cause: a wide glyph-less gap (a drawn separator or a '
+        "large gap between two items of one line) splits the line for geometric extractors; fix: put a real text "
+        "separator (· or •) between the items or narrow the gap (references/ats.md)"
+    )
+
+
+def test_a_stray_line_before_the_first_heading_is_said_to_read_before_it() -> None:
+    default = "Rust\n" + RAW.replace("Rust\n", "")
+    msg = reading_order_warning(measure(RAW, default, TITLES), "-layout")
+    assert msg is not None and 'belongs to Skills but reads before the first heading' in msg and "-layout mode" in msg
+
+
+def test_no_warning_without_exactly_one_stray_line() -> None:
+    assert reading_order_warning(measure(RAW, RAW, TITLES), "default") is None   # none
+    two = RAW.replace("Rust\nGo\nEducation\nMaster of Arts, Oxford\n", "Education\nMaster of Arts, Oxford\nRust\nGo\n")
+    assert defect(RAW, two) is not None and reading_order_warning(measure(RAW, two, TITLES), "default") is None   # FAIL instead
+    swapped = measure(RAW, "Ada Lovelace\nSkills\nExperience\nEducation\nPython\n", TITLES)
+    assert reading_order_warning(swapped, "default") is None   # headings out of order: a FAIL, never a WARN
+
+
+def test_a_line_cut_into_pieces_with_one_read_after_a_later_heading_is_a_warning_never_a_fail() -> None:
+    raw = "Ada\nLanguages\nEnglish (Native) Irish (Leaving Cert. level)\nInterests\nCoach of a team\n"
+    cut = "Ada\nLanguages\nEnglish (Native)\nInterests\nCoach of a team\n\nIrish (Leaving Cert. level)\n"
+    got = measure(raw, cut, ["Languages", "Interests"])
+    assert got.moved == [] and defect(raw, cut, ["Languages", "Interests"]) is None
+    assert got.split == [("Languages", "Irish (Leaving Cert. level)", "Interests")]
+    msg = reading_order_warning(got, "default")
+    assert msg is not None and '"Irish (Leaving Cert. level)" belongs to Languages but reads under "Interests"' in msg
+    assert "glyph-less gap" in msg and "real text separator" in msg
+    assert reading_order_warning(measure(raw, raw, ["Languages", "Interests"]), "default") is None   # whole line, in place
+
+
+def test_a_line_cut_into_pieces_all_inside_its_section_is_not_a_defect() -> None:
+    raw = "Ada\nLanguages\nEnglish (Native) Irish (Leaving Cert. level)\nInterests\nCoach of a team\n"
+    cut = "Ada\nLanguages\nEnglish (Native)\nIrish (Leaving Cert. level)\nInterests\nCoach of a team\n"
+    got = measure(raw, cut, ["Languages", "Interests"])
+    assert got.split == [] and reading_order_warning(got, "default") is None
 
 
 def test_header_lines_before_the_first_heading_are_not_a_section() -> None:

@@ -2,6 +2,16 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## Unreleased
+
+### Fixed
+
+- `languages(form: "inline")` and the Languages line of the résumé templates (`resume.typ` and nine families) joined the items with a drawn dot between two 8 pt gaps. Poppler's default `pdftotext` (also `verify.py --text`) cut the line at that glyph-less gap and read the second language after the next section heading ("Irish (Leaving Cert. level)" under INTERESTS); pypdf, pypdfium2, `-raw` and `-layout` were not affected. The separator is now a real "•" with 0.5em either side, which keeps the line whole in every extractor (measured at 8 to 12 pt: a glyph-less gap over about 0.35em, or a gap over 0.7em around a glyph, splits it). Regression tests render each construct above a heading and read it back with `pdftotext`, `-layout` and pypdf.
+
+### Changed
+
+- The `reading-order` gate now WARNs when exactly one line reads outside its section (the FAIL threshold of two lines is unchanged), and when a line is cut in pieces on rows of their own with one piece read under a later heading, which the default-mode comparison could not see before. The WARN names the line, the heading it lands under, the cause (a wide glyph-less gap splits the line for geometric extractors) and the fix (a real text separator or a narrower gap).
+
 ## 0.21.0 - 2026-12-17
 
 ### Changed
