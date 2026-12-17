@@ -9,10 +9,16 @@
 <p align="center">
   <a href="LICENSE"><img src="docs/assets/badges/licence-mit.svg" alt="Licence : MIT"></a>
   <a href="https://github.com/EmileBrunelle/vitae-agent-skill/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EmileBrunelle/vitae-agent-skill/ci.yml?branch=main&amp;style=for-the-badge&amp;labelColor=1E2A38&amp;label=CI" alt="CI : tests sur main"></a>
+  <a href="https://github.com/EmileBrunelle/vitae-agent-skill/releases/latest"><img src="https://img.shields.io/github/v/release/EmileBrunelle/vitae-agent-skill?style=for-the-badge&amp;labelColor=1E2A38&amp;label=release" alt="Latest release"></a>
   <a href="https://typst.app"><img src="docs/assets/badges/typst.svg" alt="Typst 0.15+"></a>
   <a href="https://www.python.org/downloads/"><img src="docs/assets/badges/python.svg" alt="Python 3.11+"></a>
   <a href="https://agentskills.io/specification"><img src="docs/assets/badges/agent-skills-fr.svg" alt="Standard ouvert Agent Skills"></a>
   <a href="https://hol.org/registry/plugins/mile-brunelle%2Fvitae?utm_source=hol_marketplace&amp;utm_medium=plugins_badge&amp;utm_campaign=plugins&amp;utm_content=mile-brunelle%2Fvitae&amp;ref=plugin-author-832fdbbf"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fhol.org%2Fapi%2Fregistry%2Fbadges%2Fplugin%3Fslug%3Dmile-brunelle%252Fvitae%26metric%3Drelease&amp;style=for-the-badge&amp;labelColor=1E2A38" alt="HOL Guard : fiche vérifiée"></a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/listing/00-before-after.webp" alt="Avant et après : le même CV en mise en page typique de traitement de texte et construit avec vitae, avec remplissage de page et résultats d'extraction de texte mesurés" width="1000"><br>
+  <b>Nombre de pages exact, remplissage mesuré, texte lisible par les ATS : vérifié, pas deviné.</b>
 </p>
 
 Un skill d'agent (« agent skill ») pour construire des CV en [Typst](https://typst.app) qui passent les **deux** filtres : le tri automatisé (ATS — Applicant Tracking Systems, systèmes de suivi des candidatures — et les cribleurs IA) et le survol humain de 30 secondes.
@@ -23,7 +29,7 @@ npx skills add EmileBrunelle/vitae-agent-skill
 
 Fonctionne avec Claude Code, Codex, Cursor, opencode et d'autres agents. Plugin Claude Code (recommandé), Copilot CLI, Kiro et les autres : voir [Installation](#installation).
 
-**Statut : bêta (0.21.0)** — la méthode est éprouvée sur le terrain, mais l'organisation des fichiers du skill et les interfaces des scripts peuvent encore changer avant la version 1.0.
+**Statut : bêta** — la méthode est éprouvée sur le terrain, mais l'organisation des fichiers du skill et les interfaces des scripts peuvent encore changer avant la version 1.0.
 
 Méthode éprouvée, distillée d'un vrai projet de CV de bout en bout ayant traversé six revues d'embauche adversariales simulées (recruteur, gestionnaire d'embauche, expert ATS, banque, start-up, firme de conseil) et une révision linguistique par une personne de langue maternelle — puis durcie par des revues adversariales du skill lui-même (exécution, open source, expert en recrutement) et des simulations d'intégration multi-domaines (un CV d'infirmière française, un CV d'analyste britannique) menées par des agents n'utilisant que ces fichiers.
 
