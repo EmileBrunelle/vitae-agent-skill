@@ -9,6 +9,7 @@
 <p align="center">
   <a href="LICENSE"><img src="docs/assets/badges/licence-mit.svg" alt="Licence : MIT"></a>
   <a href="https://github.com/EmileBrunelle/vitae-agent-skill/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EmileBrunelle/vitae-agent-skill/ci.yml?branch=main&amp;style=for-the-badge&amp;labelColor=1E2A38&amp;label=CI" alt="CI : tests sur main"></a>
+  <a href="https://github.com/EmileBrunelle/vitae-agent-skill/releases/latest"><img src="https://img.shields.io/github/v/release/EmileBrunelle/vitae-agent-skill?style=for-the-badge&amp;labelColor=1E2A38&amp;label=release" alt="Latest release"></a>
   <a href="https://typst.app"><img src="docs/assets/badges/typst.svg" alt="Typst 0.15+"></a>
   <a href="https://www.python.org/downloads/"><img src="docs/assets/badges/python.svg" alt="Python 3.11+"></a>
   <a href="https://agentskills.io/specification"><img src="docs/assets/badges/agent-skills-fr.svg" alt="Standard ouvert Agent Skills"></a>
@@ -28,7 +29,7 @@ npx skills add EmileBrunelle/vitae-agent-skill
 
 Fonctionne avec Claude Code, Codex, Cursor, opencode et d'autres agents. Plugin Claude Code (recommandé), Copilot CLI, Kiro et les autres : voir [Installation](#installation).
 
-**Statut : bêta (0.21.0)** — la méthode est éprouvée sur le terrain, mais l'organisation des fichiers du skill et les interfaces des scripts peuvent encore changer avant la version 1.0.
+**Statut : bêta** — la méthode est éprouvée sur le terrain, mais l'organisation des fichiers du skill et les interfaces des scripts peuvent encore changer avant la version 1.0.
 
 Méthode éprouvée, distillée d'un vrai projet de CV de bout en bout ayant traversé six revues d'embauche adversariales simulées (recruteur, gestionnaire d'embauche, expert ATS, banque, start-up, firme de conseil) et une révision linguistique par une personne de langue maternelle — puis durcie par des revues adversariales du skill lui-même (exécution, open source, expert en recrutement) et des simulations d'intégration multi-domaines (un CV d'infirmière française, un CV d'analyste britannique) menées par des agents n'utilisant que ces fichiers.
 

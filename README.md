@@ -9,6 +9,7 @@
 <p align="center">
   <a href="LICENSE"><img src="docs/assets/badges/license-mit.svg" alt="License: MIT"></a>
   <a href="https://github.com/EmileBrunelle/vitae-agent-skill/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EmileBrunelle/vitae-agent-skill/ci.yml?branch=main&amp;style=for-the-badge&amp;labelColor=1E2A38&amp;label=CI" alt="CI: tests on main"></a>
+  <a href="https://github.com/EmileBrunelle/vitae-agent-skill/releases/latest"><img src="https://img.shields.io/github/v/release/EmileBrunelle/vitae-agent-skill?style=for-the-badge&amp;labelColor=1E2A38&amp;label=release" alt="Latest release"></a>
   <a href="https://typst.app"><img src="docs/assets/badges/typst.svg" alt="Typst 0.15+"></a>
   <a href="https://www.python.org/downloads/"><img src="docs/assets/badges/python.svg" alt="Python 3.11+"></a>
   <a href="https://agentskills.io/specification"><img src="docs/assets/badges/agent-skills.svg" alt="Agent Skills open standard"></a>
@@ -28,7 +29,7 @@ npx skills add EmileBrunelle/vitae-agent-skill
 
 Works with Claude Code, Codex, Cursor, opencode and other agents. Claude Code plugin (recommended), Copilot CLI, Kiro and the rest: see [Install](#install).
 
-**Status: beta (0.21.0)** — the method is battle-tested, but the skill's file layout and script interfaces may still change before 1.0.
+**Status: beta** — the method is battle-tested, but the skill's file layout and script interfaces may still change before 1.0.
 
 Battle-tested method distilled from a real end-to-end résumé project that went through six simulated adversarial hiring reviews (recruiter, hiring manager, ATS expert, bank, startup, consulting firm) and a native-speaker language review — then hardened by adversarial reviews of the skill itself (execution, open-source, recruiting-expert) and cross-field integration simulations (a French nurse's CV, a UK analyst's CV) run by agents using only these files.
 
