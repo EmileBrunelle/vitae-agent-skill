@@ -92,6 +92,10 @@ def make_context(typ: str, pdf: str, txt: str, src: str, backend: PdfBackend, *,
                          mark_notes=((note,) if note else ()) + heading_note)
 
 
+PYPDF_NOTE = ("WARN  pypdf extraction is indicative only (spurious spaces inside words, e.g. \"FORMA TION\") — "
+              "poppler's pdftotext is the reference extractor (references/ats.md)")
+
+
 def _bad(ctx: VerifyContext, msg: str) -> Finding:
     """FAIL on the reference extractor, WARN on the pypdf fallback: pypdf's extraction is indicative
     only (the run says so up front), so a hard FAIL on it would be a verdict the evidence does not support."""

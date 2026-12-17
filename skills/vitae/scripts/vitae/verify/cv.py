@@ -37,7 +37,7 @@ from vitae.core.typst_source import strip_typst_comments
 from vitae.design.libapi import OLD_LIB_NOTE, is_old_lib
 from vitae.verify import placeholders
 from vitae.verify.bounds import too_many_pages
-from vitae.verify.gates import GATES, make_context
+from vitae.verify.gates import GATES, PYPDF_NOTE, make_context
 from vitae.verify.layout import WHITESPACE_ONLY_NOTE, PageFacts, check_text_clip, check_whitespace
 from vitae.verify.pdf import (
     boxes_unavailable,
@@ -647,7 +647,7 @@ def _check_cv(typ: str, target: PageTarget, *, facts: str | None = None, allow_p
 
     match backend:
         case "pypdf":     # the fallback extractor: say so once, the extraction gates then downgrade to WARN
-            print("WARN  pypdf extraction is indicative only (spurious spaces inside words, e.g. \"FORMA TION\") — poppler's pdftotext is the reference extractor (references/ats.md)")
+            print(PYPDF_NOTE)
         case "poppler" | "pdfium" | None:
             pass
         case _:

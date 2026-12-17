@@ -90,9 +90,9 @@ from vitae.core.cliargs import Parser
 from vitae.core.env import pdf_backend, preflight
 from vitae.verify.cv import ALLOW_REFUSED, PageTarget, check_all, check_cv, placeholders_allowed, refuse_academic
 from vitae.verify.foreign import PDF_GATES, PDF_GATES_NOTE
-from vitae.verify.gates import LAYOUT_GATES, make_context
+from vitae.verify.gates import LAYOUT_GATES, PYPDF_NOTE, make_context
 from vitae.verify.pdf import extract_text, pdf_unreadable, render_crops, render_pages
-from vitae.verify.registry import run_gates
+from vitae.verify.registry import run_gates, run_gates_tally
 from vitae.verify.source import fill_args_ok
 from vitae.verify.tune import FillTarget, LeadingBounds, tune
 
@@ -240,9 +240,14 @@ def _run(ns: argparse.Namespace, mode: str) -> tuple[int, str | None]:
             if backend is None:
                 sys.exit("FAIL  --pdf-gates: no PDF reader (install poppler-utils, or `pip install pypdfium2`)")
             print(PDF_GATES_NOTE)
-            rc = run_gates(PDF_GATES, make_context("", pdf, extract_text(pdf, backend), "", backend, can_query=False))
+            if backend == "pypdf":     # the extraction gates below downgrade to WARN: say why once, as the full gate does
+                print(PYPDF_NOTE)
+            fails, warns = run_gates_tally(PDF_GATES, make_context("", pdf, extract_text(pdf, backend), "", backend,
+                                                                   can_query=False))
+            rc = int(fails > 0)
             if not rc:
-                print("PASS  the extraction checks found no defect (mechanical checks only)")
+                print("PASS  the extraction checks found no defect (mechanical checks only)" if not warns else
+                      f"PASS with {warns} warning(s): read them (mechanical checks only; a WARN is not a clean bill)")
             return rc, None
         if mode == "text":
             backend = pdf_backend()

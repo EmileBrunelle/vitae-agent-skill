@@ -63,9 +63,9 @@ def note_extraction(text: str) -> None:
         rec.dump_lines = len(text.split("\n"))
 
 
-def run_gates(gates: Sequence[FnGate], ctx: VerifyContext) -> int:
-    """Print every applicable gate's lines in order; return 1 if any is a FAIL, else 0."""
-    fail = 0
+def run_gates_tally(gates: Sequence[FnGate], ctx: VerifyContext) -> tuple[int, int]:
+    """Print every applicable gate's lines in order; return (number of FAIL lines, number of WARN lines)."""
+    fails = warns = 0
     for gate in gates:
         if not gate.applies(ctx):
             continue
@@ -74,5 +74,11 @@ def run_gates(gates: Sequence[FnGate], ctx: VerifyContext) -> int:
             rec = _recorder.get()
             if rec is not None:
                 rec.sink.append((gate.name, lvl, msg))
-            fail |= lvl == Level.FAIL
-    return fail
+            fails += lvl == Level.FAIL
+            warns += lvl == Level.WARN
+    return fails, warns
+
+
+def run_gates(gates: Sequence[FnGate], ctx: VerifyContext) -> int:
+    """Print every applicable gate's lines in order; return 1 if any is a FAIL, else 0."""
+    return int(run_gates_tally(gates, ctx)[0] > 0)

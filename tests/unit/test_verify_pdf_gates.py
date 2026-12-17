@@ -107,3 +107,60 @@ def test_unreadable_inputs_are_refused(tmp_path):
     junk.write_text("not a pdf", encoding="utf-8")
     r = _run("--pdf-gates", str(junk))
     assert r.returncode == 1 and "not a readable PDF" in r.stdout + r.stderr
+
+
+def _banner(out: str) -> list[str]:
+    return [ln for ln in out.splitlines() if ln.startswith("PASS")]
+
+
+def test_clean_run_keeps_the_plain_pass_banner(tmp_path):
+    """0 WARN: the banner is the plain "found no defect" line, no warning count.
+    Mutation: always printing the "with N warning(s)" form (or "with 0 warning(s)")."""
+    r = _run("--pdf-gates", _pdf(tmp_path, BODY))
+    assert _banner(r.stdout) == ["PASS  the extraction checks found no defect (mechanical checks only)"]
+    assert "WARN" not in r.stdout
+
+
+def test_warnings_are_counted_in_the_pass_banner(tmp_path):
+    """One WARN (orphaned date), no FAIL: exit stays 0 but the banner no longer says "found no defect" and counts the
+    warning, in text and in --json `summary`. Mutation: keeping the unconditional "found no defect" line, or counting
+    every printed line instead of the WARNs."""
+    pdf = _pdf(tmp_path, BODY + "#v(1fr)\nMarch 2019 – 2022\n#pagebreak()\nSecond page\n")
+    r = _run("--pdf-gates", pdf)
+    assert r.returncode == 0
+    assert r.stdout.count("\nWARN") + r.stdout.startswith("WARN") == 1
+    (line,) = _banner(r.stdout)
+    assert line.startswith("PASS with 1 warning(s): read them") and "found no defect" not in r.stdout
+    out = json.loads(_run("--pdf-gates", pdf, "--json").stdout)
+    assert out["verdict"] == "PASS" and out["exit_code"] == 0 and out["summary"] == line
+
+
+def test_fail_prints_no_pass_banner(tmp_path):
+    """A FAIL next to a WARN prints no PASS banner at all. Mutation: printing the banner when warns > 0 regardless of fails."""
+    pdf = _pdf(tmp_path, BODY + "#text(tracking: 0.5em)[EDUCATION]\n#v(1fr)\nMarch 2019 – 2022\n#pagebreak()\nSecond page\n")
+    r = _run("--pdf-gates", pdf)
+    assert r.returncode == 1 and not _banner(r.stdout)
+
+
+def test_pypdf_backend_prints_the_indicative_note_and_a_warned_banner(tmp_path, monkeypatch, capsys):
+    """On the pypdf fallback an image-only PDF (empty extraction) gives the up-front indicative-extraction note, a WARN
+    (not FAIL) and a banner that is not "found no defect"; exit 0. Mutation: omitting the note, leaving the clean banner
+    after a WARN, or letting the empty extraction FAIL on pypdf."""
+    from vitae.verify import cli
+    from vitae.verify.gates import PYPDF_NOTE
+    monkeypatch.setattr(cli, "pdf_backend", lambda: "pypdf")
+    monkeypatch.setattr(cli, "extract_text", lambda _pdf, _backend: "")
+    monkeypatch.setattr(sys, "argv", ["verify.py", "--pdf-gates", _pdf(tmp_path, BODY)])
+    rc, _ = cli.main()
+    lines = capsys.readouterr().out.splitlines()
+    assert rc == 0
+    assert lines.count(PYPDF_NOTE) == 1 and lines.index(PYPDF_NOTE) == 1   # right after the INFO note, before any gate line
+    assert any(ln.startswith("WARN  extraction") for ln in lines)
+    assert next(ln for ln in lines if ln.startswith("PASS")).startswith("PASS with ")
+    assert "found no defect" not in "\n".join(lines)
+
+
+def test_poppler_backend_prints_no_pypdf_note(tmp_path):
+    """The note is for pypdf only. Mutation: printing it on every backend."""
+    r = _run("--pdf-gates", _pdf(tmp_path, BODY))
+    assert "pypdf" not in r.stdout
