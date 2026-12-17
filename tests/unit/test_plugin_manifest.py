@@ -83,9 +83,6 @@ def test_codex_interface_respects_openai_limits() -> None:
     assert isinstance(interface["capabilities"], list)
 
 
-SKILL_CODEX_JSON = ROOT / ".codex-plugin" / "plugin.json"
-
-
 # Top-level properties of cursor/plugins schemas/plugin.schema.json (additionalProperties: false), read 2026-12-11.
 CURSOR_MANIFEST_KEYS = {"agents", "author", "category", "commands", "description", "displayName", "homepage", "hooks",
                         "keywords", "license", "logo", "mcpServers", "minClientVersions", "name", "publisher",
@@ -105,29 +102,29 @@ def _discovered_skills(skills_path: object) -> list[Path]:
                   if not any(part.startswith(".") for part in p.relative_to(base).parts))
 
 
-def test_skill_folder_codex_manifest_matches_the_root_one() -> None:
-    """Installers that take only skills/vitae/ read this copy; paths are relative to that folder."""
-    skill = json.loads(SKILL_CODEX_JSON.read_text(encoding="utf-8"))
-    root = _codex()
-    assert skill["version"] == _plugin()["version"]
-    root_interface = root["interface"]
-    assert isinstance(root_interface, dict)
-    interface = dict(root_interface)
-    interface.pop("screenshots")  # docs/assets/listing lies outside the plugin folder
-    assert {k: v for k, v in skill.items() if k not in ("skills", "interface")} == {
-        k: v for k, v in root.items() if k not in ("skills", "interface")}
-    skill_interface = dict(skill["interface"])
-    # Codex validators require screenshots; the skill's own family renders ship anyway (no added bytes).
-    shots = skill_interface.pop("screenshots")
-    assert isinstance(shots, list) and shots
-    for shot in shots:
-        assert isinstance(shot, str) and shot.startswith("./assets/"), shot
-        assert (ROOT / shot).is_file(), shot
-    for key in ("composerIcon", "logo"):
-        assert (ROOT / skill_interface.pop(key)).is_file(), key
-        interface.pop(key)
-    assert skill_interface == interface
-    assert _discovered_skills(skill["skills"]) == [SKILL_MD]
+def test_every_codex_manifest_declares_a_skills_dir_codex_loads() -> None:
+    """Codex rejects `"skills": "./"` and then falls back to `<plugin root>/skills`, loading nothing here.
+
+    Mirrors openai/codex at f8cde7758eb62ab4f9cc33f62a9573e8884a9af5:
+    codex-rs/plugin-materialization/src/manifest.rs L607-623 ("ignoring skills: path must not be `./`")
+    and codex-rs/core-plugins/src/loader.rs L1091-1115 (default root `<plugin root>/skills`). Codex loads
+    `<name>/SKILL.md` one level below the declared directory. Mutation caught: setting `skills` to "./".
+    """
+    manifests = sorted(p for p in REPO_ROOT.rglob("plugin.json")
+                       if p.parent.name == ".codex-plugin" and ".git" not in p.parts)
+    assert CODEX_JSON in manifests
+    for manifest_path in manifests:
+        plugin_root = manifest_path.parent.parent
+        skills = json.loads(manifest_path.read_text(encoding="utf-8")).get("skills")
+        assert isinstance(skills, str), manifest_path
+        assert skills.startswith("./"), manifest_path
+        assert Path(skills).parts not in ((), (".",)), f"{manifest_path}: Codex ignores {skills!r}"
+        assert ".." not in Path(skills).parts, manifest_path
+        skills_dir = (plugin_root / skills).resolve()
+        assert skills_dir != plugin_root.resolve(), manifest_path
+        assert skills_dir.is_relative_to(plugin_root.resolve()), manifest_path
+        assert skills_dir.is_dir(), manifest_path
+        assert list(skills_dir.glob("*/SKILL.md")), manifest_path
 
 
 def test_skill_folder_cursor_manifest_follows_the_claude_plugin() -> None:

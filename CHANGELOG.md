@@ -11,6 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 
 ### Fixed
 
+- Removed the skill-folder Codex manifest (`skills/vitae/.codex-plugin/plugin.json`): Codex ignores `"skills": "./"`, so installing from `skills/vitae` loaded no skill. Codex installs use the root manifest. A test now checks every `.codex-plugin/plugin.json` declares a skills directory Codex loads.
 - The `gutter-rail`, `keyline-corporate`, `color-band` and `mono-technical` family renders are re-encoded (a lossy byte run matched a steganography rule in a scanner); same pixels, a little smaller, no behavior change.
 
 ## 0.20.1 - 2026-12-17
