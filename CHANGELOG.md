@@ -2,6 +2,17 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## Unreleased
+
+### Changed
+
+- `compatibility:` in `SKILL.md` now says the skill needs network access (dependency installs, icon harvest).
+- CI `hol-scan` job also runs Cisco's skill scanner (`install_cisco`), as HOL's hosted scan does.
+
+### Fixed
+
+- The `gutter-rail`, `keyline-corporate`, `color-band` and `mono-technical` family renders are re-encoded (a lossy byte run matched a steganography rule in a scanner); same pixels, a little smaller, no behavior change.
+
 ## 0.20.1 - 2026-12-17
 
 ### Changed
