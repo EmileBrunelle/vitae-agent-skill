@@ -1319,7 +1319,7 @@
 // Contact icons drawn from Typst primitives — no external files, and they emit
 // NO text (verified in every family's extraction). Two styles, each belonging
 // to a family's register; a family may also carry NONE, which is itself the
-// style choice (references/design/core.md § Contact icons). Both take the colour as
+// style choice (references/design/fonts-colour-icons.md § Contact icons). Both take the colour as
 // a parameter: the icon colour is part of the family's accent budget.
 //
 // `icons-line(c)` — 0.9pt stroke, rounded. Returns (pin, tel, mail, web).

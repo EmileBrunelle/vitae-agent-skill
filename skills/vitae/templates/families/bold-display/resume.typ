@@ -8,7 +8,7 @@
 #let rhythm = 1.000
 #let accent = rgb("#8c3b00")    // hue A — the name, and nothing else
 #let accent2 = rgb("#105a90")   // hue B — heading underlines, markers, icons
-// DUOTONE family (core.md § Duotone): the pair is validated together
+// DUOTONE family (fonts-colour-icons.md § Duotone): the pair is validated together
 // (complementary) — never mix hue A of one row with hue B of another.
 // Coordinated palette: two accents + derived roles.
 // soft = same hue lightened, for decorative hairlines only (never text).

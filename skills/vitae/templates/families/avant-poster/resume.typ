@@ -1,5 +1,5 @@
 // FAMILY: avant-poster — constructivist poster, two-ink discipline
-// REGISTER: creative (never in the default pool — core.md § The creative
+// REGISTER: creative (never in the default pool — family-common.md § The creative
 // register: unlocked by a creative target field or an explicit request, capped
 // back out by a conservative market).
 // ---------- Shared mechanics (templates/lib.typ) ----------
@@ -11,7 +11,7 @@
 #let rhythm = 1.000
 #let accent = rgb("#b3261e")    // hue A — the bleeding bars (masthead + sections)
 #let accent2 = rgb("#1f3a5f")   // hue B — the dividers, the markers, icons, dates
-// DUOTONE family (core.md § Duotone). The constructivist poster is a
+// DUOTONE family (fonts-colour-icons.md § Duotone). The constructivist poster is a
 // TWO-INK medium by construction — one colour plus black — which is also why
 // this family survives a grayscale photocopy: both hues are deep, and nothing
 // on the page encodes information in the difference between them.
@@ -193,7 +193,7 @@ with the field's key terms in *bold*.]
 ]
 
 // ---------- Skills: a few rows, one per category the facts support, items as the facts word them (no gloss, no expansion); fewer rows when facts are thin ----------
-// LINE INTEGRITY (core.md § Rules common to every family): every row holds
+// LINE INTEGRITY (family-common.md § Rules common to every family): every row holds
 // ONE line; a row that wraps is split into more rows with fewer items each.
 #section("Skills")[
 #skill("[Category from the facts]", "[item], [item], [item], [item], [item]")

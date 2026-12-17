@@ -16,7 +16,7 @@
 #let dispf = bodyf
 
 // this family carries no generic icons by principle — the
-// platform marks are identifiers, not ornament (core.md).
+// platform marks are identifiers, not ornament (fonts-colour-icons.md).
 #let ic-col = ink
 #let mk = marks(ic-col)
 
@@ -133,7 +133,7 @@
 // ---------- Education: linear one-line entry, NOT the grid job() shape ----------
 // NOTE (this family, 2025-08 audit): the grid entry() orphaned this date to
 // the end of the pdftotext extraction once the note was shortened to one
-// line (core.md § Line integrity fix). Switched to `earlyline` (role,
+// line (family-common.md § Line integrity fix). Switched to `earlyline` (role,
 // org+note, year all in one paragraph) per the known trap in ats.md — a
 // bullet-less grid entry can orphan its date; the linear variant can't,
 // since there is always text on both sides of the date in the same run.

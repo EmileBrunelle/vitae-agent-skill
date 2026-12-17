@@ -103,7 +103,7 @@
 // block (2 lines, natural width, max 55% of the measure; also the photo slot). The left cell holds the role line, a
 // REFERENCE ROW of small label/value pairs — the Bezugszeichenzeile of the German business-letter standard
 // (DIN 676), where this family's header composition comes from — and the SPECIALITIES LINE: the one neutral family
-// that carries one (core.md § Specialities line), set in the label register so it reads as a data row and not as
+// that carries one (family-common.md § Specialities line), set in the label register so it reads as a data row and not as
 // a slogan. The reference row is sized to fit the left cell on one line beside the contact block.
 #block(above: 0pt, below: 10pt * rhythm)[
   #let rcell(l, val) = [#text(size: 7pt, weight: "bold", fill: ink)[#upper(l)] #val]

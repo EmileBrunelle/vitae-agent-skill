@@ -1,6 +1,6 @@
 # Separation gate — how verify.py measures section boundaries
 
-Read this file only when `verify.py` FAILs or warns on section separation (ink at the boundary, holes, the white-run ratio, device quorum) and the three-step order in [`core.md`](core.md) § Invariants does not resolve it, or when changing the measurement itself. The rules a draft must follow stay in core.md; this file holds the instrument: how a device is detected, what each threshold means, what was measured per family, and where the instrument is blind.
+Read this file only when `verify.py` FAILs or warns on section separation (ink at the boundary, holes, the white-run ratio, device quorum) and the three-step order in [`core.md`](core.md) § Invariants does not resolve it, or when changing the measurement itself. The rules a draft must follow stay in core.md and family-common.md; this file holds the instrument: how a device is detected, what each threshold means, what was measured per family, and where the instrument is blind.
 
 **How a device is detected (rewritten 2026-09-13).** Two row scans, unioned under a POSITION test; neither alone is enough.
 

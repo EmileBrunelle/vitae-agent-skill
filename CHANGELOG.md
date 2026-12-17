@@ -4,6 +4,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 
 ## Unreleased
 
+### Changed
+
+- `references/design/core.md` (62 KB) is split into `core.md`, `family-common.md` and `fonts-colour-icons.md` (text moved verbatim, every citation updated) so that no skill Markdown file exceeds the 800-line / 45 KiB per-read ceiling of agent harnesses such as Antigravity; a unit test now enforces the ceiling on every `.md` under `skills/vitae/`.
+
 ### Added
 
 - `verify.py --docx-gates cv.docx`: objective checks for the evaluate mode on a Word file. The extraction gates that apply (empty text, letterspacing, soft hyphens, placeholders) on the body text, plus structural facts with their location: tables, text boxes, header/footer text (WARN with contact details), multi-column sections, letter spacing above Normal (runs and styles), images, fonts and embedding. The main part and headers/footers are found through the package relationships. WARN/INFO only; page count and fill are reported as not checked. Standard library only; the zip is capped (50 MiB uncompressed) and a DOCTYPE is refused.

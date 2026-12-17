@@ -1,5 +1,5 @@
 // FAMILY: gutter-rail — the themed developer environment, read in print
-// REGISTER: creative (never in the default pool — core.md § The creative
+// REGISTER: creative (never in the default pool — family-common.md § The creative
 // register: unlocked by a creative target field, by a SOFTWARE field plus an
 // explicit request, or by --creative; capped back out by a conservative
 // market).
@@ -17,7 +17,7 @@
 // re-derived per surface instead of inverted).
 //
 // NOT a screenshot of one editor or one distro: the non-recognition bar covers
-// products too (core.md § The final bar). No line numbers, no syntax
+// products too (family-common.md § The final bar). No line numbers, no syntax
 // colouring, no tab bar, no dark background — those are what make a page
 // identifiable as VS Code or as one rice.
 // ---------- Shared mechanics (templates/lib.typ) ----------
@@ -46,7 +46,7 @@
 #let paper = if screen { rgb("#1b1d23") } else { white }
 #let accent = if screen { rgb("#7eb2c8") } else { rgb("#286983") }   // hue A — the CHROME: the gutter rails + the crumb marks
 #let accent2 = if screen { rgb("#d289ad") } else { rgb("#6a2f4d") }  // hue B — the LIVE STATE: the drawn marks + the dates
-// DUOTONE family (core.md § Duotone). The A→B pairs are validated together,
+// DUOTONE family (fonts-colour-icons.md § Duotone). The A→B pairs are validated together,
 // never mixed across rows. The role split is harvested, not invented: the
 // opinionated-rice configs reserve ONE accent, outside the theme system, for
 // active/live modules and leave every other surface on the chrome colour.

@@ -17,7 +17,7 @@
 #let dispf = bodyf
 
 // this family carries no generic icons by principle — the
-// platform marks are identifiers, not ornament (core.md).
+// platform marks are identifiers, not ornament (fonts-colour-icons.md).
 #let ic-col = ink
 #let mk = marks(ic-col)
 
