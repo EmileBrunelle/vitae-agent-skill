@@ -1,10 +1,12 @@
 // "Before" side of the README hero: a deliberately ordinary, Word-style two-column
 // résumé (shaded sidebar, skill bars, default margins) for the fictional Orlaith Brennan.
-#set page(paper: "a4", margin: (x: 1.5cm, y: 1.5cm))
+#let side = rgb("#dce6f2")
+// the shaded sidebar runs the full page height, as in a Word sidebar template
+#set page(paper: "a4", margin: (x: 1.5cm, y: 1.5cm),
+  background: if sys.inputs.at("sidebar", default: "1") == "0" { none } else { place(top + left, rect(width: 1.5cm + 5.4cm, height: 100%, fill: side, stroke: none)) })
 #set text(font: "Liberation Sans", size: 10.5pt)
 #set par(leading: 0.6em)
 #let navy = rgb("#1f3864")
-#let side = rgb("#dce6f2")
 #let bar(p) = box(width: 100%, height: 6pt, fill: white, stroke: 0.5pt + navy)[#box(width: p * 100%, height: 100%, fill: navy)]
 #let sec(t) = block(above: 1em, below: 0.4em, text(fill: navy, weight: "bold", size: 12pt, upper(t)) + v(-0.55em) + line(length: 100%, stroke: 1pt + navy))
 #let job(title, org, dates, ..items) = block(below: 0.9em)[
@@ -13,15 +15,17 @@
   #list(..items.pos())
 ]
 #table(columns: (5.4cm, 1fr), stroke: none, inset: 0pt, column-gutter: 0pt,
-  table.cell(fill: side, inset: 0.4cm)[
+  table.cell(inset: 0.4cm)[
     #align(center)[#text(size: 20pt, weight: "bold", fill: navy)[Orlaith Brennan]]
     #v(0.6em)
     #text(weight: "bold", fill: navy)[CONTACT]
     #line(length: 100%, stroke: 0.5pt + navy)
+    #text(size: 9pt)[
     Cork, Ireland \
     +353 86 555 0173 \
     orlaith.brennan\@example.com \
     linkedin.com/in/example-obrennan
+    ]
     #v(0.8em)
     #text(weight: "bold", fill: navy)[SKILLS]
     #line(length: 100%, stroke: 0.5pt + navy)

@@ -6,6 +6,44 @@ Thanks for helping. This project is bilingual (English and French).
 
 The skill itself is `skills/vitae/` (`SKILL.md`, `references/`, `scripts/`, `templates/`, `assets/`, `LICENSE`, `SECURITY.md`): that folder, and only that folder, is what installers copy to users. It must stay self-contained (nothing in it may read a path outside it). Everything else at the root (`tests/`, `docs/`, `evals/`, the READMEs, `CHANGELOG.md`, the lint and CI config) is for contributors and is never shipped. `skills/vitae/LICENSE` and `skills/vitae/SECURITY.md` are copies of the root files (unit tests check they are byte-identical); there is no root `SKILL.md` and no symlink. Paths below are relative to `skills/vitae/` unless they start with `tests/`, `docs/` or `evals/`.
 
+### Tree
+
+Routers are the per-file index: `SKILL.md`, `references/regional.md` and `references/certifications/rules.md` list the files they load, so this tree does not.
+
+```
+SKILL.md                      # entry point: non-negotiable rules + one skeleton per step (<= 13000 B, gated)
+references/                   # loaded on demand, never all at once
+  regional.md                 #   router for regional/<region>/ (per-market depth, loaded for the target market)
+  certifications/rules.md     #   router for professional-certification files
+  steps/                      #   step bodies 0-8, read when the step starts
+  fields/                     #   field packs (software-dev, trades, academic CV genre)
+  design/core.md, family-common.md, fonts-colour-icons.md, draw-rules.md, separation-gate.md, families/   #   shared design rules, drawing rules, gate internals; one recipe per design family (14)
+  *.md                        #   topic notes: ats, fonts, icons, known-traps, reviews, typst-primer, ...
+templates/                    # Typst starting points
+  resume.typ, lib.typ         #   annotated template + shared verified mechanics (hand-off is these two files)
+  letter.typ                  #   cover-letter gabarit (checked by scripts/verify_letter.py)
+  icons.typ                   #   EMPTY fallback, committed; a harvest writes the CV folder's copy, never this one
+  academic/                   #   academic-CV gabarit (no design draw) + its data-file example
+  families/<family>/          #   reference implementation of each family: resume.typ, resume-pair-b.typ
+                              #   import ../../lib.typ (no copies); compile from the repo root:
+                              #   typst compile --root . templates/families/<family>/resume.typ
+    swiss-grid/resume-2page.typ #   the worked 2-page sample
+scripts/                      # Python; the code is the package vitae/, the files below are thin entry points
+  pick_design.py              #   deterministic design draw (family, fonts, labels, markers); --emit-typ prints the preamble
+  verify.py                   #   gate + doctor + --tune
+  verify_academic.py, verify_letter.py, verify_guide.py  #   entry points of the academic, letter and guide gates
+  vitae/                      #   the package: core/, design/, verify/ (gates), fill, icons, palette; dependencies declared inline (PEP 723)
+  measure_fill.py              #   ink-coverage measurement
+  gen_palette.py              #   contrast-validated palettes
+  harvest_icons.py            #   fetches icon paths into the CV folder's icons.typ at build time
+tests/                        # integration/ (gate suite), unit/, backend_equiv.py, fixtures
+docs/                         # sources.md, models.md (tested agents and models), extractors.md (PDF extractor behaviour)
+(root) docs/assets/            # README example images, badges, family previews
+```
+
+
+Note on calibration: the fill targets, section-separation devices and the fourteen-family roster describe industry résumés only. [`templates/academic/`](skills/vitae/templates/academic/) (the academic-CV mode's gabarit) is outside that calibration and has its own gate.
+
 ## Language
 
 Issues, PR descriptions and review comments can be written in English or French. Files in the repository ([`SKILL.md`](skills/vitae/SKILL.md), references, code, comments, commit messages) stay in English, except [`README.fr.md`](README.fr.md).
