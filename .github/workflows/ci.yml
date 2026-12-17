@@ -187,5 +187,16 @@ jobs:
           plugin_dir: "."
           min_score: "70"
           upload_sarif: "false"
+          report_to_hol: "false"
+          publish_hint: "false"
+
+      # The root scan above sees two plugins (. and skills/vitae, which carries its own manifests), so it runs in
+      # repository scope, where the scanner skips report_to_hol. This step scans the shipped skill folder alone
+      # (plugin scope) and sends the summary.
+      - uses: hashgraph-online/ai-plugin-scanner-action@5dcda50129c310b1c3c6865e57c1904e45d5cd14 # v1.2.827
+        with:
+          plugin_dir: "skills/vitae"
+          min_score: "70"
+          upload_sarif: "false"
           report_to_hol: "true"
           publish_hint: "false"
