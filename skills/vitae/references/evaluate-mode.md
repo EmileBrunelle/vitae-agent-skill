@@ -25,7 +25,7 @@ The report holds, in this order:
 
 1. **Interview verdict**, one line, for this CV (and for the posting when given).
 2. **The 5 worst problems**, most important first, each tied to evidence quoted from the CV.
-3. **Extraction defects**: every one that the gates or the extracted text show, not only the first. Read the `--text` output line by line for what the gates cannot see: a letterspaced heading ("E X P E R I E N C E") that no parser recognises as a section, a date detached from its role, columns interleaved, a label separated from its value, a symbol or icon glyph read as text, a heading missing or renamed unusually.
+3. **Extraction defects**: every one that the gates or the extracted text show, not only the first. Read the `--text` output line by line for what the gates cannot see: a letterspaced heading (letters split by spaces) that no parser recognises as a section, a date detached from its role, columns interleaved, a label separated from its value, a symbol or icon glyph read as text, a heading missing or renamed unusually.
 4. **Posting coverage** (when a posting is given). Split the posting's keywords three ways, each with its evidence:
    - present: the CV already carries it;
    - supported but buried: a CV fact supports it, but it sits deep in a bullet, in a skills row or off the first page. Name the fact and say where to surface it (own bullet, first line, summary);
