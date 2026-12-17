@@ -2,6 +2,12 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## Unreleased
+
+### Changed
+
+- Trigger eval: the Claude adapter's turn cap is a named constant (`MAX_TURNS`); a cap of 3 was measured and does not fix the p9 miss, so it stays 1.
+
 ## 0.20.2 - 2026-12-17
 
 ### Changed
