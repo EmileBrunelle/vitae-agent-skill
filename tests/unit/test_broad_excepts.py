@@ -82,8 +82,9 @@ class TestQueryValuesPy:
             def query(self, *_a: object, **_k: object) -> object:
                 raise query_exc or RuntimeError("no")
 
-            def eval(self, *_a: object, **_k: object) -> object:
+            def _eval(self, *_a: object, **_k: object) -> object:
                 return '[1, 2]'
+            eval = _eval
         monkeypatch.setattr(query, "typst_py", lambda: types.SimpleNamespace(Compiler=Compiler))
 
     @pytest.mark.typst
@@ -147,10 +148,11 @@ class TestEnv:
 
             def query(self) -> None: ...
 
-            def eval(self, *_a: object, **_k: object) -> str:
+            def _eval(self, *_a: object, **_k: object) -> str:
                 if eval_exc:
                     raise eval_exc
                 return '"0.15.0"'
+            eval = _eval
 
         if not has_eval:
             del Compiler.eval   # typst-py 0.13.4-0.14.x

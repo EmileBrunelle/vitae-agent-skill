@@ -26,8 +26,9 @@ class Recorder:
     def query(self, *_a: object, **_kw: object) -> str:
         return "[1]"
 
-    def eval(self, *_a: object, **_kw: object) -> str:
+    def _eval(self, *_a: object, **_kw: object) -> str:
         return "[1]"
+    eval = _eval
 
 
 class _Typst(types.ModuleType):

@@ -31,9 +31,10 @@ class SlowCompiler:
         time.sleep(SLEEP)
         return "[1]"
 
-    def eval(self, *_a: object, **_kw: object) -> str:
+    def _eval(self, *_a: object, **_kw: object) -> str:
         time.sleep(SLEEP)
         return "[1]"
+    eval = _eval
 
 
 class _Typst(types.ModuleType):

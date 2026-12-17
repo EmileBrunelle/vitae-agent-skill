@@ -140,7 +140,7 @@ _STUB_COMPILE = ('class Compiler:\n    def __init__(self, *a, **k): pass\n'
 STUB_TYPST = {
     "broken": "",    # imports, has no Compiler: a broken install
     "compile-only": _STUB_COMPILE + '__version__ = "9.9.9"\n',
-    "working": _STUB_COMPILE + '    def query(self, *a, **k): return "[]"\n    def eval(self, e, **k): return "\\"9.9.9\\""\n'
+    "working": _STUB_COMPILE + '    def query(self, *a, **k): return "[]"\n    def _ev(self, e, **k): return "\\"9.9.9\\""\n    eval = _ev\n'
                                'class Fonts:\n    def __init__(self, *a, **k): pass\n    def families(self): return ["DejaVu Sans"]\n'
                                '__version__ = "9.9.9"\n',
 }

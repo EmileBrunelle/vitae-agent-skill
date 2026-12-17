@@ -30,8 +30,9 @@ class FakeCompiler:
         FakeCompiler.calls.append(f"query {selector}")
         return '[{"text": "from-api"}]'
 
-    def eval(self, *_a: object, **_kw: object) -> str:
+    def _eval(self, *_a: object, **_kw: object) -> str:
         return "[]"
+    eval = _eval
 
 
 class FakeFonts:
