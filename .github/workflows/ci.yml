@@ -26,7 +26,7 @@ jobs:
         # installed on both legs (the bench needs them); the integration suite is identical across Python
         # versions, so it runs on 3.x only. The two long steps sit on different legs to shorten the critical path.
         python-version: ["3.11", "3.x"]
-        # pikepdf only on 3.x (marker python_version >= '3.12' in requirements-ci.txt): it enables the hexstrings
+        # pikepdf only on 3.x (marker python_version >= '3.12' in requirements.lock): it enables the hexstrings
         # tests (smalot #860) that otherwise skip. Without pikepdf run: tests/unit and the equivalence bench on
         # 3.11, and the pure-python job (unit + integration through typst-py, no CLI). The CLI integration suite
         # runs on 3.x only, so always with pikepdf.
@@ -47,13 +47,13 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-          cache-dependency-path: requirements-ci.txt
+          cache-dependency-path: requirements.lock
 
       - name: Python dependencies
-        # Every version lives in pyproject.toml [dependency-groups] ci, compiled with hashes into requirements-ci.txt.
+        # Every version lives in pyproject.toml [dependency-groups] ci, compiled with hashes into requirements.lock.
         # skills-ref (tests/unit/test_skill_spec.py) is deliberately unpinned: the check follows the latest Agent Skills spec.
         run: |
-          pip install --require-hashes -r requirements-ci.txt
+          pip install --require-hashes -r requirements.lock
           pip install --upgrade skills-ref
 
       - name: Typst ${{ env.TYPST_VERSION }}
@@ -133,12 +133,12 @@ jobs:
         with:
           python-version: "3.x"
           cache: pip
-          cache-dependency-path: requirements-ci.txt
+          cache-dependency-path: requirements.lock
 
       - name: Python dependencies (no poppler, no typst CLI)
-        # requirements-ci.txt, then pikepdf out again: this job runs without it on purpose.
+        # requirements.lock, then pikepdf out again: this job runs without it on purpose.
         run: |
-          pip install --require-hashes -r requirements-ci.txt
+          pip install --require-hashes -r requirements.lock
           pip install --upgrade skills-ref
           pip uninstall -y pikepdf
 

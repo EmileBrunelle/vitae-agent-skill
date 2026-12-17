@@ -30,15 +30,15 @@ jobs:
         with:
           python-version: "3.x"
           cache: pip
-          cache-dependency-path: requirements-ci.txt
+          cache-dependency-path: requirements.lock
 
       - name: Python dependencies
         # Collection imports every test module, so the wheels the other modules import must be present
-        # (typst-py and pypdfium2 are wheels, no CLI). Same hash-locked set as ci.yml: requirements-ci.txt is the one
+        # (typst-py and pypdfium2 are wheels, no CLI). Same hash-locked set as ci.yml: requirements.lock is the one
         # place versions are pinned (generated from pyproject.toml's `ci` group), so this job cannot drift from it.
         # skills-ref (tests/unit/test_skill_spec.py) is deliberately unpinned: the check follows the latest Agent Skills spec.
         run: |
-          pip install --require-hashes -r requirements-ci.txt
+          pip install --require-hashes -r requirements.lock
           pip install --upgrade skills-ref
 
       - name: Markdown tests
