@@ -26,14 +26,14 @@ SECOND, HEADING = "Irish (Leaving Cert. level)", "INTERESTS"
 TEMPLATE_FILES = sorted(p for p in [TEMPLATES / "resume.typ", *TEMPLATES.glob("families/*/resume*.typ")] if LINE.search(p.read_text("utf-8")))
 
 
-def compile_pdf(tmp_path: Path, body: str, size: int, width: str = "21cm") -> Path:
+def compile_pdf(tmp_path: Path, body: str, size: int, width: str = "21cm", margin: str = "2cm", height: str = "12cm") -> Path:
     """`body` followed by a heading and a paragraph, against the real lib, at body size `size` pt."""
     for f in ("lib.typ", "icons.typ"):
         shutil.copy(TEMPLATES / f, tmp_path)
     typ, pdf = tmp_path / "cv.typ", tmp_path / "cv.pdf"
     typ.write_text(
         '#import "lib.typ": *\n#let accent = rgb("#214a48")\n#let accent2 = rgb("#3e2325")\n#let ink = rgb("#565c5c")\n'
-        f'#set page(width: {width}, height: 12cm, margin: 2cm)\n#set text(font: "Liberation Sans", size: {size}pt)\n'
+        f'#set page(width: {width}, height: {height}, margin: {margin})\n#set text(font: "Liberation Sans", size: {size}pt)\n'
         f'{body}\n\n#v(8pt)\n#text(weight: "bold")[{HEADING}]\n\nCoach of a team\n', encoding="utf-8")
     subprocess.run(["typst", "compile", str(typ), str(pdf)], check=True, capture_output=True, text=True)
     return pdf
@@ -99,3 +99,38 @@ def test_a_wrapped_template_languages_line_never_starts_with_the_separator(tmp_p
         body = body.replace(old, new, 1)
     for width in ("8cm", "8.6cm", "9.4cm", "10.5cm"):
         assert starts_with_marker(compile_pdf(tmp_path, body, 10, width=width)) == [], width
+
+
+SWEEP = range(50, 141, 4)
+REPRO = (("English", "native"), ("French", "fluent, professional working proficiency in business"), ("Spanish", "B1"),
+         ("German", "A2 elementary"))
+
+
+def assert_sweep_clean(tmp_path: Path, body: str, names: tuple[str, ...]) -> None:
+    """At every column width a line may wrap anywhere in the items, never at or inside the separator: no extracted line is
+    the bare glyph or starts with it, and the items stay in order (a box around a whole item strands "•" alone)."""
+    for w in (*SWEEP, 62, 64, 78, 80, 112):
+        pdf = compile_pdf(tmp_path, body, 11, width=f"{w}pt", margin="0pt", height="auto")
+        assert starts_with_marker(pdf) == [], f"width {w}pt"
+        flat = " ".join(subprocess.run(["pdftotext", str(pdf), "-"], check=True, capture_output=True, text=True).stdout.split())
+        pos = [flat.find(n) for n in names]
+        assert -1 not in pos and pos == sorted(pos), f"width {w}pt: {flat!r}"
+
+
+def test_languages_inline_never_strands_the_separator_over_a_width_sweep(tmp_path: Path) -> None:
+    items = ", ".join(f'("{a}", "{b}")' for a, b in REPRO)
+    assert_sweep_clean(tmp_path, f'#languages(({items},), form: "inline")', tuple(a for a, _ in REPRO))
+
+
+SWEEP_TEMPLATES = [p for p in TEMPLATE_FILES if p.parent.name in ("templates", "bold-display", "color-band", "quiet-luxury", "swiss-grid")
+                   and p.name in ("resume.typ", "resume-2page.typ")]
+
+
+@pytest.mark.parametrize("src", SWEEP_TEMPLATES, ids=lambda p: str(p.relative_to(TEMPLATES)))
+def test_a_template_languages_line_never_strands_the_separator_over_a_width_sweep(tmp_path: Path, src: Path) -> None:
+    (line,) = LINE.findall(src.read_text("utf-8"))
+    body = line
+    for old, new in (("[Language]", "[English]"), ("[level as stated]", "[native]"), ("[Language]", "[Irish]"),
+                     ("[level as stated]", "[fluent, professional working proficiency in business]")):
+        body = body.replace(old, new, 1)
+    assert_sweep_clean(tmp_path, body, ("English", "Irish"))

@@ -139,5 +139,5 @@
 // ---------- Languages: as the facts state them; "Bilingual" only if two are fluent/native ----------
 // Optional section: keep it only per the Languages rule in references/steps/4-draft.md, otherwise delete it.
 #section("Languages")[
-#box[[Language] ([level as stated])\u{2002}#text(fill: ink)[·]]\u{2002}[Language] ([level as stated])
+[Language] ([level as stated])#sym.space.nobreak#sym.space.nobreak#text(fill: ink)[·]\u{2002}[Language] ([level as stated])
 ]
