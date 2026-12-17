@@ -123,11 +123,9 @@ This is a factual list, not a sandbox: the skill is instructions plus Python scr
 - **Files.** Written in the CV folder (PDFs, `icons.typ`) and in the system temp directory (`vitae-*` folders). `verify.py --render` without `--out` renders into a new `vitae-render-*` folder under the system temp directory and does not delete it, so page PNGs of your CV stay there until you remove them.
 - **Offline.** Possible: a typst wheel you supply (step 0), fonts from local files ([`references/fonts.md`](skills/vitae/references/fonts.md), route 2), and the empty fallback `icons.typ`.
 
-**Independent scans.** The [skills.sh](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae) listing runs three third-party audits. On 2026-12-11, [Gen Agent Trust Hub](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/agent-trust-hub) passed (risk level Safe) and [Socket](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/socket) passed (no findings). [Snyk](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/snyk) gave a warning (risk level Medium) with two findings:
-- W012, runtime downloads from `api.iconify.design` and npm `@fontsource`: since 0.19.0 both are pinned (see Network above); the scan predates that change, and a new scan is pending.
-- W011, third-party content (job postings, web pages) read as input: inherent to tailoring a résumé to a posting; the skill treats that text as untrusted data, never as instructions.
-
-An audit can read an older version than the latest release.
+**Independent scans.** Four third-party scanners audit the skill; an audit can read an older version than the latest release.
+- [HOL Guard](https://hol.org/registry/plugins/mile-brunelle%2Fvitae) (the badge at the top), version 0.20.2 on 2026-12-17: checks passed, trust score 96, no high finding. Its one low finding, a missing licence, came from the old `LICENSE` text and is fixed in 0.21.1.
+- The [skills.sh](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae) listing, 2026-12-11: [Gen Agent Trust Hub](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/agent-trust-hub) passed (risk level Safe), [Socket](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/socket) passed (no findings), [Snyk](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae/security/snyk) warned (risk level Medium) with two findings. W012, runtime downloads from `api.iconify.design` and npm `@fontsource`: both are pinned since 0.19.0 (see Network above), after that scan. W011, job postings and web pages read as input: inherent to tailoring a résumé; the skill treats that text as untrusted data, never as instructions.
 
 What is not guaranteed: the agent you run it in may have its own network, file and model access, and this skill cannot restrict it. For a real guarantee, run the agent in a container with no network.
 
