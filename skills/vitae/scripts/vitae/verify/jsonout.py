@@ -149,7 +149,7 @@ def run_json(argv: list[str], dispatch: Dispatch) -> tuple[int, None]:
     if (v := skill_version()) is not None:
         obj["version"] = v
     if mode != "doctor":
-        obj["file"] = (ns.pdf_gates or ns.typ) if ns else None
+        obj["file"] = (ns.pdf_gates or ns.docx_gates or ns.typ) if ns else None
         if ns and ns.pages is not None and ns.pages.isdigit():
             obj["pages_expected"] = int(ns.pages)
         if ns and ns.fill_min is not None and ns.fill_max is not None and ns.fill_min.isdigit() and ns.fill_max.isdigit():
