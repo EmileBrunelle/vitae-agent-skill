@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 ### Changed
 
 - `references/design/core.md` (62 KB) is split into `core.md`, `family-common.md` and `fonts-colour-icons.md` (text moved verbatim, every citation updated) so that no skill Markdown file exceeds the 800-line / 45 KiB per-read ceiling of agent harnesses such as Antigravity; a unit test now enforces the ceiling on every `.md` under `skills/vitae/`.
+- Trigger eval: the Claude adapter's turn cap is a named constant (`MAX_TURNS`); a cap of 3 was measured and does not fix the p9 miss, so it stays 1.
 
 ### Added
 

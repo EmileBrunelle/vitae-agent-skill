@@ -2,8 +2,11 @@
 
 Env: CFG   (required) isolated CLAUDE_CONFIG_DIR containing skills/vitae and credentials
      MODEL (default claude-sonnet-5-5)
-Fixed: --effort low --max-turns 1 (a one-turn cap cannot see past first-turn file exploration).
-With that cap, a first turn that ends on a tool call exits 1 with a result event of subtype
+Fixed: --effort low --max-turns MAX_TURNS. Raising the cap to 3 (2026-12-17, 3 runs per query) did
+not fix p9: after an exploring first turn the model asks for the resume instead of loading the skill,
+so the cap was left at 1. `triggered()` scans every assistant turn, so a higher cap adds no false
+trigger by construction.
+A run that ends on a tool call exits 1 with a result event of subtype
 `error_max_turns`: the run completed, so `completed()` accepts exactly that exit.
 """
 
@@ -11,11 +14,13 @@ import json
 import os
 from pathlib import Path
 
+MAX_TURNS = 1
+
 
 def command(query: str, workdir: Path) -> list[str]:
     return [
         "claude", "-p", query, "--model", os.environ.get("MODEL", "claude-sonnet-5-5"),
-        "--effort", "low", "--max-turns", "1", "--strict-mcp-config",
+        "--effort", "low", "--max-turns", str(MAX_TURNS), "--strict-mcp-config",
         "--output-format", "stream-json", "--verbose",
     ]  # fmt: skip
 
