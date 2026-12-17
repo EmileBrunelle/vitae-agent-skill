@@ -47,6 +47,8 @@ _PHONE = re.compile(r"(?<!\d)\+?\d[\d ().-]{7,}\d(?!\d)")
 _DATE = r"(?:\d{1,2}[./-]\d{1,2}[./-])?(?:19|20)\d{2}(?:[./-]\d{1,2}[./-]\d{1,2})?"
 _DATES = re.compile(rf"{_DATE}(?:\s*[-–/]\s*{_DATE})*")     # a date, or a range of dates: not a phone number
 PHONE_MIN_DIGITS = 9
+# no-break and thin spaces (French phone numbers), then the dash family, read as the ASCII characters the regexes know
+_PUNCT = {**dict.fromkeys(map(ord, "\u00a0\u202f\u2007\u2009"), " "), **dict.fromkeys([*range(0x2010, 0x2014), 0x2212], "-")}
 _SCAN_MAX = 100_000        # characters of one header/footer searched for contact details (bounds the regex work)
 CELL_MAX_CHARS = 60        # a one-row table is an alignment grid (role | date) only if every cell is ONE paragraph of at most this
 STRICT_NS = "http://purl.oclc.org/ooxml/"
@@ -88,6 +90,7 @@ def _tables(root: ET.Element) -> Iterator[tuple[str, int, int, int, bool]]:
 def _contact_like(text: str) -> bool:
     """An email, link or phone number. A phone candidate needs PHONE_MIN_DIGITS digits and must not be a date or year range
     (candidates over 40 characters are runs of digits and separators, never a number)."""
+    text = text.translate(_PUNCT)
     if _CONTACT.search(text):
         return True
     return any(len(g := m.group()) <= 40 and sum(c.isdecimal() for c in g) >= PHONE_MIN_DIGITS and not _DATES.fullmatch(g)

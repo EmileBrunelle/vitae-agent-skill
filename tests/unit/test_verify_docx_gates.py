@@ -442,7 +442,8 @@ def test_superscript_digit_columns_value_is_skipped(tmp_path):
 
 @pytest.mark.parametrize("text, warns", [("2019-2023", False), ("12.03.2024", False), ("2024-12-17", False),
                                          ("01.02.2020 - 03.04.2021", False), ("514-555-0199", True), ("+33 6 12 34 56 78", True),
-                                         ("(514) 555-2019", True), ("12 34 56 78", False), ("Ref 123-456-78", False)])
+                                         ("(514) 555-2019", True), ("12 34 56 78", False), ("+1\u00a0514\u00a0555\u00a00199", True), ("06\u202f12\u202f34\u202f56\u202f78", True),
+                                         ("514\u2013555\u20130199", True), ("2019\u20132023", False), ("Ref 123-456-78", False)])
 def test_header_dates_are_not_phone_numbers(tmp_path, text, warns):
     """Mutation: dropping the digit count (dates warn) or the date-range exclusion."""
     hdr = f"<w:hdr {NS}>{_p('Resume ' + text)}</w:hdr>"
