@@ -83,6 +83,15 @@ def test_one_line_split_by_a_glyph_less_gap_is_a_warning_not_a_fail(tmp_path: Pa
 
     res = _reading_order(doc("#h(8pt)"))
     assert res and {lvl for lvl, _ in res} == {Level.WARN}
-    assert any('"Irish (Leaving Cert. level)" belongs to Languages but reads under "Interests"' in m and "glyph-less gap" in m
+    assert any('"Irish (Leaving Cert. level)" belongs to Languages but reads under "Interests"' in m and "wide gap on one baseline" in m and "side column aligned with it" in m
                for _, m in res)
     assert _reading_order(doc("#h(0.5em)•#h(0.5em)")) == []
+
+
+def test_a_second_column_on_the_same_baseline_gets_the_column_wording_and_no_fail(tmp_path: Path) -> None:
+    """Two blocks of one line pushed to opposite edges (`h(1fr)`, the shape a side column sharing a baseline takes in
+    the content stream) are cut by poppler like a wide separator: the WARN words both causes and says to use one column."""
+    src = HEAD + section("Languages", "English (Native) #h(1fr) Irish (Leaving Cert. level)") + "*Interests*\n\nCoach of a team\n"
+    res = _reading_order(with_secs(build(tmp_path, src), ["Languages", "Interests"]))
+    assert res and {lvl for lvl, _ in res} == {Level.WARN}
+    assert any("a side column aligned with it" in m and "use one column" in m for _, m in res)

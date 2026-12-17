@@ -16,23 +16,24 @@ from pathlib import Path
 import pytest
 from harness import ROOT
 from pypdf import PdfReader
+from vitae.verify.text import check_bullet_chars
 
 pytestmark = pytest.mark.skipif(not (shutil.which("typst") and shutil.which("pdftotext")), reason="typst CLI / poppler missing")
 
 TEMPLATES = ROOT / "templates"
-LINE = re.compile(r"^\[Language\] \(\[level as stated\]\).*\[Language\]\]? \(\[level as stated\]\)$", re.MULTILINE)
+LINE = re.compile(r"^(?:#box\[)?\[Language\] \(\[level as stated\]\).*\[Language\]\]? \(\[level as stated\]\)$", re.MULTILINE)
 SECOND, HEADING = "Irish (Leaving Cert. level)", "INTERESTS"
 TEMPLATE_FILES = sorted(p for p in [TEMPLATES / "resume.typ", *TEMPLATES.glob("families/*/resume*.typ")] if LINE.search(p.read_text("utf-8")))
 
 
-def compile_pdf(tmp_path: Path, body: str, size: int) -> Path:
+def compile_pdf(tmp_path: Path, body: str, size: int, width: str = "21cm") -> Path:
     """`body` followed by a heading and a paragraph, against the real lib, at body size `size` pt."""
     for f in ("lib.typ", "icons.typ"):
         shutil.copy(TEMPLATES / f, tmp_path)
     typ, pdf = tmp_path / "cv.typ", tmp_path / "cv.pdf"
     typ.write_text(
         '#import "lib.typ": *\n#let accent = rgb("#214a48")\n#let accent2 = rgb("#3e2325")\n#let ink = rgb("#565c5c")\n'
-        f'#set page(width: 21cm, height: 12cm, margin: 2cm)\n#set text(font: "Liberation Sans", size: {size}pt)\n'
+        f'#set page(width: {width}, height: 12cm, margin: 2cm)\n#set text(font: "Liberation Sans", size: {size}pt)\n'
         f'{body}\n\n#v(8pt)\n#text(weight: "bold")[{HEADING}]\n\nCoach of a team\n', encoding="utf-8")
     subprocess.run(["typst", "compile", str(typ), str(pdf)], check=True, capture_output=True, text=True)
     return pdf
@@ -63,3 +64,38 @@ def test_a_template_languages_line_keeps_both_items_before_the_next_heading(tmp_
                      ("[level as stated]", "[Leaving Cert. level]")):
         body = body.replace(old, new, 1)
     assert_second_item_before_heading(compile_pdf(tmp_path, body, 10))
+
+
+def starts_with_marker(pdf: Path) -> list[str]:
+    """The extracted lines (plain and -layout) that start with a bullet character: what verify's stray-marker WARN catches."""
+    out: list[str] = []
+    for mode in ((), ("-layout",)):
+        txt = subprocess.run(["pdftotext", *mode, str(pdf), "-"], check=True, capture_output=True, text=True).stdout
+        out += check_bullet_chars(txt)
+    return out
+
+
+LONG = (("English", "native"), ("French", "fluent"), ("Irish", "Leaving Cert."), ("German", "conversational"), ("Spanish", "beginner"))
+
+
+def test_a_wrapped_languages_line_never_starts_with_the_separator(tmp_path: Path) -> None:
+    items = ", ".join(f'("{a}", "{b}")' for a, b in LONG)
+    pdf = compile_pdf(tmp_path, f'#languages(({items},), form: "inline")', 10, width="8cm")
+    flat = " ".join(subprocess.run(["pdftotext", str(pdf), "-"], check=True, capture_output=True, text=True).stdout.split())
+    assert flat.count("•") == 4 and len(subprocess.run(["pdftotext", "-layout", str(pdf), "-"], check=True, capture_output=True,
+                                                         text=True).stdout.splitlines()) > 4   # it did wrap
+    assert starts_with_marker(pdf) == []
+    pos = [flat.index(a) for a, _ in LONG]
+    assert pos == sorted(pos) and flat.index(HEADING) > pos[-1]
+    assert " ".join(p.extract_text() for p in PdfReader(pdf).pages).index("Spanish") > 0
+
+
+@pytest.mark.parametrize("src", TEMPLATE_FILES, ids=lambda p: str(p.relative_to(TEMPLATES)))
+def test_a_wrapped_template_languages_line_never_starts_with_the_separator(tmp_path: Path, src: Path) -> None:
+    (line,) = LINE.findall(src.read_text("utf-8"))
+    body = line
+    for old, new in (("[Language]", "[English]"), ("[level as stated]", "[native]"),
+                     ("[Language]", "[Irish]"), ("[level as stated]", "[Leaving Cert. level]")):
+        body = body.replace(old, new, 1)
+    for width in ("8cm", "8.6cm", "9.4cm", "10.5cm"):
+        assert starts_with_marker(compile_pdf(tmp_path, body, 10, width=width)) == [], width

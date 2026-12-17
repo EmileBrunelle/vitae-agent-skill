@@ -210,5 +210,5 @@ with the field's key terms in *bold*.]
 // ---------- Languages: as the facts state them; "Bilingual" only if two are fluent/native ----------
 // Optional section: keep it only per the Languages rule in references/steps/4-draft.md, otherwise delete it.
 #section("Languages")[
-[Language] ([level as stated])\u{2002}#box[#text(fill: ink)[·]\u{2002}[Language]] ([level as stated])
+#box[[Language] ([level as stated])\u{2002}#text(fill: ink)[·]]\u{2002}[Language] ([level as stated])
 ]

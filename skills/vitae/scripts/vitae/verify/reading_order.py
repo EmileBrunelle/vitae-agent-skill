@@ -155,21 +155,21 @@ def measure(raw: str, text: str, titles: Sequence[str], layout: bool = False) ->
 
 
 def reading_order_warning(got: ReadingOrder, mode: str) -> str | None:
-    """The WARN below the FAIL threshold: exactly one line read outside its section (no heading out of order), or a line
-    cut into pieces one of which reads outside it. It names the line, the heading it lands under, the cause and the
-    fix; None when there is neither."""
-    found = [(t, ln, h) for (t, ln), h in zip(got.moved, got.landed)] if len(got.moved) == 1 and not got.swapped else []
-    found += got.split
-    if not found:
+    """The WARN for a line cut into pieces on rows of their own, one piece read outside its section (`got.split`): it
+    names the piece, the heading it lands under, the cause and the fix; None when there is none. A single MOVED line
+    (found whole as a row elsewhere) stays silent: it is below MIN_MISPLACED, an extractor quirk, not a cut line."""
+    if not got.split:
         return None
-    title, ln, under = found[0]
+    title, ln, under = got.split[0]
     where = f'under "{under}"' if under else "before the first heading"
-    more = f" (and {len(found) - 1} more)" if len(found) > 1 else ""
-    count = "1 line read outside its own section" if len(found) == 1 else f"{len(found)} lines read outside their own section"
+    n = len(got.split)
+    count = "1 line cut in pieces reads partly outside its own section" if n == 1 else f"{n} lines cut in pieces read partly outside their own section"
+    more = f" (and {n - 1} more)" if n > 1 else ""
     return (f"reading order: {count} in pdftotext's {mode} mode "
-            f'("{ln[:50]}" belongs to {title} but reads {where}){more} — cause: a wide glyph-less gap (a drawn separator '
-            "or a large gap between two items of one line) splits the line for geometric extractors; fix: put a real "
-            "text separator (· or •) between the items or narrow the gap (references/ats.md)")
+            f'("{ln[:50]}" belongs to {title} but reads {where}){more} — cause: a wide gap on one baseline splits the line '
+            "for geometric extractors — a drawn separator or large space between items, or a side column aligned with it; "
+            "fix: put a real text separator (· or •) between items of one line; for a column layout, keep the column's "
+            "lines off the main text's baselines or use one column (references/ats.md)")
 
 
 def reading_order_defect(got: ReadingOrder, mode: str) -> str | None:

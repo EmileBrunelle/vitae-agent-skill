@@ -1693,6 +1693,10 @@
 }
 
 #let _lang-item(p) = if p.len() < 2 or p.at(1) == none { p.at(0) } else { [#p.at(0) (#p.at(1))] }
+// Items of one line joined by a separator glyph that is GLUED to the item before it (one box: `item`, a gap, the glyph) and
+// followed by a breakable gap: a wrapped line can end on the glyph, never start with it (a line-start marker is the stray
+// bullet of references/ats.md).
+#let _glue-sep(items, glue, gap) = items.enumerate().map(((i, it)) => if i < items.len() - 1 { [#box[#it#glue]#gap] } else { box(it) }).join()
 #let _languages-forms = ("inline", "lines", "table", "in-skills")
 #let languages(pairs, form: "inline", label: none) = {
   assert(form in _languages-forms, message: "languages form must be one of " + _languages-forms.join(", "))
@@ -1703,7 +1707,7 @@
     if items.len() > 0 { items.at(0) = [#note-axis("languages-form", form)#items.at(0)] }
     (label, items)
   } else if form == "inline" {
-    [#note-axis("languages-form", form)#pairs.map(p => box(_lang-item(p))).join([#h(0.5em)#text("•")#h(0.5em)])]
+    [#note-axis("languages-form", form)#_glue-sep(pairs.map(_lang-item), [#h(0.5em)#text("•")], [#h(0.5em)])]
   } else if form == "lines" {
     [#note-axis("languages-form", form)#context {
       let es = entry-sep-state.get()
