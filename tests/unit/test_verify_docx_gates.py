@@ -11,7 +11,8 @@ from pathlib import Path
 import pytest
 from _paths import ROOT
 from vitae.core.level import Finding, Level
-from vitae.verify.docx import DocxError, docx_gates, read_docx
+from vitae.verify.docx import docx_gates, read_docx
+from vitae.verify.docx_xml import DocxError
 from vitae.verify.gates import make_context
 
 pytestmark = pytest.mark.markdown   # the placeholder gate and --json read the real templates and SKILL.md
@@ -71,7 +72,7 @@ def test_multi_row_table_warns_with_where_cause_and_fix(tmp_path):
     found = _findings(_docx(tmp_path, f"<w:tbl>{row}{row}</w:tbl>"))["docx-tables"]
     assert [lvl for lvl, _ in found] == [Level.WARN]
     msg = found[0][1]
-    assert "2 rows x 2 columns" in msg and '"Skills Python' in msg and "cause:" in msg and "fix:" in msg and "ats.md" in msg
+    assert "2 rows x 2 columns" in msg and 'starting "Skills"' in msg and "cause:" in msg and "fix:" in msg and "ats.md" in msg
 
 
 def test_single_row_table_is_info_not_warn(tmp_path):
@@ -176,7 +177,7 @@ def test_oversize_uncompressed_is_refused(tmp_path, monkeypatch):
 
 
 def test_oversize_part_is_refused_on_bytes_read(tmp_path, monkeypatch):
-    monkeypatch.setattr("vitae.verify.docx.MAX_PART", 100)
+    monkeypatch.setattr("vitae.verify.docx_xml.MAX_PART", 100)
     with pytest.raises(DocxError, match="once decompressed"):
         read_docx(_docx(tmp_path, _p("x" * 500)))
 
@@ -253,3 +254,111 @@ def test_dtd_refused_whatever_the_encoding_or_prefix(tmp_path):
             z.writestr("word/document.xml", data)
         with pytest.raises(DocxError, match="DOCTYPE"):
             read_docx(str(f))
+
+
+def _zip_with(path: Path, files: dict[str, str | bytes], compression: int = zipfile.ZIP_DEFLATED) -> str:
+    with zipfile.ZipFile(path, "w", compression) as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    return str(path)
+
+
+def test_corrupt_compressed_data_is_a_clean_error(tmp_path):
+    """A valid central directory over a damaged deflate stream: DocxError, no zlib.error traceback, --json a clean object.
+    Mutation: removing zlib.error from ZIP_ERRORS."""
+    f = Path(_zip_with(tmp_path / "bad.docx", {"word/document.xml": _doc(_p("hello world " * 400))}))
+    raw = bytearray(f.read_bytes())
+    start = 30 + len("word/document.xml")          # first byte of the stream: make it an invalid block type
+    raw[start] = 0xFF
+    f.write_bytes(bytes(raw))
+    with pytest.raises(DocxError, match="corrupt"):
+        read_docx(str(f))
+    r = _run("--docx-gates", str(f), "--json")
+    assert r.returncode == 2 and "Traceback" not in r.stderr and json.loads(r.stdout)["verdict"] == "ERROR"
+
+
+def test_unsupported_compression_is_a_clean_error(tmp_path):
+    f = Path(_zip_with(tmp_path / "m.docx", {"word/document.xml": _doc(CLEAN)}, zipfile.ZIP_STORED))
+    mutated = bytearray(f.read_bytes())
+    mutated[8:10] = (99).to_bytes(2, "little")     # local header: unknown method 99
+    cd = mutated.rfind(b"PK\x01\x02")
+    mutated[cd + 10:cd + 12] = (99).to_bytes(2, "little")
+    f.write_bytes(bytes(mutated))
+    with pytest.raises(DocxError):
+        read_docx(str(f))
+
+
+def test_deep_nesting_has_no_recursion_error(tmp_path):
+    """5000 nested runs and 3000 nested tables: a result or a DocxError, never RecursionError.
+    Mutation: a recursive walk."""
+    n = 5000
+    body = "<w:p>" + "<w:r>" * n + "<w:t>deep</w:t>" + "</w:r>" * n + "</w:p>"
+    tbl = "<w:tbl><w:tr><w:tc>" * 3000 + _p("x") + "</w:tc></w:tr></w:tbl>" * 3000
+    try:
+        d = read_docx(_docx(tmp_path, body + tbl))
+    except DocxError:
+        return
+    assert "deep" in d.text and len(d.tables) == 3000
+
+
+def test_rows_inside_sdt_are_counted(tmp_path):
+    """w:tbl/w:sdt/w:sdtContent/w:tr: three rows, a multi-row WARN, not a one-row INFO. Mutation: findall on direct children."""
+    row = "<w:tr><w:tc>" + _p("a") + "</w:tc></w:tr>"
+    body = f"<w:tbl><w:sdt><w:sdtContent>{row}{row}{row}</w:sdtContent></w:sdt></w:tbl>"
+    path = _docx(tmp_path, body)
+    assert read_docx(path).tables[0][1] == 3
+    assert [lvl for lvl, _ in _findings(path)["docx-tables"]] == [Level.WARN]
+
+
+def test_paragraphs_inside_sdt_cell_make_it_not_a_grid(tmp_path):
+    cell = "<w:sdt><w:sdtContent>" + _p("one") + _p("two") + "</w:sdtContent></w:sdt>"
+    assert _levels(_docx(tmp_path, _cells(cell, _p("x"))), "docx-tables") == {Level.WARN}
+
+
+def test_main_part_is_resolved_from_rels(tmp_path):
+    """The main part is word/document2.xml; its header comes from its own rels (absolute and relative targets).
+    Mutation: reading word/document.xml by name."""
+    pkg = "http://schemas.openxmlformats.org/package/2006/relationships"
+    ot = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    root = f'<Relationships xmlns="{pkg}"><Relationship Id="r1" Type="{ot}/officeDocument" Target="/word/document2.xml"/></Relationships>'
+    rels = (f'<Relationships xmlns="{pkg}"><Relationship Id="h" Type="{ot}/header" Target="hdr/h9.xml"/>'
+            f'<Relationship Id="f" Type="{ot}/footer" Target="/word/f1.xml"/></Relationships>')
+    f = _zip_with(tmp_path / "m.docx", {
+        "_rels/.rels": root, "word/document2.xml": _doc(_p("Main part text")), "word/_rels/document2.xml.rels": rels,
+        "word/hdr/h9.xml": f"<w:hdr {NS}>{_p('jane@mail.test')}</w:hdr>", "word/f1.xml": f"<w:ftr {NS}>{_p('Page')}</w:ftr>",
+        "word/header7.xml": f"<w:hdr {NS}>{_p('unreferenced')}</w:hdr>"})
+    d = read_docx(f)
+    assert d.text == "Main part text" and [n for n, _ in d.headers] == ["word/hdr/h9.xml", "word/f1.xml"]
+
+
+def test_rels_target_leaving_the_package_is_refused(tmp_path):
+    pkg = "http://schemas.openxmlformats.org/package/2006/relationships"
+    root = f'<Relationships xmlns="{pkg}"><Relationship Id="r" Type="x/officeDocument" Target="../../etc/doc.xml"/></Relationships>'
+    with pytest.raises(DocxError, match="leaves the package"):
+        read_docx(_zip_with(tmp_path / "e.docx", {"_rels/.rels": root, "word/document.xml": _doc(CLEAN)}))
+
+
+def test_run_letter_spacing_warns_and_paragraph_spacing_does_not(tmp_path):
+    """Mutation: reading w:pPr/w:spacing as character spacing (the second case would warn), or ignoring rPr/spacing."""
+    run = '<w:p><w:r><w:rPr><w:spacing w:val="60"/></w:rPr><w:t>EDUCATION</w:t></w:r></w:p>'
+    para = '<w:p><w:pPr><w:spacing w:before="240" w:after="120" w:val="60"/></w:pPr><w:r><w:t>EDUCATION</w:t></w:r></w:p>'
+    found = _findings(_docx(tmp_path, run))["docx-letter-spacing"]
+    assert [lvl for lvl, _ in found] == [Level.WARN]
+    assert '"EDUCATION" (+3 pt)' in found[0][1] and "letterspacing" in found[0][1] and "Normal" in found[0][1]
+    assert _levels(_docx(tmp_path, para), "docx-letter-spacing") == {Level.OK}
+
+
+def test_style_letter_spacing_is_followed(tmp_path):
+    """A character style and a paragraph style with spacing, used in the body; an unused one is not reported."""
+    styles = (f'<w:styles {NS}><w:style w:styleId="Wide"><w:rPr><w:spacing w:val="40"/></w:rPr></w:style>'
+              '<w:style w:styleId="Head"><w:rPr><w:spacing w:val="20"/></w:rPr></w:style>'
+              '<w:style w:styleId="Unused"><w:rPr><w:spacing w:val="90"/></w:rPr></w:style></w:styles>')
+    body = ('<w:p><w:r><w:rPr><w:rStyle w:val="Wide"/></w:rPr><w:t>SKILLS</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:pStyle w:val="Head"/></w:pPr><w:r><w:t>EXPERIENCE</w:t></w:r></w:p>' + _p("plain"))
+    d = read_docx(_docx(tmp_path, body, parts={"word/styles.xml": styles}))
+    assert sorted(d.tracked) == [("EXPERIENCE", 20), ("SKILLS", 40)]
+
+
+def test_negative_spacing_is_not_letter_tracking(tmp_path):
+    run = '<w:p><w:r><w:rPr><w:spacing w:val="-10"/></w:rPr><w:t>CONDENSED</w:t></w:r></w:p>'
+    assert read_docx(_docx(tmp_path, run)).tracked == ()

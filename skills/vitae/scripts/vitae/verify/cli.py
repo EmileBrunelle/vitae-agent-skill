@@ -89,7 +89,8 @@ from vitae.core.base import FOOTER_GATE, HIDDEN_PPI, DetailRow
 from vitae.core.cliargs import Parser
 from vitae.core.env import pdf_backend, preflight
 from vitae.verify.cv import ALLOW_REFUSED, PageTarget, check_all, check_cv, placeholders_allowed, refuse_academic
-from vitae.verify.docx import DOCX_GATES_NOTE, DocxError, docx_gates, read_docx
+from vitae.verify.docx import DOCX_GATES_NOTE, docx_gates, read_docx
+from vitae.verify.docx_xml import DocxError
 from vitae.verify.foreign import PDF_GATES, PDF_GATES_NOTE
 from vitae.verify.gates import LAYOUT_GATES, PYPDF_NOTE, make_context
 from vitae.verify.pdf import extract_text, pdf_unreadable, render_crops, render_pages
