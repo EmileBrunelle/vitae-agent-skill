@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 ### Fixed
 
 - `languages(form: "inline")` and the Languages line of the résumé templates (`resume.typ` and nine families) joined the items with a drawn dot between two 8 pt gaps. Poppler's default `pdftotext` (also `verify.py --text`) cut the line at that glyph-less gap and read the second language after the next section heading ("Irish (Leaving Cert. level)" under INTERESTS); pypdf, pypdfium2, `-raw` and `-layout` were not affected. The separator is now a real "•" with 0.5em either side, glued to the item before it by two no-break spaces so a wrapped line can end on it but never start with it or strand it alone (a box around the whole item did, measured over column widths 50 to 140 pt), which keeps the line whole in every extractor (measured at 8 to 12 pt: a glyph-less gap over about 0.35em, or a gap over 0.7em around a glyph, splits it). Regression tests render each construct above a heading and read it back with `pdftotext`, `-layout` and pypdf.
+- GitHub now detects the MIT licence: `LICENSE` (root and `skills/vitae/`) is the exact canonical MIT text, so licensee no longer reports "Other" (NOASSERTION), which indexers had inherited. The third-party notices (Iconify icon sets, typefaces) that followed the licence text moved verbatim to `THIRD_PARTY_NOTICES.md`; a unit test guards both files.
 
 ### Changed
 
