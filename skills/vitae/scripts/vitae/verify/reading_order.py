@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from vitae.verify.pdf import poppler_text
 
@@ -26,11 +26,16 @@ MIN_LAYOUT_LINE = 8   # shorter lines are found by chance inside a -layout row
 class ReadingOrder:
     """The measured defect of one extraction: `moved` section lines read outside their section (section title, the
     line as extracted), `swapped` headings out of order; `judged` is how many sections could be located in both
-    extractions, `unlocated` the titles that could not."""
+    extractions, `unlocated` the titles that could not. `landed` names, for each moved line (same order), the heading it
+    reads under in this extraction (empty before the first heading); informative, not part of the comparison.
+    `split` lists (section, piece, heading it reads under) for a line cut into pieces on rows of their own whose piece
+    reads outside the section (see `_pieces`): never a FAIL, a WARN naming the cause (`reading_order_warning`)."""
     moved: list[tuple[str, str]]
     swapped: list[str]
     judged: int
     unlocated: list[str]
+    landed: list[str] = field(default_factory=list[str], compare=False)
+    split: list[tuple[str, str, str]] = field(default_factory=list[tuple[str, str, str]], compare=False)
 
 
 def raw_text(pdf: str) -> str:
@@ -93,6 +98,22 @@ def _raw_rows(rows: Sequence[_Row], heads: Sequence[str]) -> list[int | None]:
     return found
 
 
+def _pieces(ln: str, tr: Sequence[_Row]) -> list[int]:
+    """Rows of `tr` that, read one after the other, spell the squashed line `ln`: the line as a geometric extractor
+    cuts it at a wide glyph-less gap into pieces on rows of their own. Each piece is a row that occurs once in `tr`;
+    the longest one that continues `ln` is taken. Empty when no such cover exists or the line is one piece."""
+    by_len = sorted((i for i, t in enumerate(tr) if t.full and t.full in ln), key=lambda i: -len(tr[i].full))
+    cover: list[int] = []
+    pos = 0
+    while pos < len(ln):
+        nxt = next((i for i in by_len if ln.startswith(tr[i].full, pos) and sum(t.full == tr[i].full for t in tr) == 1), None)
+        if nxt is None:
+            return []
+        cover.append(nxt)
+        pos += len(tr[nxt].full)
+    return cover if len(cover) > 1 else []
+
+
 def measure(raw: str, text: str, titles: Sequence[str], layout: bool = False) -> ReadingOrder:
     """The defect of `text` (default or `-layout` extraction) against the raw order; empty when every section located
     in both is contiguous. A section whose heading is not found as its own line in either is not judged."""
@@ -104,7 +125,8 @@ def measure(raw: str, text: str, titles: Sequence[str], layout: bool = False) ->
     counts = Counter(r.full for r in rr)
     ends = sorted(r for r in raw_at if r is not None)
     swapped: list[str] = []
-    moved: list[tuple[str, str]] = []
+    moved: list[tuple[str, str, str]] = []
+    split: list[tuple[str, str, str]] = []
     for pos, k in enumerate(judged):
         start = raw_at[k]
         lo = text_at[k]
@@ -121,9 +143,33 @@ def measure(raw: str, text: str, titles: Sequence[str], layout: bool = False) ->
             if not ln or counts[ln] != 1 or any(ln in h for h in heads) or (layout and len(ln) < MIN_LAYOUT_LINE):
                 continue
             at = [i for i, t in enumerate(tr) if (ln in t.full if layout else ln == t.full)]
+            cut = not at and not layout   # the line is not a row of its own: look for it cut in pieces
+            if cut:
+                at = [i for i in _pieces(ln, tr) if not lo < i < hi][:1]
             if at and not any(lo < i < hi for i in at):
-                moved.append((titles[k], tr[at[0]].original))
-    return ReadingOrder(sorted(set(moved), key=lambda m: m[1]), swapped, len(judged), unlocated)
+                above = [(text_at[j], titles[j]) for j in judged if (text_at[j] or 0) < at[0]]
+                (split if cut else moved).append((titles[k], tr[at[0]].original, max(above)[1] if above else ""))
+    uniq = sorted(set(moved), key=lambda m: m[1])
+    return ReadingOrder([(t, ln) for t, ln, _ in uniq], swapped, len(judged), unlocated, [h for _, _, h in uniq],
+                        sorted(set(split), key=lambda m: m[1]))
+
+
+def reading_order_warning(got: ReadingOrder, mode: str) -> str | None:
+    """The WARN for a line cut into pieces on rows of their own, one piece read outside its section (`got.split`): it
+    names the piece, the heading it lands under, the cause and the fix; None when there is none. A single MOVED line
+    (found whole as a row elsewhere) stays silent: it is below MIN_MISPLACED, an extractor quirk, not a cut line."""
+    if not got.split:
+        return None
+    title, ln, under = got.split[0]
+    where = f'under "{under}"' if under else "before the first heading"
+    n = len(got.split)
+    count = "1 line cut in pieces reads partly outside its own section" if n == 1 else f"{n} lines cut in pieces read partly outside their own section"
+    more = f" (and {n - 1} more)" if n > 1 else ""
+    return (f"reading order: {count} in pdftotext's {mode} mode "
+            f'("{ln[:50]}" belongs to {title} but reads {where}){more} — cause: a wide gap on one baseline splits the line '
+            "for geometric extractors — a drawn separator or large space between items, or a side column aligned with it; "
+            "fix: put a real text separator (· or •) between items of one line; for a column layout, keep the column's "
+            "lines off the main text's baselines or use one column (references/ats.md)")
 
 
 def reading_order_defect(got: ReadingOrder, mode: str) -> str | None:

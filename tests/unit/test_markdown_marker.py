@@ -19,6 +19,7 @@ TMP_ONLY = {  # module -> why it is not a repo-Markdown reader
     "tests/integration/test_family_drawn_lines_gate.py": "quotes verify FAIL lines (which name SKILL.md, references/) as xfail reasons; reads no repo file",
     "tests/integration/test_behaviour.py": "tests/language/*-facts.md compiled with typst: ci.yml runs it (tests/**/*.md stay in its paths)",
     "tests/unit/test_reading_order_boundaries.py": "quotes the FAIL cause (names references/ats.md); reads no repo file",
+    "tests/unit/test_reading_order.py": "quotes the WARN fix wording (names references/ats.md); reads no repo file",
     "tests/unit/test_gates_facts_query.py": "facts.md written in tmp_path",
     "tests/unit/test_input_limits.py": "facts.md written in tmp_path",
     "tests/unit/test_verify_cli_snapshot.py": "SKILL.md copied into a tmp_path skill copy (the version the gate prints)",

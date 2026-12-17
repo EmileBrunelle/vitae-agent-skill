@@ -70,3 +70,28 @@ def test_without_poppler_the_gate_warns_that_it_did_not_run(tmp_path: Path) -> N
     ctx = replace(with_secs(build(tmp_path, HEAD + section("Experience", JOBS) + section("Skills", SIDE)), ["Experience", "Skills"]), backend="pypdf")
     ((lvl, msg),) = _reading_order(ctx)
     assert lvl is Level.WARN and "not checked" in msg and "pypdf" in msg
+
+
+def test_one_line_split_by_a_glyph_less_gap_is_a_warning_not_a_fail(tmp_path: Path) -> None:
+    """A line cut at a wide gap with no glyph in it (a drawn dot, an `h()`) is read by poppler after the next heading:
+    one moved line is below the FAIL threshold (it can be an extractor quirk) but the author is told the line, the
+    heading it lands under, the cause and the fix. The same line with a real glyph in the gap says nothing."""
+    def doc(gap: str) -> VerifyContext:
+        langs = f"English (Native) {gap} Irish (Leaving Cert. level)"
+        src = HEAD + section("Languages", langs) + "*Interests*\n\nCoach of a team\n"
+        return with_secs(build(tmp_path, src), ["Languages", "Interests"])
+
+    res = _reading_order(doc("#h(8pt)"))
+    assert res and {lvl for lvl, _ in res} == {Level.WARN}
+    assert any('"Irish (Leaving Cert. level)" belongs to Languages but reads under "Interests"' in m and "wide gap on one baseline" in m and "side column aligned with it" in m
+               for _, m in res)
+    assert _reading_order(doc("#h(0.5em)•#h(0.5em)")) == []
+
+
+def test_a_second_column_on_the_same_baseline_gets_the_column_wording_and_no_fail(tmp_path: Path) -> None:
+    """Two blocks of one line pushed to opposite edges (`h(1fr)`, the shape a side column sharing a baseline takes in
+    the content stream) are cut by poppler like a wide separator: the WARN words both causes and says to use one column."""
+    src = HEAD + section("Languages", "English (Native) #h(1fr) Irish (Leaving Cert. level)") + "*Interests*\n\nCoach of a team\n"
+    res = _reading_order(with_secs(build(tmp_path, src), ["Languages", "Interests"]))
+    assert res and {lvl for lvl, _ in res} == {Level.WARN}
+    assert any("a side column aligned with it" in m and "use one column" in m for _, m in res)
