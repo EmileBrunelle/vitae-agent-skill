@@ -2,15 +2,22 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
-## Unreleased
+## 0.20.0 - 2026-12-17
 
 ### Changed
 
 - `requirements-ci.txt` renamed to `requirements.lock` (same hash lock; the name is one scanners recognise as a lockfile). `pip install --require-hashes -r requirements.lock` is unchanged.
 - CI toolchain pins bumped: pyyaml 6.0.5, mypy 2.5.0, ruff 0.17.7, pytest-xdist 3.9.0, hypothesis 6.177.1 (`ci` and `test` groups); `requirements.lock` regenerated (pypdf 7.4.0). Runtime floors in the PEP 723 headers are unchanged. `docs.yml` now installs the same hash-locked `requirements.lock` as `ci.yml` instead of its own hand-copied, unhashed pins.
+- Trigger runner: an optional adapter hook `completed()` lets an adapter say a run finished despite a non-zero exit; the Claude adapter counts an `error_max_turns` exit as a finished run (Claude Code 2.1.351 exits 1 there).
+- Tests: the `Compiler.eval` test doubles are defined through an alias.
 
 ### Added
 
+- **Evaluate mode**: assess an existing CV (PDF, DOCX or text), optionally against a posting; report only, nothing is built (`references/evaluate-mode.md`).
+- **Update mode**: refresh or tailor an existing vitae project as a new sibling version folder; the design is kept and the original is untouched; the academic route goes through `verify_academic.py` (`references/update-mode.md`).
+- `verify.py --pdf-gates cv.pdf`: source-free extraction checks on a PDF vitae did not build. extraction-empty, letterspacing, soft-hyphens, placeholders and hidden-text can FAIL; orphaned-date WARNs. no-split and bullet-chars are left out because they false-FAIL on foreign PDFs. The banner counts warnings, and the pypdf backend prints an indicative-extraction note.
+- Evals 5 `evaluate-only` and 6 `update-existing`, plus 2 trigger queries. Measured on claude-sonnet-5-5 at effort medium: evals 6/8 to 8/8 and 5/7 to 7/7; triggers 21/22, 0 false triggers.
+- Empty `.codexignore` at the root (the HOL scanner checks the plugin root).
 - `.github/dependabot.yml`: GitHub Actions only, monthly, one grouped pull request at a time (the pinned action SHAs go stale; vitae merges that PR locally).
 - Test guard that the Codex marketplace entry resolves to a plugin whose `skills` path Codex accepts (not `./`) and that contains a `SKILL.md`.
 - CI `hol-scan` job: runs `hashgraph-online/ai-plugin-scanner-action` (SHA-pinned) with `min_score: 70`, a floor under the current HOL score; read-only, no SARIF upload, no publish hint. `report_to_hol` stays off: the scanner reports only in single-plugin scope, and vitae's folders each carry several manifests.
