@@ -173,6 +173,12 @@ jobs:
   hol-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # id-token: write lets report_to_hol prove which repo/commit/run sent the summary (OIDC token whose audience is the
+    # sha256 of the exact body). The summary is score, grade and finding counts only: no code, no finding text.
+    # Job-level permissions replace the workflow's, so contents: read is restated.
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -181,5 +187,5 @@ jobs:
           plugin_dir: "."
           min_score: "70"
           upload_sarif: "false"
-          report_to_hol: "false"
+          report_to_hol: "true"
           publish_hint: "false"
