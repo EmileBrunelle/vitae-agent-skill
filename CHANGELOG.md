@@ -6,7 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 
 ### Changed
 
-- CI toolchain pins bumped: pyyaml 6.0.5, mypy 2.5.0, ruff 0.17.7, pytest-xdist 3.9.0, hypothesis 6.177.1 (`ci` and `test` groups); `requirements-ci.txt` regenerated (pypdf 7.4.0). Runtime floors in the PEP 723 headers are unchanged.
+- CI toolchain pins bumped: pyyaml 6.0.5, mypy 2.5.0, ruff 0.17.7, pytest-xdist 3.9.0, hypothesis 6.177.1 (`ci` and `test` groups); `requirements-ci.txt` regenerated (pypdf 7.4.0). Runtime floors in the PEP 723 headers are unchanged. `docs.yml` now installs the same hash-locked `requirements-ci.txt` as `ci.yml` instead of its own hand-copied, unhashed pins.
 
 ### Added
 
