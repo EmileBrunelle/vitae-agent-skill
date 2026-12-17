@@ -173,12 +173,8 @@ jobs:
   hol-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # id-token: write lets report_to_hol prove which repo/commit/run sent the summary (OIDC token whose audience is the
-    # sha256 of the exact body). The summary is score, grade and finding counts only: no code, no finding text.
-    # Job-level permissions replace the workflow's, so contents: read is restated.
-    permissions:
-      contents: read
-      id-token: write
+    # report_to_hol is off: hol-guard v3.62.0 sends the CI report only in single-plugin scope (scanner.py:612), and
+    # both the root and skills/vitae hold several manifests (Claude, Codex, Cursor), so a report is never sent.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -188,15 +184,4 @@ jobs:
           min_score: "70"
           upload_sarif: "false"
           report_to_hol: "false"
-          publish_hint: "false"
-
-      # The root scan above sees two plugins (. and skills/vitae, which carries its own manifests), so it runs in
-      # repository scope, where the scanner skips report_to_hol. This step scans the shipped skill folder alone
-      # (plugin scope) and sends the summary.
-      - uses: hashgraph-online/ai-plugin-scanner-action@5dcda50129c310b1c3c6865e57c1904e45d5cd14 # v1.2.827
-        with:
-          plugin_dir: "skills/vitae"
-          min_score: "70"
-          upload_sarif: "false"
-          report_to_hol: "true"
           publish_hint: "false"

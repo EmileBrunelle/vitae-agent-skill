@@ -12,7 +12,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 
 - `.github/dependabot.yml`: GitHub Actions only, monthly, one grouped pull request at a time (the pinned action SHAs go stale; vitae merges that PR locally).
 - Test guard that the Codex marketplace entry resolves to a plugin whose `skills` path Codex accepts (not `./`) and that contains a `SKILL.md`.
-- CI `hol-scan` job: runs `hashgraph-online/ai-plugin-scanner-action` (SHA-pinned) with `min_score: 70`, a floor under the current HOL score; no SARIF upload, no publish hint; a second step scans `skills/vitae` alone (the scanner reports only in single-plugin scope) and its `report_to_hol` sends the score summary (score, grade, finding counts; no code or finding text) to hol.org, authenticated by a job-scoped `id-token: write` OIDC token.
+- CI `hol-scan` job: runs `hashgraph-online/ai-plugin-scanner-action` (SHA-pinned) with `min_score: 70`, a floor under the current HOL score; read-only, no SARIF upload, no publish hint. `report_to_hol` stays off: the scanner reports only in single-plugin scope, and vitae's folders each carry several manifests.
 
 ## 0.19.2 - 2026-12-11
 
