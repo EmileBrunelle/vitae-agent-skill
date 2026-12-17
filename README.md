@@ -85,7 +85,7 @@ Needs [Typst and Python 3.11+](#requirements). Once installed, `python3 skills/v
 |---|---|
 | Claude Code (plugin, recommended) | `/plugin marketplace add EmileBrunelle/vitae-agent-skill`, then `/plugin install vitae@vitae-agent-skill` |
 | Claude Code, Codex, Cursor, opencode and other agents ([skills CLI](https://skills.sh)) | `npx skills add EmileBrunelle/vitae-agent-skill` |
-| Antigravity CLI (`agy`) | `agy plugin install https://github.com/EmileBrunelle/vitae-agent-skill`, or copy `skills/vitae` to `~/.gemini/config/skills/vitae/` (user-wide) or `.agents/skills/vitae/` (workspace) |
+| Antigravity CLI (`agy`) | `agy plugin install https://github.com/EmileBrunelle/vitae-agent-skill`, or copy `skills/vitae` to `~/.gemini/config/skills/vitae/` (user-wide, takes precedence), `~/.agents/skills/vitae/` (user-wide) or `.agents/skills/vitae/` (workspace) |
 | GitHub Copilot CLI | `copilot plugin install EmileBrunelle/vitae-agent-skill` |
 | Kiro | Add Custom Power, then "Import power from GitHub" with `https://github.com/EmileBrunelle/vitae-agent-skill` |
 | claude.ai (upload) | Zip the `vitae/` folder itself, so that `vitae/SKILL.md` is at the top of the archive |
