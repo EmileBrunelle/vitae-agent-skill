@@ -2,9 +2,9 @@
 the claude adapter accepts exit 1 only when the last result event is `error_max_turns`."""
 import json
 import sys
-from types import ModuleType
 from collections.abc import Mapping
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
