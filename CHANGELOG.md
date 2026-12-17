@@ -2,6 +2,12 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## Unreleased
+
+### Fixed
+
+- GitHub now detects the MIT licence: `LICENSE` (root and `skills/vitae/`) is the exact canonical MIT text, so licensee no longer reports "Other" (NOASSERTION), which indexers had inherited. The third-party notices (Iconify icon sets, typefaces) that followed the licence text moved verbatim to `THIRD_PARTY_NOTICES.md`; a unit test guards both files.
+
 ## 0.21.0 - 2026-12-17
 
 ### Changed
