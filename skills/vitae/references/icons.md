@@ -1,6 +1,6 @@
 # Icons — provenance and sourcing
 
-Where the contact-line marks and the family devices come from. Drafting rules (which icon style, which colour, all-or-nothing) stay in [`references/design/core.md`](design/core.md) § Contact icons; this file is only for provenance and for adding a mark.
+Where the contact-line marks and the family devices come from. Drafting rules (which icon style, which colour, all-or-nothing) stay in [`references/design/fonts-colour-icons.md`](design/fonts-colour-icons.md) § Contact icons; this file is only for provenance and for adding a mark.
 
 **Where the devices come from: harvested, not imagined.** Every device in every family recipe is traceable to a real page — a published CV, a design tradition with a name and canonical practitioners, a template gallery's expressive vocabulary — and never to "what would look creative here". This is a method, not a courtesy: an agent inventing devices converges on the same three or four obvious ones, which is the clone problem again one level up. So the loop is: **search for real examples first, name the current or the source, extract the concrete device (what is drawn, where, doing what job), check it against the invariants — extraction first — then attribute it to one to three families as a trait.** Never to all of them. A device that fails extraction goes into [`ats.md`](ats.md) with its measured failure instead of being quietly dropped; a device that passes goes in with its proof. The same rule governs [`design/draw-rules.md`](design/draw-rules.md) § Guided creation.
 

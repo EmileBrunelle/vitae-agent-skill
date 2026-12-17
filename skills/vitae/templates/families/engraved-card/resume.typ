@@ -171,7 +171,7 @@ with the field's key terms in *bold*.]
 ]
 
 // ---------- Skills: a few rows, one per category the facts support, items as the facts word them (no gloss, no expansion); fewer rows when facts are thin ----------
-// LINE INTEGRITY (core.md § Rules common to every family): every row holds
+// LINE INTEGRITY (family-common.md § Rules common to every family): every row holds
 // ONE line. A row that wraps becomes two rows — more rows with fewer items
 // each is the prescribed fix and costs the page nothing.
 #section("Skills")[
@@ -183,7 +183,7 @@ with the field's key terms in *bold*.]
 // ---------- No soft-skills section, on purpose ----------
 // The engraved-card register is terse, and an evidence-line soft-skills
 // section is the one section a formal card would not have carried. Dropping a
-// section is a documented option of the label system (core.md § Section
+// section is a documented option of the label system (family-common.md § Section
 // labels), not a fill trick; it also buys this family its airy gabarit: with
 // 2cm margins, eight sections of the reference content do not hold one page
 // and seven do (measured both ways).

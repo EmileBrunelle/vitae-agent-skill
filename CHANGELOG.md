@@ -2,6 +2,12 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## Unreleased
+
+### Changed
+
+- `references/design/core.md` (62 KB) is split into `core.md`, `family-common.md` and `fonts-colour-icons.md` (text moved verbatim, every citation updated) so that no skill Markdown file exceeds the 800-line / 45 KiB per-read ceiling of agent harnesses such as Antigravity; a unit test now enforces the ceiling on every `.md` under `skills/vitae/`.
+
 ## 0.20.2 - 2026-12-17
 
 ### Changed

@@ -31,8 +31,8 @@
 #let muted = pal.ink
 #let dark = pal.dark
 
-#let ic-col = muted        // the family decides this colour (core.md)
-#let mk = marks(ic-col)    // email · LinkedIn · GitHub · site; any listed mark may replace the site's (core.md)
+#let ic-col = muted        // the family decides this colour (fonts-colour-icons.md)
+#let mk = marks(ic-col)    // email · LinkedIn · GitHub · site; any listed mark may replace the site's (fonts-colour-icons.md)
 
 // Paper: "us-letter" (Canada/USA) or "a4" (most of the rest) — see regional.md
 #set page(paper: "us-letter", margin: (x: 1.5cm, top: 1.2cm, bottom: 1.2cm))
@@ -80,7 +80,7 @@
 
 // ---------- Header (centered; platform marks only, no generic icons) ----------
 // The marks are vector and emit no text; the readable URL beside each one is
-// what an ATS reads. Colour them per the chosen family (core.md § Contact icons).
+// what an ATS reads. Colour them per the chosen family (fonts-colour-icons.md § Contact icons).
 #align(center)[
   #text(font: ("Montserrat", "Noto Sans", "Liberation Sans"),
     size: 23pt, weight: "bold")[#doc-name]

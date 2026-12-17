@@ -31,9 +31,9 @@ three creative ones, hard-edge, avant-poster and gutter-rail): they get a second
 hue with its own named jobs, derived by the family's harmony rule and validated
 in the same draw — if hue B fails its contrast the whole palette is re-drawn, so
 an invalid pair can never be emitted. The other eight stay monochrome by design;
-see references/design/core.md § Duotone.
+see references/design/fonts-colour-icons.md § Duotone.
 
-The curated gamuts in references/design/core.md stay the defaults and the worked
+The curated gamuts in references/design/fonts-colour-icons.md stay the defaults and the worked
 examples; this generator extends past them when a candidate wants a hue that
 is not in the list. Invariants hold at every level of the dial: contrast
 validated on the real background, the accent keeps the role its family

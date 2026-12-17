@@ -1,12 +1,12 @@
 # Drawing rules — choosing among families, drafting a new one, vetting a font
 
-Read this file only when the draft needs it: `--creative` or a creative target field, an explicit request for a look the roster does not have (bespoke family), a face outside the pool (font vetting), or the reasoning behind the anti-clone draw. Every ordinary draft runs on [`core.md`](core.md) plus the family file `pick_design.py` prints, and never needs this file.
+Read this file only when the draft needs it: `--creative` or a creative target field, an explicit request for a look the roster does not have (bespoke family), a face outside the pool (font vetting), or the reasoning behind the anti-clone draw. Every ordinary draft runs on [`core.md`](core.md), [`family-common.md`](family-common.md), [`fonts-colour-icons.md`](fonts-colour-icons.md) plus the family file `pick_design.py` prints, and never needs this file.
 
 ## Why the draw exists (anti-clone)
 
 **The draw gives a BASE; the personalisation pass makes it the candidate's.** Measured: an agent told to pick freely reconverges on the template's own look, so the draw removes that choice; but the 14 families are public (`GALLERY.md`), so a CV that reproduces its drawn family is just as recognisable. After the draw, the mandatory personalisation pass (SKILL.md step 4) departs heavily from the base, within the gate and the invariants listed there. The three markers that make CVs from this skill recognizable as a batch are **(1)** UPPERCASE section headings over a full-width accent rule, **(2)** a `Category: item, item` skills block, **(3)** the accent applied to the same three places (role title, rules, links). Each family recipe (`references/design/families/`) breaks all three differently.
 
-The template's own combination (bordeaux `#7d2231`, accent tick + full-width hairline under an UPPERCASE accent title, `Category: items`, Carlito body + Montserrat headings) is clone marker #1, #2 and #3 at once. Shipping it is a defect: Montserrat is also one of the over-used faces § Font vetting bans as a *display* face, so the template's look is a starting point and never a deliverable. The bar the result must clear is the non-recognition test in [`core.md`](core.md) § The final bar: a recruiter who has seen two CVs from this skill must not recognise the third, and no page may pass for a consumer tool's default template.
+The template's own combination (bordeaux `#7d2231`, accent tick + full-width hairline under an UPPERCASE accent title, `Category: items`, Carlito body + Montserrat headings) is clone marker #1, #2 and #3 at once. Shipping it is a defect: Montserrat is also one of the over-used faces § Font vetting bans as a *display* face, so the template's look is a starting point and never a deliverable. The bar the result must clear is the non-recognition test in [`family-common.md`](family-common.md) § The final bar: a recruiter who has seen two CVs from this skill must not recognise the third, and no page may pass for a consumer tool's default template.
 
 An agent choosing freely reconverges on the template's own combination, so the base (family, font pair, section labels, gabarit, section order, header composition) is drawn by `pick_design.py` (deterministic per candidate); the departure from it is driven by the candidate, not by taste. A creative family is held to the same gate as every other: "beautiful **and** parseable" is the whole bar and it does not soften.
 
@@ -43,7 +43,7 @@ Every recipe must read as current, not merely as clean. The failure mode to ban,
 - default border grays (`luma(180)`-ish hairlines used as furniture);
 - clipart, ornaments, emoji.
 
-Applied to the roster: no family uses a full-width hairline under a heading, the serif family uses its serif as a display face over a sans body (not as body Times), no family underlines non-link text, and the spacing-hierarchy rules in [`core.md`](core.md) § Rules common to every family forbid flat leading.
+Applied to the roster: no family uses a full-width hairline under a heading, the serif family uses its serif as a display face over a sans body (not as body Times), no family underlines non-link text, and the spacing-hierarchy rules in [`family-common.md`](family-common.md) § Rules common to every family forbid flat leading.
 
 ## Font vetting — a face outside the pool
 
@@ -68,13 +68,13 @@ Curated, all of it validated: **14 families × font pair × accent** = **645 sid
 
 And the axes added in this pass do not multiply the count so much as they make two CVs differ *before a word is read*: **eight gabarits** (margins, measure, body size, derived fill target), **three default section skeletons**, **fourteen header compositions**, and a **specialities line** on four families and not on the other ten.
 
-The point is not the number, it is the *axes*: a family changes the three clone markers at once, the gabarit changes the page's proportions, the order changes its skeleton, the header changes the first thing seen, the font pool changes the voice inside the family, the label pool changes the lexical skeleton, and the palette changes the colour — "pick a fresh accent" moved none of the others. The bar is the one stated at the top of [`core.md`](core.md) § Design families (“The final bar”): a recruiter who has seen two of these must not recognise the third, and none of them may read as a consumer tool's default template.
+The point is not the number, it is the *axes*: a family changes the three clone markers at once, the gabarit changes the page's proportions, the order changes its skeleton, the header changes the first thing seen, the font pool changes the voice inside the family, the label pool changes the lexical skeleton, and the palette changes the colour — "pick a fresh accent" moved none of the others. The bar is the one stated at the top of [`family-common.md`](family-common.md) § Design families (“The final bar”): a recruiter who has seen two of these must not recognise the third, and none of them may read as a consumer tool's default template.
 
 ## Anti-references — two, named, with their tells
 
 There are exactly **two** named failure modes, and no third gets invented: a growing list of things to avoid stops being a test and becomes a mood. Both are pass/fail against the rendered page.
 
-**1. Anti-Word-97** — tells and the question to answer *no*: § The “too much like Word 97” test above, and [`core.md`](core.md) § Design families.
+**1. Anti-Word-97** — tells and the question to answer *no*: § The “too much like Word 97” test above, and [`family-common.md`](family-common.md) § Design families.
 
 **2. Anti-AI-slop** — the recognizable generative aesthetic, and the newer of the two risks, because it is what an agent asked to "make it look creative" produces. Its tells, as they actually appear:
 

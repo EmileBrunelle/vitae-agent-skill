@@ -4,7 +4,7 @@ Brand/editorial current: a solid colour field carries the identity, the body bel
 
 - **Heading device**: heading reversed out **white on a solid accent bar** (full text-width block, `inset: (x: 6pt, y: 2.5pt)`), UPPERCASE 12.1pt bold. No rules anywhere in the document.
 - **Skills block**: two-line rows — small uppercase bold label on its own line, items on the line below (verified: extraction keeps label and values adjacent).
-- **Accent role** (DUOTONE, see core.md § Duotone): hue **A** does backgrounds only — the header band and the heading bars; hue **B** does the dates and the list markers. No other coloured text anywhere.
+- **Accent role** (DUOTONE, see fonts-colour-icons.md § Duotone): hue **A** does backgrounds only — the header band and the heading bars; hue **B** does the dates and the list markers. No other coloured text anywhere.
 - **Icons**: **solid** style in **white**, inside the band — platform marks in white too.
 - **Header**: full-width band, `#place(top + left, dx: -1.5cm, dy: -1.2cm, rect(width: 100% + 3cm, height: 3.0cm, fill: accent))` — `place` takes no flow space, so the band lands on page 1 only (a page `background` would repeat it on page 2). Name 24pt bold white, role line and contacts white inside the band; photo slot = right of the band.
 - **Type**: a contemporary brand sans with display and text cuts of one system. Pool: `pick_design.py` FONTS `color-band`.

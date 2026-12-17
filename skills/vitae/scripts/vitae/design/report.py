@@ -87,7 +87,7 @@ def report(p: Pick, market: str) -> str:
     lines += [
         "",
         f"Apply the family's recipe: read references/design/families/{p.family}.md whole",
-        "(plus references/design/core.md, the shared rules), then re-run",
+        "(plus references/design/core.md, family-common.md and fonts-colour-icons.md, the shared rules), then re-run",
         "scripts/verify.py — the leading/spacing above were verified",
         "on the template's own filler content, not on this candidate's, and a",
         "different font pair shifts the fill: re-run the tuning loop.",
