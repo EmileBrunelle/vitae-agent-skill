@@ -89,6 +89,7 @@ from vitae.core.base import FOOTER_GATE, HIDDEN_PPI, DetailRow
 from vitae.core.cliargs import Parser
 from vitae.core.env import pdf_backend, preflight
 from vitae.verify.cv import ALLOW_REFUSED, PageTarget, check_all, check_cv, placeholders_allowed, refuse_academic
+from vitae.verify.docx import DOCX_GATES_NOTE, DocxError, docx_gates, read_docx
 from vitae.verify.foreign import PDF_GATES, PDF_GATES_NOTE
 from vitae.verify.gates import LAYOUT_GATES, PYPDF_NOTE, make_context
 from vitae.verify.pdf import extract_text, pdf_unreadable, render_crops, render_pages
@@ -108,12 +109,13 @@ class _Parser(Parser):
 
 
 # the mode flags, and per mode the other options it accepts: anything else given is a usage error, not ignored
-_MODES = ("all", "gates", "pdf_gates", "render", "text", "doctor", "tune")
+_MODES = ("all", "gates", "pdf_gates", "docx_gates", "render", "text", "doctor", "tune")
 _ACCEPTS: dict[str, frozenset[str]] = {
     "gate": frozenset({"typ", "pages", "fill_min", "fill_max", "facts", "allow_placeholders", "rebuild", "json"}),
     "all": frozenset({"allow_placeholders", "rebuild", "json"}),
     "gates": frozenset({"root", "json"}),
     "pdf_gates": frozenset({"json"}),
+    "docx_gates": frozenset({"json"}),
     "render": frozenset({"out", "ppi", "crops", "json"}),
     "text": frozenset({"json"}),
     "doctor": frozenset({"json"}),
@@ -150,6 +152,9 @@ def build_parser() -> Parser:
                        help="the typst-query layout gates only, on a compiled PDF")
     modes.add_argument("--pdf-gates", metavar="cv.pdf",
                        help="the extraction gates that need no source, on a PDF vitae did not build (an existing CV to evaluate)")
+    modes.add_argument("--docx-gates", metavar="cv.docx",
+                       help="the text checks and the structural facts (tables, text boxes, header text, columns, images, fonts) "
+                            "on a Word file vitae did not build (an existing CV to evaluate)")
     modes.add_argument("--render", metavar="cv.pdf", help="one PNG per page, <stem>-p<N>.png")
     modes.add_argument("--text", metavar="cv.pdf", help="print the text the gates read")
     modes.add_argument("--doctor", action="store_true", help="diagnose the dependencies, read-only")
@@ -210,6 +215,22 @@ def _dispatch(argv: list[str]) -> tuple[int, str | None]:
     return _run(*parse_args(argv))
 
 
+def _docx_gates(path: str) -> tuple[int, None]:
+    limits.check_size(path, limits.MAX_DOCX_BYTES)
+    if not os.path.isfile(path):
+        sys.exit(f"FAIL  --docx-gates: cannot read {path}")
+    try:
+        docx = read_docx(path)
+    except DocxError as e:
+        sys.exit(f"FAIL  --docx-gates: {e}")
+    print(DOCX_GATES_NOTE)
+    fails, warns = run_gates_tally(docx_gates(docx), make_context("", "", docx.text, "", "pdfium", can_query=False))
+    if not fails:
+        print("PASS  the text checks found no defect (mechanical checks only)" if not warns else
+              f"PASS with {warns} warning(s): read them (facts about the file, not verified ATS failures)")
+    return int(fails > 0), None
+
+
 def _run(ns: argparse.Namespace, mode: str) -> tuple[int, str | None]:
     if mode == "all":
         sys.exit(check_all(ns.all, ns.allow_placeholders, ns.rebuild))
@@ -226,6 +247,8 @@ def _run(ns: argparse.Namespace, mode: str) -> tuple[int, str | None]:
                                                   root=ns.root, detail=rows))
         print("DETAIL " + json.dumps(rows))
         return rc, FOOTER_GATE
+    if mode == "docx_gates":
+        return _docx_gates(ns.docx_gates)
     if mode in ("render", "text", "pdf_gates"):
         # agent-facing look/read helpers, so no instruction has to name pdftoppm or pdftotext
         pdf = {"render": ns.render, "text": ns.text, "pdf_gates": ns.pdf_gates}[mode]

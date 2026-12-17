@@ -697,6 +697,21 @@
    "group": 0
   },
   {
+   "dest": "docx_gates",
+   "flags": [
+    "--docx-gates"
+   ],
+   "metavar": "cv.docx",
+   "values": [
+    1,
+    1
+   ],
+   "choices": [],
+   "typed": false,
+   "required": false,
+   "group": 0
+  },
+  {
    "dest": "render",
    "flags": [
     "--render"

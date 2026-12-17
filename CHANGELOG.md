@@ -2,6 +2,12 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Versions are the `version:` in `SKILL.md`; hashes point to the release commit.
 
+## Unreleased
+
+### Added
+
+- `verify.py --docx-gates cv.docx`: objective checks for the evaluate mode on a Word file. The extraction gates that apply (empty text, letterspacing, soft hyphens, placeholders) on the body text, plus structural facts with their location: tables, text boxes, header/footer text (WARN with contact details), multi-column sections, images, fonts and embedding. WARN/INFO only; page count and fill are reported as not checked. Standard library only; the zip is capped (50 MiB uncompressed) and a DOCTYPE is refused.
+
 ## 0.20.2 - 2026-12-17
 
 ### Changed

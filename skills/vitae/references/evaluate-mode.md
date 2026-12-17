@@ -15,7 +15,9 @@ The user gave a CV this skill did not build (or does not want rebuilt) and wants
 2. `python3 scripts/verify.py --pdf-gates cv.pdf`: the objective extraction checks (exit 0 PASS, 1 FAIL). Paste its output verbatim. Its PASS is not a verdict on the CV: the gates that need a source are not run.
 3. `python3 scripts/verify.py --render cv.pdf --out <dir>`, then `python3 scripts/measure_fill.py <dir>/*.png` for the page fill and gaps; look at the PNGs ([`look-checklist.md`](look-checklist.md)).
 
-**DOCX or text.** Extract the text yourself. Mark every mechanical check (extraction gates, fill, render) as not applicable in the report; do not guess its result.
+**DOCX.** `python3 scripts/verify.py --docx-gates cv.docx` (exit 0 PASS, 1 FAIL, `--json` honoured). Paste its output verbatim. It runs the extraction gates that apply (empty text, letterspacing, soft hyphens, template placeholders) on the body text, and reports as facts, with where each is: tables, text boxes (their text is left out of the body text), header/footer text (WARN when it holds contact details), multi-column sections, images, fonts and whether they are embedded. These are WARN/INFO facts about the file, not measured ATS failures: judge each in the report. Page count and fill are not checked (they need a rendering): say so, or render the file to a PDF and use the PDF steps; do not guess them.
+
+**Text.** Extract the text yourself. Mark every mechanical check (extraction gates, fill, render) as not applicable in the report; do not guess its result.
 
 ## Report
 
