@@ -8,6 +8,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 
 - `clause-index` and `hard-edge` headers extracted as "Firstname Lastname[Target title" in pdf.js (also pdf-parse 2.x): it ends a line only when the next one, starting further left, drops by more than half the previous font size, and the title sat 10.3 to 12.6 pt under a 22 or 25 pt name. The title now sits 0.55 of the name size or more below it, page fill unchanged. `header-two-row` also never puts less than 5 pt under the name, whatever `row-gutter` says (enough for a name up to 24 pt over a 10.5 pt title). A unit test measures the step on every family.
 
+### Added
+
+- `broken-link` check, in the CV gate (FAIL) and `verify.py --pdf-gates` (WARN): a URL or email that wraps at one of its own hyphens. Text extraction joins the two lines and drops the hyphen, so the address comes out wrong (seen on two-column Canva CVs). Read from word positions, with the same verdict on poppler and pypdfium2; ordinary hyphenated words and date ranges are not reported.
+
 ## 0.21.1 - 2026-12-17
 
 ### Fixed

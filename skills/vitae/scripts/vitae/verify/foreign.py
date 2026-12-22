@@ -1,12 +1,13 @@
 """vitae.verify.foreign: the gates `verify.py --pdf-gates` runs on a PDF vitae did not build (no .typ, no lib marks).
 
 Only what the PDF says on its own: the extraction is empty, letterspaced, holds soft hyphens or a placeholder, a date
-stands alone at a page foot, text is invisible. Measured on Word-like, LaTeX-like and two-column PDFs (clean: no FAIL)
+stands alone at a page foot, a link is cut at a line end, text is invisible. Measured on Word-like, LaTeX-like and two-column PDFs (clean: no FAIL)
 and on one with planted defects (all caught). Left out, with the reason:
 - no-split, reading-order, native-headings, facts-coverage, summary-figures, expected-past: they read the source's section
   marks, facts or review record (no-split FAILed every clean PDF for want of them);
 - bullet-chars: every PDF exports its list markers as "•", so it fired on every clean PDF.
-The orphaned date is a WARN here (a last line such as "Graduated 2016" is legitimate); the others keep their level.
+The orphaned date is a WARN here (a last line such as "Graduated 2016" is legitimate), and so is the cut link (a foreign
+layout gives less to judge it by); the others keep their level.
 """
 from __future__ import annotations
 
@@ -43,5 +44,6 @@ PDF_GATES: tuple[FnGate, ...] = (
     _retold("soft-hyphens", cause="the PDF was written with automatic hyphenation; parsers that don't dehyphenate split these "
                                   "words; fix: turn hyphenation off in the editor and export again"),
     _BY_NAME["placeholders"],
+    _retold("broken-link", warn=True),
     _BY_NAME["hidden-text"],
 )

@@ -17,6 +17,7 @@ from vitae.core.base import DetailRow, HiddenStat, Mark
 from vitae.core.context import VerifyContext
 from vitae.core.env import PdfBackend
 from vitae.core.level import Finding, Level
+from vitae.verify.brokenlink import check_broken_link
 from vitae.verify.contact import check_contact_line
 from vitae.verify.declared import (
     bullets_outside,
@@ -188,6 +189,10 @@ def _soft_hyphens(ctx: VerifyContext) -> list[Finding]:
     fallback, like the other extraction gates."""
     text = layout_text(ctx.pdf) if ctx.backend == "poppler" else ctx.txt
     return [_bad(ctx, msg) if lvl == Level.FAIL else (lvl, msg) for lvl, msg in check_soft_hyphens(text, ctx.src)]
+
+
+def _broken_link(ctx: VerifyContext) -> list[Finding]:
+    return [_bad(ctx, msg) if lvl == Level.FAIL else (lvl, msg) for lvl, msg in check_broken_link(ctx)]
 
 
 def _native_headings(ctx: VerifyContext) -> list[Finding]:
@@ -366,6 +371,7 @@ EXTRACTION_GATES: tuple[FnGate, ...] = (
     FnGate("expected-past", _expected_past, _has_expected),
     FnGate("bullet-chars", _bullet_chars),
     FnGate("soft-hyphens", _soft_hyphens),
+    FnGate("broken-link", _broken_link),
     FnGate("placeholders", placeholder_gate),
 )
 
