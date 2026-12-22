@@ -271,8 +271,8 @@
 // NAME -> TITLE GAP: pdf.js (and pdf-parse 2.x) ends a line only when the next one, starting further left, drops by
 // more than half the previous font size; a tighter title extracts glued to the name ("Lastname[Target"). So the gap
 // under the name is never under NAME_GAP_MIN (5pt), nor under 0.53 x the name's font size less the 7pt a 10.5pt
-// title's capitals add (which takes over from about 23pt up). The size is read by measuring the name with its line
-// box set to 1em, so it does not depend on the face. A title under 10pt would need a wider `row-gutter`.
+// title's capitals add (which takes over from about 23pt up). The size comes from `name-font-size`, below. A title under
+// 10pt would need a wider `row-gutter`. A `row-gutter` that is not a plain length (2%, an array) is used as given.
 // Reading order in the content stream stays name, title, contact in both. The contact column takes the block's
 // natural width up to `cap` of the measure, so a long contact list wraps inside its column and never crushes the
 // title; the block declares its rows with `contact-rows(n)`, and the contact-line gate FAILs when it wraps past them.
@@ -282,9 +282,30 @@
 //   "icons" or "text": sets the state (items lose their mark in text, `contact-sep` is " · "); see `contact-style` above.
 #let contact-rows(n) = [#metadata((kind: "contact-rows", rows: n)) <vitae-contact-rows>]
 #let NAME_GAP_MIN = 5pt
+// The font size of the name, whatever its face (needs a context): its height with each line exactly 1em tall, over its
+// number of lines, which is read from how much the height grows with the leading. Several sizes give their mean; a photo,
+// box or grid in the name is left out.
+#let name-font-size(name) = {
+  let height(lead) = measure({
+    set text(top-edge: 1em, bottom-edge: "baseline")
+    set par(leading: lead, spacing: lead)
+    set block(spacing: lead)
+    show image: none
+    show box: none
+    show grid: none
+    show stack: none
+    name
+  }).height
+  let bare = height(0pt)
+  bare / (1 + calc.round((height(100pt) - bare) / 100pt))
+}
 #let header-two-row-body(name, title, contact, row-gutter, cap, gutter, align, contact-align, layout-kind: "line", items: ()) = layout(size => {
-  let name-size = measure({ set text(top-edge: 1em, bottom-edge: "baseline"); name }).height
-  let under-name = calc.max(row-gutter.abs + row-gutter.em * text.size, NAME_GAP_MIN, 0.53 * name-size - 7pt)
+  let under-name = row-gutter
+  let rows = row-gutter
+  if type(row-gutter) == length {
+    under-name = calc.max(row-gutter.to-absolute(), NAME_GAP_MIN, 0.53 * name-font-size(name) - 7pt)
+    rows = (under-name, row-gutter)
+  }
   if layout-kind == "stacked-right" {
     // one item per line, right-aligned, in a column beside the name (and title); emission order name, title, contact
     let stack = [#contact-rows(items.len())#std.align(right, items.join(linebreak()))]
@@ -297,11 +318,11 @@
     let k = calc.div-euclid(items.len() + 1, 2)
     let sep = contact-sep(gutter)
     let two = [#contact-rows(2)#items.slice(0, k).join(sep) \ #items.slice(k).join(sep)]
-    return grid(columns: 1fr, row-gutter: (under-name, row-gutter), align: left + top, name, title, two)
+    return grid(columns: 1fr, row-gutter: rows, align: left + top, name, title, two)
   }
   let w = calc.min(measure(contact).width, size.width * cap)
   if contact-align == "left" {
-    grid(columns: 1fr, row-gutter: (under-name, row-gutter), align: left + top, name, title, contact)
+    grid(columns: 1fr, row-gutter: rows, align: left + top, name, title, contact)
   } else if align == "bottom" {
     // ONE row, two cells, both bottom-aligned: the left cell stacks name then title (the title is its last line), the
     // right cell is the contact block. Emission order stays name, title, contact (a rowspan would emit the contact

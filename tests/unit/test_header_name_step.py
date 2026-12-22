@@ -62,13 +62,13 @@ def test_every_family_breaks_the_line_after_the_name(tmp_path: Path, name: str) 
     assert step / size >= MIN_STEP_RATIO, f"{name}: {step:.2f}pt under a {size:g}pt name"
 
 
-def _snippet_step(tmp_path: Path, gutter: str, options: str, name: int = 22) -> tuple[float, float]:
+def _snippet_step(tmp_path: Path, gutter: str, options: str, name: int = 22, extra: str = "") -> tuple[float, float]:
     for f in ("lib.typ", "icons.typ"):
         shutil.copy(TEMPLATES / f, tmp_path / f)
     contact = '("a@b.co", "555 0100")' if "contact-layout" in options else "[a\\@b.co]"
     typ = tmp_path / "t.typ"
-    typ.write_text(SNIPPET.replace("CONTACT", contact).replace("GUTTER", gutter).replace("OPTIONS", options).replace("NAME", str(name)),
-                   encoding="utf-8")
+    typ.write_text(SNIPPET.replace("CONTACT", contact).replace("GUTTER", gutter).replace("OPTIONS", options).replace("NAME", str(name))
+                   .replace("[Firstname Lastname]", f"[{extra}Firstname Lastname]"), encoding="utf-8")
     return _compile(typ, tmp_path / "t.pdf", tmp_path)
 
 
@@ -94,3 +94,17 @@ def test_the_gap_follows_a_larger_name(tmp_path: Path, name: int, options: str) 
     step, size = _snippet_step(tmp_path, "1pt", options, name)
     assert size == pytest.approx(name)
     assert step / size >= 0.52, f"{options or 'default'}: {step:.2f}pt under a {size:g}pt name"
+
+
+@pytest.mark.typst
+@pytest.mark.parametrize("extra", ["Dr \\ ", "Dr\n\n", "#box(width: 1cm, height: 3cm)"], ids=["two-lines", "two-paragraphs", "box"])
+@pytest.mark.parametrize("name", [22, 34])
+def test_the_gap_follows_the_font_size_not_the_height_of_the_name(tmp_path: Path, name: int, extra: str) -> None:
+    plain, _ = _snippet_step(tmp_path, "1pt", "", name)
+    assert _snippet_step(tmp_path, "1pt", "", name, extra)[0] == pytest.approx(plain, abs=0.02)
+
+
+@pytest.mark.typst
+@pytest.mark.parametrize("gutter", ["2%", "(8pt,)"])
+def test_a_row_gutter_that_is_no_length_is_used_as_given(tmp_path: Path, gutter: str) -> None:
+    assert _snippet_step(tmp_path, gutter, 'contact-align: "left"')[0] > 0

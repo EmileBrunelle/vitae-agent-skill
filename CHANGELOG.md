@@ -6,7 +6,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Newest first. Ve
 
 ### Fixed
 
-- `clause-index` and `hard-edge` headers extracted as "Firstname Lastname[Target title" in pdf.js (also pdf-parse 2.x): it ends a line only when the next one, starting further left, drops by more than half the previous font size, and the title sat 10.3 to 12.6 pt under a 22 or 25 pt name. The title now sits 0.55 of the name size or more below it, page fill unchanged. `header-two-row` also keeps a minimum gap under the name, whatever `row-gutter` says: 5 pt, more for a larger name (from its measured font size), for titles of 10 pt or more. A unit test measures the step on every family.
+- `clause-index` and `hard-edge` headers extracted as "Firstname Lastname[Target title" in pdf.js (also pdf-parse 2.x): it ends a line only when the next one, starting further left, drops by more than half the previous font size, and the title sat 10.3 to 12.6 pt under a 22 or 25 pt name. The title now sits 0.55 of the name size or more below it, page fill unchanged. `header-two-row` also keeps a minimum gap under the name, whatever `row-gutter` says: 5 pt, more for a larger name, for titles of 10 pt or more. A unit test measures the step on every family.
+- `--pdf-gates` told the owner of some Canva PDFs to remove most of their visible text as hidden: Canva can export the page as one scaled, flipped form, and pypdf reports a form's text without that scale, so it seemed to sit off the page. The off-page and tiny-text scan now follows forms, nested ones included; it also sees text a form places off the page or shrinks, which it missed.
 
 ### Added
 
