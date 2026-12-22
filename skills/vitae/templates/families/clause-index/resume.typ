@@ -109,7 +109,7 @@
   #header-two-row(
     [#text(font: dispf, size: 22pt, weight: "bold")[#doc-name]],
     [#text(size: 10.5pt, weight: "medium")[[Target title, as in the facts or posting] — [Degree, always when stated]]
-  #v(2pt * rhythm)
+  #v(1pt * rhythm)
   // REFERENCE ROW — one flowing paragraph, never a grid of stacked cells.
   // MEASURED TRAPS: the left cell is the only place for these rows. Full width below the contact block, poppler
   // emitted LOCATION, AVAILABILITY, the whole contact block, then AUTHORIZATION (its right end shares an x-range
@@ -122,7 +122,7 @@
   #text(size: 8.5pt)[#rcell("Location", [\[City, Region\]]) #h(5pt)
     #rcell("Availability", [\[Two weeks’ notice\]]) #h(5pt)
     #rcell("Authorization", [\[If required\]])]
-  #v(2pt * rhythm)
+  #v(1pt * rhythm)
   // SPECIALITIES LINE: the skills the facts support, linear, NO letterspacing
   // (it extracts as "N E X T" and stops matching), each item boxed so it can
   // never break across a line end. Every item is CONTENT: SKILL.md rule 2
@@ -133,7 +133,7 @@
     text(size: 9.5pt, fill: muted)[
       #contact-rows(2)#contact(ic.mail)[#link("mailto:me@example.com")[me\@example.com]] #contact-sep(8pt) #contact(ic.tel)[#link("tel:+15555550100")[(555) 555-0100]] \
       #contact(mk.web)[\[profile or portfolio — only if in the facts\]]],
-    row-gutter: 3pt * rhythm, gutter: 10pt,
+    row-gutter: 5pt * rhythm, gutter: 10pt,  // lib never goes under NAME_GAP_MIN: tighter, the title extracts glued to the name
   )
 ]
 

@@ -130,7 +130,8 @@
        #align(center + horizon, text(font: dispf, size: 17pt, weight: "bold",
          fill: white)[FL])]
      #h(9pt)
-     #box(baseline: 12pt)[
+     #box(baseline: 10.25pt)[  // 10.25pt (monogram: 12pt): the wider name -> title step goes upward, page height unchanged
+       #set par(leading: 7.5pt)  // tighter, the title extracts glued to the name (pdf.js: step under 0.5 x 25pt)
        #text(font: dispf, size: 25pt, weight: "bold")[#doc-name] \
        #text(font: monof, size: 9pt, fill: muted)[[Target title, as in the facts or posting] — [Degree, always when stated]]]],
     [], cols: (auto, 1fr), gutter: 0pt,

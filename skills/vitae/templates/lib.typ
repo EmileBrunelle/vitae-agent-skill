@@ -268,6 +268,10 @@
 //     block's last line sits on the title's baseline and its top rises beside the name (about 11-21 pt of header
 //     height saved). The contact block then SHARES y-bands with the name: use it only when verify's name-line
 //     check (`pdftotext -layout`) is clean.
+// NAME -> TITLE GAP: pdf.js (and pdf-parse 2.x) ends a line only when the next one, starting further left, drops by
+// more than half the previous font size; a tighter title extracts glued to the name ("Lastname[Target"). So the gap
+// under the name is never under NAME_GAP_MIN (5pt: with a 10.5pt title, enough for a name up to 24pt). A larger name
+// on a tight title needs a wider `row-gutter`.
 // Reading order in the content stream stays name, title, contact in both. The contact column takes the block's
 // natural width up to `cap` of the measure, so a long contact list wraps inside its column and never crushes the
 // title; the block declares its rows with `contact-rows(n)`, and the contact-line gate FAILs when it wraps past them.
@@ -276,24 +280,26 @@
 //   contact-style: auto (DEFAULT: leave the document state alone, so a `#set-contact-style("text")` before the header holds),
 //   "icons" or "text": sets the state (items lose their mark in text, `contact-sep` is " · "); see `contact-style` above.
 #let contact-rows(n) = [#metadata((kind: "contact-rows", rows: n)) <vitae-contact-rows>]
+#let NAME_GAP_MIN = 5pt
 #let header-two-row-body(name, title, contact, row-gutter, cap, gutter, align, contact-align, layout-kind: "line", items: ()) = layout(size => {
+  let under-name = calc.max(row-gutter.abs + row-gutter.em * text.size, NAME_GAP_MIN)
   if layout-kind == "stacked-right" {
     // one item per line, right-aligned, in a column beside the name (and title); emission order name, title, contact
     let stack = [#contact-rows(items.len())#std.align(right, items.join(linebreak()))]
     let w = calc.min(measure(items.join(linebreak())).width, size.width * cap)
     return grid(columns: (1fr, w), column-gutter: gutter, align: (left + top, right + top),
-      { set par(spacing: 0pt); name; v(row-gutter); title }, stack)
+      { set par(spacing: 0pt); name; v(under-name); title }, stack)
   }
   if layout-kind == "two-lines" {
     // the items split over two left-aligned lines (the first holds the extra one when the count is odd), under the title
     let k = calc.div-euclid(items.len() + 1, 2)
     let sep = contact-sep(gutter)
     let two = [#contact-rows(2)#items.slice(0, k).join(sep) \ #items.slice(k).join(sep)]
-    return grid(columns: 1fr, row-gutter: row-gutter, align: left + top, name, title, two)
+    return grid(columns: 1fr, row-gutter: (under-name, row-gutter), align: left + top, name, title, two)
   }
   let w = calc.min(measure(contact).width, size.width * cap)
   if contact-align == "left" {
-    grid(columns: 1fr, row-gutter: row-gutter, align: left + top, name, title, contact)
+    grid(columns: 1fr, row-gutter: (under-name, row-gutter), align: left + top, name, title, contact)
   } else if align == "bottom" {
     // ONE row, two cells, both bottom-aligned: the left cell stacks name then title (the title is its last line), the
     // right cell is the contact block. Emission order stays name, title, contact (a rowspan would emit the contact
@@ -302,13 +308,13 @@
       {
         set par(spacing: 0pt)
         name
-        v(row-gutter)
+        v(under-name)
         title
       },
       contact)
   } else {
     assert(align == "top", message: "header-two-row: align must be \"top\" or \"bottom\"")
-    grid(columns: (1fr, w), column-gutter: gutter, row-gutter: row-gutter, align: (left + top, right + top),
+    grid(columns: (1fr, w), column-gutter: gutter, row-gutter: under-name, align: (left + top, right + top),
       grid.cell(colspan: 2, name), title, contact)
   }
 })
