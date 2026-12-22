@@ -24,6 +24,7 @@ from vitae.core.colour import contrast_from_lum, counted_luminances, rel_luminan
 from vitae.core.env import pdf_backend
 from vitae.core.level import Finding, Level
 from vitae.core.pdfium import PdfiumDoc
+from vitae.verify.formspace import FormSpace, matmul
 from vitae.verify.lang import is_latin, strip_latin_marks
 from vitae.verify.pdf import (
     bbox_pages,
@@ -539,11 +540,13 @@ def _classify_runs(runs: Sequence[Run], box: tuple[float, float, float, float]) 
     return off, [(" ".join(texts), sz) for texts, sz in zip(block_texts, block_sizes)]
 
 
-def _append_run(runs: list[Run], text: str, cm: Sequence[float] | None, tm: Sequence[float] | None, fd: object,
+def _append_run(runs: list[Run], space: FormSpace, text: str, cm: Sequence[float] | None, tm: Sequence[float] | None, fd: object,
                 fs: float | None) -> None:
-    """pypdf text visitor: records the run's text, origin and real size (Tf size times the matrices' scale)."""
+    """pypdf text visitor: records the run's text, origin and real size (Tf size times the matrices' scale), in page
+    coordinates whatever form the run sits in."""
     if not text.strip() or not cm or not tm:
         return
+    cm = matmul(cm, space.matrix)
     x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
     y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
     det = abs((tm[0] * tm[3] - tm[1] * tm[2]) * (cm[0] * cm[3] - cm[1] * cm[2]))
@@ -578,7 +581,9 @@ def _text_runs(pdf: str) -> tuple[list[tuple[int, str]], list[tuple[int, str, fl
                 box = pg.cropbox
                 x0, y0, x1, y1 = float(box.left), float(box.bottom), float(box.right), float(box.top)
                 runs: list[Run] = []
-                pg.extract_text(visitor_text=partial(_append_run, runs))
+                space = FormSpace(pg.get("/Resources"))
+                pg.extract_text(visitor_operand_before=space.before, visitor_operand_after=space.after,
+                                visitor_text=partial(_append_run, runs, space))
                 page_off, page_tiny = _classify_runs(runs, (x0, y0, x1, y1))
                 off += [(pno, t) for t in page_off]
                 tiny += [(pno, t, sz) for t, sz in page_tiny]
