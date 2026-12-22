@@ -60,7 +60,7 @@ Soyons honnêtes. Vitae n'est pas la seule voie vers un bon CV.
 
 - Un fichier simple, sur une seule colonne, est la forme la plus sûre pour tout logiciel, peu importe l'outil qui l'a produit. Ce sont les colonnes de côté, les zones de texte, les tableaux et les barres de compétences qui posent problème d'habitude, pas Word en soi.
 - Certains employeurs demandent un fichier `.docx`. Vitae peut produire une copie `.docx` ou `.odt`, dérivée du PDF. Il faut avoir LibreOffice installé, et la copie est sobre par conception.
-- **Ce qu'on a mesuré, et ce qu'on n'a pas mesuré.** Nos tests d'extraction portent uniquement sur des PDF faits avec Typst. Nous n'avons pas mesuré les fichiers de Word, de LibreOffice ni de LaTeX, donc nous n'avançons rien sur la fréquence à laquelle ils sont bien ou mal lus.
+- **Ce qu'on a mesuré, et ce qu'on n'a pas mesuré.** Nous avons comparé des PDF de Typst, de Word, de Google Docs, de Canva et de LaTeX. Un fichier Word ou Google Docs simple, à une colonne, se lit à peu près aussi bien que les nôtres. Ce sont les colonnes, les tableaux et les zones de texte qui mélangent le texte, peu importe l'outil. Nous avions peu de fichiers Word à colonnes et seulement huit vrais fichiers Canva : voyez-y un indice, pas une règle. Détails : [docs/extractors.md](extractors.md).
 - Un CV mieux construit ne garantit pas une entrevue. Il retire des raisons évitables d'être écarté. Votre expérience et l'adéquation avec l'offre décident toujours.
 
 Si vous avez déjà un CV Word propre sur une colonne et que vous en êtes content, gardez-le. Si vous vous battez avec un modèle, que vos pages ne tombent jamais juste, ou qu'il vous faut plusieurs versions du même CV, cette méthode va vous faire gagner du temps.

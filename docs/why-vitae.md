@@ -60,7 +60,7 @@ Be honest about this. Vitae is not the only way to a good CV.
 
 - A simple, single-column file is the safest shape for any software, whatever made it. Sidebars, text boxes, tables and skill bars are the usual trouble, not Word itself.
 - Some employers ask for a `.docx` file. Vitae can produce a `.docx` or `.odt` copy, derived from the PDF. It needs LibreOffice installed, and the copy is plain by design.
-- **What we measured, and what we did not.** Our extraction tests cover PDFs made with Typst only. We did not measure Word, LibreOffice or LaTeX output, so we make no claim about how often those files are read well or badly.
+- **What we measured, and what we did not.** We compared PDFs from Typst, Word, Google Docs, Canva and LaTeX. A clean one-column Word or Google Docs file is read about as well as ours. Columns, tables and text boxes are what mix up the text, whatever the tool. We had few Word files with columns and only eight real Canva files, so take those results as a sign, not a rule. Details: [docs/extractors.md](extractors.md).
 - A better-built CV does not guarantee an interview. It removes avoidable reasons for being skipped. Your experience and the fit with the posting still decide.
 
 If you already have a clean one-column Word CV that you are happy with, keep it. If you are fighting a template, your pages never come out right, or you need several versions of the same CV, this method will save you time.
