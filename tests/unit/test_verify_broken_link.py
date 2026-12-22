@@ -66,6 +66,19 @@ def test_a_link_cut_in_one_of_two_columns_is_reported(tmp_path: Path, backend: s
 
 
 @pytest.mark.typst
+@pytest.mark.parametrize("side", ["center", "right"])
+def test_the_alignment_of_the_column_does_not_matter(tmp_path: Path, backend: str, side: str) -> None:
+    assert _links(tmp_path, f"#set align({side})\n" + _column("4.4cm", URL)) == [URL]
+
+
+@pytest.mark.typst
+@pytest.mark.parametrize("label", ["LinkedIn:", "mailto:"])
+def test_a_label_set_against_the_address_is_left_out(tmp_path: Path, backend: str, label: str) -> None:
+    link = "marie-alexandrine@exemple-societe.ca" if label == "mailto:" else URL
+    assert _links(tmp_path, _column("5.2cm", f"{label}{link}".replace("@", "\\@"))) == [link]
+
+
+@pytest.mark.typst
 def test_a_link_that_just_fits_is_silent_and_one_point_less_is_not(tmp_path: Path, backend: str) -> None:
     fits = f'#context block(width: measure("{URL}").width + 0.1pt)[{URL}]'
     assert _links(tmp_path, fits) == []
@@ -98,7 +111,8 @@ def test_the_ordinary_word_control_really_wraps_at_its_hyphen(tmp_path: Path, ba
     (-200, 12, True),  # a paragraph: the next line starts at the left margin
     (0, 4, False),     # the same line
     (0, 24, False),    # a line further down
-    (40, 12, False),   # starts to the right: another column
+    (60, 12, True),    # a centred or right-aligned line
+    (100, 12, False),  # starts where the word ends: another column
 ])
 def test_only_the_line_right_below_continues_a_cut_word(dx: int, dy: int, cut: bool) -> None:
     words = [((300.0, 100.0, 400.0, 110.0), "linkedin.com/in/maelle-"),

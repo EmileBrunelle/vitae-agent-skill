@@ -1,8 +1,8 @@
 """vitae.verify.foreign: the gates `verify.py --pdf-gates` runs on a PDF vitae did not build (no .typ, no lib marks).
 
 Only what the PDF says on its own: the extraction is empty, letterspaced, holds soft hyphens or a placeholder, a date
-stands alone at a page foot, a link is cut at a line end, text is invisible. Measured on Word-like, LaTeX-like and two-column PDFs (clean: no FAIL)
-and on one with planted defects (all caught). Left out, with the reason:
+stands alone at a page foot, a link is cut at a line end, text is invisible. Measured on Word-like, LaTeX-like and
+two-column PDFs (clean: no FAIL) and on one with planted defects (all caught). Left out, with the reason:
 - no-split, reading-order, native-headings, facts-coverage, summary-figures, expected-past: they read the source's section
   marks, facts or review record (no-split FAILed every clean PDF for want of them);
 - bullet-chars: every PDF exports its list markers as "•", so it fired on every clean PDF.

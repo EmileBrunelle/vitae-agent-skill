@@ -25,16 +25,22 @@ _LINK_RE = re.compile(
 )
 
 
-def _is_link(token: str) -> bool:
-    return _LINK_RE.fullmatch(token.strip(_EDGES).rstrip("./")) is not None
+_LABEL_RE = re.compile(r"[^\W\d_]+:(?!//)")   # a label or scheme set against the address: "LinkedIn:", "mailto:"
+
+
+def _address(token: str) -> str:
+    """The token without the punctuation around it and without a label glued before it."""
+    bare = token.strip(_EDGES)
+    label = _LABEL_RE.match(bare)
+    return bare[label.end() if label else 0:].rstrip("./")
 
 
 def _continues(word: WordBox, nxt: WordBox) -> bool:
     """`nxt` starts the line right under `word`: lower by at least half a line, no further than one line below, and
-    starting no further right (a wrapped line starts at its column's left edge)."""
-    (x0, y0, _, y1), (nx0, ny0, _, ny1) = word[0], nxt[0]
+    starting before `word` ends (further right is another column; centred and right-aligned lines start anywhere before)."""
+    (_, y0, x1, y1), (nx0, ny0, _, ny1) = word[0], nxt[0]
     height = min(y1 - y0, ny1 - ny0)
-    return y0 + 0.5 * height <= ny0 <= y1 + height and nx0 <= x0 + height
+    return y0 + 0.5 * height <= ny0 <= y1 + height and nx0 < x1
 
 
 def broken_links(pages: BboxPages) -> list[str]:
@@ -54,8 +60,9 @@ def broken_links(pages: BboxPages) -> list[str]:
                 box, text = words[i]
                 cut = True
                 token += text.translate({ord(c): "-" for c in _JOINT})
-            if cut and _is_link(token):
-                found.append(token.strip(_EDGES).rstrip("./"))
+            address = _address(token)
+            if cut and _LINK_RE.fullmatch(address):
+                found.append(address)
             i += 1
     return found
 
