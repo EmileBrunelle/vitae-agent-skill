@@ -23,7 +23,7 @@ SNIPPET = r'''#import "lib.typ": *
 #set page(width: 16cm, height: auto, margin: 1cm)
 #set text(size: 10.5pt)
 #header-two-row(
-  [#text(size: 22pt, weight: "bold")[Firstname Lastname]],
+  [#text(size: NAMEpt, weight: "bold")[Firstname Lastname]],
   [#text(size: 10.5pt)[Target title]],
   CONTACT,
   row-gutter: GUTTER, OPTIONS
@@ -62,12 +62,12 @@ def test_every_family_breaks_the_line_after_the_name(tmp_path: Path, name: str) 
     assert step / size >= MIN_STEP_RATIO, f"{name}: {step:.2f}pt under a {size:g}pt name"
 
 
-def _snippet_step(tmp_path: Path, gutter: str, options: str) -> tuple[float, float]:
+def _snippet_step(tmp_path: Path, gutter: str, options: str, name: int = 22) -> tuple[float, float]:
     for f in ("lib.typ", "icons.typ"):
         shutil.copy(TEMPLATES / f, tmp_path / f)
     contact = '("a@b.co", "555 0100")' if "contact-layout" in options else "[a\\@b.co]"
     typ = tmp_path / "t.typ"
-    typ.write_text(SNIPPET.replace("CONTACT", contact).replace("GUTTER", gutter).replace("OPTIONS", options),
+    typ.write_text(SNIPPET.replace("CONTACT", contact).replace("GUTTER", gutter).replace("OPTIONS", options).replace("NAME", str(name)),
                    encoding="utf-8")
     return _compile(typ, tmp_path / "t.pdf", tmp_path)
 
@@ -85,3 +85,12 @@ def test_a_row_gutter_above_the_floor_is_used_as_given(tmp_path: Path) -> None:
     wide, _ = _snippet_step(tmp_path, "14pt", "")
     narrow, _ = _snippet_step(tmp_path, "8pt", "")
     assert wide - narrow == pytest.approx(6.0, abs=0.01)
+
+
+@pytest.mark.typst
+@pytest.mark.parametrize("options", ["", 'align: "bottom"', 'contact-layout: "stacked-right"'])
+@pytest.mark.parametrize("name", [24, 30, 40])
+def test_the_gap_follows_a_larger_name(tmp_path: Path, name: int, options: str) -> None:
+    step, size = _snippet_step(tmp_path, "1pt", options, name)
+    assert size == pytest.approx(name)
+    assert step / size >= 0.52, f"{options or 'default'}: {step:.2f}pt under a {size:g}pt name"

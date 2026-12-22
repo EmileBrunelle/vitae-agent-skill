@@ -270,8 +270,9 @@
 //     check (`pdftotext -layout`) is clean.
 // NAME -> TITLE GAP: pdf.js (and pdf-parse 2.x) ends a line only when the next one, starting further left, drops by
 // more than half the previous font size; a tighter title extracts glued to the name ("Lastname[Target"). So the gap
-// under the name is never under NAME_GAP_MIN (5pt: with a 10.5pt title, enough for a name up to 24pt). A larger name
-// on a tight title needs a wider `row-gutter`.
+// under the name is never under NAME_GAP_MIN (5pt), nor under 0.53 x the name's font size less the 7pt a 10.5pt
+// title's capitals add (which takes over from about 23pt up). The size is read by measuring the name with its line
+// box set to 1em, so it does not depend on the face. A title under 10pt would need a wider `row-gutter`.
 // Reading order in the content stream stays name, title, contact in both. The contact column takes the block's
 // natural width up to `cap` of the measure, so a long contact list wraps inside its column and never crushes the
 // title; the block declares its rows with `contact-rows(n)`, and the contact-line gate FAILs when it wraps past them.
@@ -282,7 +283,8 @@
 #let contact-rows(n) = [#metadata((kind: "contact-rows", rows: n)) <vitae-contact-rows>]
 #let NAME_GAP_MIN = 5pt
 #let header-two-row-body(name, title, contact, row-gutter, cap, gutter, align, contact-align, layout-kind: "line", items: ()) = layout(size => {
-  let under-name = calc.max(row-gutter.abs + row-gutter.em * text.size, NAME_GAP_MIN)
+  let name-size = measure({ set text(top-edge: 1em, bottom-edge: "baseline"); name }).height
+  let under-name = calc.max(row-gutter.abs + row-gutter.em * text.size, NAME_GAP_MIN, 0.53 * name-size - 7pt)
   if layout-kind == "stacked-right" {
     // one item per line, right-aligned, in a column beside the name (and title); emission order name, title, contact
     let stack = [#contact-rows(items.len())#std.align(right, items.join(linebreak()))]
