@@ -105,6 +105,18 @@ def test_the_gap_follows_the_font_size_not_the_height_of_the_name(tmp_path: Path
 
 
 @pytest.mark.typst
+@pytest.mark.parametrize(("wrap", "size"), [("box", 40), ("block", 40), ("stack", 40), ("strong", 40), ("heading", 56)])   # a heading is 1.4em
+def test_a_wrapped_name_is_measured_too(tmp_path: Path, wrap: str, size: int) -> None:
+    for f in ("lib.typ", "icons.typ"):
+        shutil.copy(TEMPLATES / f, tmp_path / f)
+    typ = tmp_path / "w.typ"
+    typ.write_text('#import "lib.typ": *\n#set text(size: 40pt)\n'
+                   f'#context assert(calc.abs(name-font-size({wrap}[Firstname Lastname]) - {size}pt) < 0.1pt, '
+                   f'message: repr(name-font-size({wrap}[Firstname Lastname])))\n', encoding="utf-8")
+    typst.compile(str(typ), output=str(tmp_path / "w.pdf"), root=str(tmp_path))
+
+
+@pytest.mark.typst
 @pytest.mark.parametrize("gutter", ["2%", "(8pt,)"])
 def test_a_row_gutter_that_is_no_length_is_used_as_given(tmp_path: Path, gutter: str) -> None:
     assert _snippet_step(tmp_path, gutter, 'contact-align: "left"')[0] > 0

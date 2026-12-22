@@ -17,17 +17,20 @@ def _text(words: str, x: float, y: float, size: float = 40, flip: bool = True) -
     return f"BT /T {size} Tf 1 0 0 {-1 if flip else 1} {x} {y} Tm ({words}) Tj ET"
 
 
-def _pdf(tmp_path: Path, page: str, *forms: tuple[str, str]) -> Path:
-    """A one-page PDF; `forms` are (content, extra dictionary entries), named /X1, /X2... and usable from anywhere."""
+def _pdf(tmp_path: Path, page: str, *forms: tuple[str, str], indirect: bool = False) -> Path:
+    """A one-page PDF; `forms` are (content, extra dictionary entries), named /X1, /X2... and usable from anywhere.
+    `indirect` writes the page's resources as a reference (object forms + 6; the next object is the number .1)."""
     names = " ".join(f"/X{i} {i + 5} 0 R" for i in range(1, len(forms) + 1))
     res = f"/Resources << /Font << /T 5 0 R >> /XObject << {names} >> >>"
+    page_res = f"/Resources {len(forms) + 6} 0 R" if indirect else res
 
     def stream(extra: str, content: str) -> str:
         return f"<< {extra} /Length {len(content)} >>\nstream\n{content}\nendstream"
     objects = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-               f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R {res} >>", stream("", page),
+               f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R {page_res} >>", stream("", page),
                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
-               *(stream(f"/Type /XObject /Subtype /Form /BBox [-9999 -9999 9999 9999] {res} {extra}", c) for c, extra in forms)]
+               *(stream(f"/Type /XObject /Subtype /Form /BBox [-9999 -9999 9999 9999] {res} {extra}", c) for c, extra in forms),
+               res.removeprefix("/Resources "), ".1"]
     out, offsets = b"%PDF-1.7\n", list[int]()
     for n, body in enumerate(objects, 1):
         offsets.append(len(out))
@@ -62,6 +65,18 @@ def test_a_form_matrix_and_nested_forms_are_followed(tmp_path: Path) -> None:
     inner = (_text("Deep", 0, 0, 10, flip=False), "/Matrix [2 0 0 2 10 20]")
     pdf = _pdf(tmp_path, "q 1 0 0 1 200 50 cm /X2 Do Q", inner, ("q 1 0 0 1 100 0 cm /X1 Do Q " + _text("Outer", 0, 0, 10, flip=False), ""))
     assert _runs(pdf) == (["Deep"], [])           # x = 10 + 100 + 200, past the 300 pt page; "Outer" is back at x = 200
+
+
+def test_indirect_resources_and_matrix_numbers_are_followed(tmp_path: Path) -> None:
+    scale = "8 0 R"                               # the last object, the number .1
+    form = (_text("Inside", 500, 1500, 100, flip=False), f"/Matrix [{scale} 0 0 {scale} 0 0]")
+    assert _runs(_pdf(tmp_path, "/X1 Do", form, indirect=True)) == ([], [])
+
+
+@pytest.mark.parametrize("matrix", ["[1 0 0 1]", "[/a 0 0 1 0 0]", "/None"])
+def test_a_malformed_matrix_counts_as_none(tmp_path: Path, matrix: str) -> None:
+    form = (_text("Inside", 50, 100, 10, flip=False) + _text("Off", 400, 100, 10, flip=False), f"/Matrix {matrix}")
+    assert _runs(_pdf(tmp_path, "/X1 Do", form)) == (["Off"], [])
 
 
 def test_page_text_around_a_form_keeps_the_page_matrix(tmp_path: Path) -> None:

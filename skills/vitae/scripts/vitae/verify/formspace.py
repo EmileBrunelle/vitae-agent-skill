@@ -19,19 +19,27 @@ def matmul(m: Sequence[float], n: Sequence[float]) -> Matrix:
             m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5])
 
 
-def _entry(source: object, key: str) -> object:
-    """The resolved value of `key` in a PDF dictionary (an indirect reference is followed), None when absent."""
-    value = source.get(key) if isinstance(source, Mapping) else None
+def _resolved(value: object) -> object:
+    """The object behind an indirect reference, or the value itself."""
     resolve = getattr(value, "get_object", None)
     return resolve() if callable(resolve) else value
 
 
+def _entry(source: object, key: str) -> object:
+    """The resolved value of `key` in a PDF dictionary, None when absent."""
+    return _resolved(source.get(key)) if isinstance(source, Mapping) else None
+
+
 def _form_matrix(form: object) -> Matrix:
+    """The form's /Matrix; the identity, its default, when absent or malformed (as PDF readers do)."""
     raw = _entry(form, "/Matrix")
     if not isinstance(raw, Sequence) or len(raw) != 6:
         return IDENTITY
     values: Sequence[object] = raw
-    a, b, c, d, e, f = (float(str(v)) for v in values)
+    try:
+        a, b, c, d, e, f = (float(str(v)) for v in values)
+    except ValueError:
+        return IDENTITY
     return a, b, c, d, e, f
 
 
@@ -39,7 +47,7 @@ class FormSpace:
     """The matrix from the current form's coordinates to the page's, kept by pypdf's two operand visitors."""
 
     def __init__(self, resources: object) -> None:
-        self._open: list[tuple[Matrix, object]] = [(IDENTITY, resources)]
+        self._open: list[tuple[Matrix, object]] = [(IDENTITY, _resolved(resources))]
 
     @property
     def matrix(self) -> Matrix:

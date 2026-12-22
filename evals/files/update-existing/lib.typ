@@ -284,16 +284,16 @@
 #let NAME_GAP_MIN = 5pt
 // The font size of the name, whatever its face (needs a context): its height with each line exactly 1em tall, over its
 // number of lines, which is read from how much the height grows with the leading. Several sizes give their mean; a photo,
-// box or grid in the name is left out.
+// an empty box or a grid in the name is left out. A leading set inside a two-line name hides its lines and widens the gap.
 #let name-font-size(name) = {
   let height(lead) = measure({
     set text(top-edge: 1em, bottom-edge: "baseline")
     set par(leading: lead, spacing: lead)
     set block(spacing: lead)
     show image: none
-    show box: none
+    show box: it => it.body
     show grid: none
-    show stack: none
+    show stack: it => it.children.filter(c => type(c) == content).join(linebreak())
     name
   }).height
   let bare = height(0pt)
