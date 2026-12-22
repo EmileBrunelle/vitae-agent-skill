@@ -121,6 +121,9 @@ protected-access = "ignore"
 [tool.pytest.ini_options]
 # Unmarked tests are pure unit tests. `pytest tests/unit` runs everything; `-m "not integration and not lint"` is the fast loop.
 addopts = "--strict-markers"
+# A deprecated API or an unclosed file fails the test that triggers it. Subprocesses are not covered.
+# When a dependency warns and has no fix yet, add a narrow "ignore:<message>:<category>" line below "error".
+filterwarnings = ["error"]
 markers = [
     "integration: spawns subprocesses, uses external binaries or real sockets",
     "lint: repo ratchet over the checked-in files (SKILL.md, Markdown, references), not over code behaviour",
