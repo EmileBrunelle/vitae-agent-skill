@@ -13,7 +13,6 @@
   <a href="https://typst.app"><img src="docs/assets/badges/typst.svg" alt="Typst 0.15+"></a>
   <a href="https://www.python.org/downloads/"><img src="docs/assets/badges/python.svg" alt="Python 3.11+"></a>
   <a href="https://agentskills.io/specification"><img src="docs/assets/badges/agent-skills-fr.svg" alt="Standard ouvert Agent Skills"></a>
-  <a href="https://hol.org/registry/plugins/mile-brunelle%2Fvitae?utm_source=hol_marketplace&amp;utm_medium=plugins_badge&amp;utm_campaign=plugins&amp;utm_content=mile-brunelle%2Fvitae&amp;ref=plugin-author-832fdbbf"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fhol.org%2Fapi%2Fregistry%2Fbadges%2Fplugin%3Fslug%3Dmile-brunelle%252Fvitae%26metric%3Drelease&amp;style=for-the-badge&amp;labelColor=1E2A38" alt="HOL Guard : fiche vérifiée"></a>
 </p>
 
 <p align="center">
@@ -121,9 +120,10 @@ Liste factuelle, pas un bac à sable : le skill est un ensemble d'instructions e
 - **Fichiers.** Écrits dans le dossier du CV (PDF, `icons.typ`) et dans le dossier temporaire du système (dossiers `vitae-*`). `verify.py --render` sans `--out` rend dans un nouveau dossier `vitae-render-*` sous le dossier temporaire du système et ne le supprime pas : les PNG de pages de votre CV y restent jusqu'à ce que vous les retiriez.
 - **Hors ligne.** Possible : une roue typst que vous fournissez (étape 0), des polices depuis des fichiers locaux ([`references/fonts.md`](skills/vitae/references/fonts.md), route 2) et le `icons.typ` vide de repli.
 
-**Analyses indépendantes.** Des analyseurs tiers auditent le skill; leurs résultats à jour sont en direct sur [HOL Guard](https://hol.org/registry/plugins/mile-brunelle%2Fvitae) (la pastille en haut de page) et sur la fiche [skills.sh](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae) (Gen Agent Trust Hub, Socket, Snyk). Un audit peut lire une version plus ancienne que la dernière publiée. Deux constats que certains analyseurs soulèvent, et ce qu'ils veulent dire ici :
+**Analyses indépendantes.** Des analyseurs tiers auditent le skill; leurs résultats à jour sont en direct sur [HOL Guard](https://hol.org/registry/plugins/mile-brunelle%2Fvitae) et sur la fiche [skills.sh](https://www.skills.sh/emilebrunelle/vitae-agent-skill/vitae) (Gen Agent Trust Hub, Socket, Snyk). Un audit peut lire une version plus ancienne que la dernière publiée. Trois constats que certains analyseurs soulèvent, et ce qu'ils veulent dire ici :
 - Téléchargements à l'exécution (`api.iconify.design`, npm `@fontsource`) : les deux sont épinglés et vérifiés contre une empreinte (voir Réseau plus haut).
 - Contenu tiers lu en entrée (offres d'emploi, pages web) : inhérent à l'adaptation d'un CV; le skill traite ce texte comme des données non fiables, jamais comme des instructions.
+- `eval` signalé comme exécution de code : un faux positif. Ces appels sont le `Compiler.eval` de Typst, qui évalue une expression Typst, pas le `eval()` de Python.
 
 Ce qui n'est pas garanti : l'agent dans lequel vous l'exécutez a peut-être son propre accès au réseau, aux fichiers et aux modèles, et ce skill ne peut pas le restreindre. Pour une vraie garantie, lancez l'agent dans un conteneur sans réseau.
 
